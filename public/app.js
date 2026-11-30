@@ -200,7 +200,9 @@
         var okEstado = filtroActivo === 'todos'
           || (filtroActivo === 'criticos'
             ? Number(card.getAttribute('data-faltas') || 0) >= 2
-            : card.getAttribute('data-status') === filtroActivo);
+            : filtroActivo === 'nuevos'
+              ? card.getAttribute('data-nuevo') === '1'
+              : card.getAttribute('data-status') === filtroActivo);
         var okTexto = !q || normalizar(card.getAttribute('data-name')).indexOf(q) !== -1;
         var show = okEstado && okTexto;
         card.style.display = show ? '' : 'none';
@@ -210,12 +212,13 @@
     }
     function contarChips() {
       if (!chipsRow) return;
-      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0, criticos: 0 };
+      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0, criticos: 0, nuevos: 0 };
       lista.querySelectorAll('.client-card').forEach(function (card) {
         conteos.todos++;
         var st = card.getAttribute('data-status');
         if (Object.prototype.hasOwnProperty.call(conteos, st)) conteos[st]++;
         if (Number(card.getAttribute('data-faltas') || 0) >= 2) conteos.criticos++;
+        if (card.getAttribute('data-nuevo') === '1') conteos.nuevos++;
       });
       chipsRow.querySelectorAll('[data-count]').forEach(function (el) {
         var k = el.getAttribute('data-count');

@@ -95,7 +95,11 @@ function statsCartera(portfolio, dayKey) {
 
   const conPago = new Set(pagos.map(p => p.client_id));
   const conMarca = new Set(marcas.map(m => m.client_id));
-  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id));
+  // Quien recibió un desembolso ese día (crédito nuevo o redesembolso) ya
+  // quedó atendido: no cuenta como «sin registrar», igual que su cuota no
+  // entra en lo esperado del día (ver ajusteDesembolsos).
+  const conDesembolso = new Set(desembolsos.map(d => d.client_id));
+  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id) && !conDesembolso.has(c.id));
   const sinRegistrarCents = sinRegistrar.reduce((s, c) => s + c.cuota_cents, 0);
 
   const saldoPorRecaudar = activosAhora.reduce((s, c) => s + c.saldo_cents, 0);

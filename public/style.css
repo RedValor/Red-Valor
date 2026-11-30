@@ -299,6 +299,14 @@ details.card summary { cursor: pointer; }
 .card-rings { display: flex; gap: 10px; margin-top: 12px; }
 .card-rings .anillo-item { flex: 1; flex-direction: column; text-align: center; gap: 6px; min-width: 0; }
 .card-rings .anillo { width: 56px; height: 56px; }
+/* Apartado de desembolsos del día en la cartera y filtro «Nuevos». */
+.desembolso-row { padding: 9px 0; border-bottom: 1px solid var(--border, #dde4ec); }
+.desembolso-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.desembolso-tag { font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eaf1f9; color: var(--navy); }
+.desembolso-monto { margin-left: auto; color: var(--navy); }
+.desembolso-total { margin: 10px 0 0; text-align: right; }
+.fchip.nuevo { color: var(--ok); }
+.fchip.nuevo.active { background: var(--ok); border-color: var(--ok); color: #fff; }
 @media (max-width: 520px) {
   .cc-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
   .cc-amount { font-size: 1.22rem; }

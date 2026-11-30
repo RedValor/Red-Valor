@@ -255,7 +255,7 @@ function clienteCardHtml(req, c, s) {
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
   else if (marca && marca.reason === 'sin_pago') statusBar = '<div class="cc-status nopago">✕ No dio pago</div>';
   else if (marca && marca.reason === 'nuevo_desembolso') statusBar = `<div class="cc-status desembolso">Desembolsó de nuevo${desembolsoHoy ? ': ' + fmtMoney(desembolsoHoy.monto_cents) : ''}</div>`;
-  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
@@ -484,6 +484,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const nNoPagaron = s.sinPago.length;
   const nSinRegistrar = s.sinRegistrar.length;
   const nCriticos = activos.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
+  const nNuevos = activos.filter(c => c.created_at === day).length;
   // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra ve el formulario.
   const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
     <details class="card">
@@ -529,6 +530,14 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </div>
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     ${bloqueAvanceHtml(s)}
+    ${s.desembolsos.length ? `<div class="card">
+      <h2>💸 Desembolsos de hoy (${s.desembolsos.length})</h2>
+      ${s.desembolsos.map(d => `<div class="desembolso-row">
+        <div class="desembolso-top"><b>${esc(d.client_name)}</b><span class="desembolso-tag">${d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo'}</span><b class="desembolso-monto">${fmtMoney(d.monto_cents)}</b></div>
+        <div class="muted">Crédito de ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · desembolsado el ${fmtFechaCorta(d.fecha_desembolso)}</div>
+      </div>`).join('')}
+      <p class="desembolso-total">Total desembolsado hoy: <b>${fmtMoney(s.desembolsado)}</b></p>
+    </div>` : ''}
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
@@ -549,6 +558,7 @@ ${agregarClienteHtml}
       </div>
       <div class="chips-row" id="chips-filtro">
         <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${activos.length}</b></button>
+        <button type="button" class="fchip nuevo" data-filter="nuevos">Nuevos <b data-count="nuevos">${nNuevos}</b></button>
         <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
         <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
         <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
@@ -595,9 +605,19 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     const c = creditoDesdeMonto(monto);
     data = { fecha: req.body.fecha || todayKey(), cuotas: c.cuotas, saldo: c.saldoCents, cuota: c.cuotaCents, monto };
   }
-  db.prepare(`INSERT INTO clients (portfolio_id, name, phone, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
+  const infoAlta = db.prepare(`INSERT INTO clients (portfolio_id, name, phone, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(portfolio.id, String(name).trim(), String(phone || '').trim() || null, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, todayKey());
+  // Un crédito nuevo otorgado también es un desembolso: se registra en
+  // disbursements para que cuente en «Desembolsado hoy», en el apartado de
+  // desembolsos de la cartera y en el corte del día. El modo «lista» no
+  // trae monto otorgado (es una carga de datos, no un desembolso) y no
+  // genera registro.
+  if (data.monto) {
+    db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`)
+      .run(Number(infoAlta.lastInsertRowid), portfolio.id, data.fecha, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
+  }
   logActividad(req.user, 'Agregó un cliente', `${String(name).trim()} (${portfolio.name})`, { portfolioId: portfolio.id });
   res.redirect(back(`/cartera/${portfolio.id}`, { msg: `Cliente agregado: ${String(name).trim()}` }));
 });

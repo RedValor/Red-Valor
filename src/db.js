@@ -1,0 +1,140 @@
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { DatabaseSync } = require('node:sqlite');
+
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'redvalor.db');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
+const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA foreign_keys = ON;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin','asesor')),
+  password_hash TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS portfolios (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_portfolios (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, portfolio_id)
+);
+CREATE TABLE IF NOT EXISTS clients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  name TEXT NOT NULL,
+  phone TEXT,
+  fecha_desembolso TEXT NOT NULL,
+  cuotas_restantes REAL NOT NULL,
+  saldo_cents INTEGER NOT NULL,
+  cuota_cents INTEGER NOT NULL,
+  monto_otorgado_cents INTEGER,
+  termino_day_key TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  applied INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS no_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('sin_pago','nuevo_desembolso')),
+  UNIQUE (client_id, day_key)
+);
+CREATE TABLE IF NOT EXISTS disbursements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  monto_cents INTEGER NOT NULL,
+  saldo_cents INTEGER NOT NULL,
+  cuota_cents INTEGER NOT NULL,
+  cuotas REAL NOT NULL,
+  fecha_desembolso TEXT NOT NULL,
+  prev_cuota_cents INTEGER,
+  prev_saldo_cents INTEGER
+);
+CREATE TABLE IF NOT EXISTS day_closes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  closed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (portfolio_id, day_key)
+);
+CREATE TABLE IF NOT EXISTS weekly_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  week_start TEXT NOT NULL,
+  activos INTEGER NOT NULL,
+  nuevos INTEGER NOT NULL,
+  terminados INTEGER NOT NULL,
+  es_inicial INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (portfolio_id, week_start)
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_payments_day ON payments (portfolio_id, day_key);
+CREATE INDEX IF NOT EXISTS idx_payments_client ON payments (client_id);
+CREATE INDEX IF NOT EXISTS idx_nopay_day ON no_payments (portfolio_id, day_key);
+CREATE INDEX IF NOT EXISTS idx_disb_day ON disbursements (portfolio_id, day_key);
+CREATE INDEX IF NOT EXISTS idx_clients_portfolio ON clients (portfolio_id);
+CREATE INDEX IF NOT EXISTS idx_snapshots_portfolio ON weekly_snapshots (portfolio_id, week_start);
+`);
+
+// Migración: bases creadas antes de la sección «Clientes por semana» no tienen
+// clients.created_at. Se agrega y se rellena con la fecha de desembolso, que es
+// la mejor referencia de cuándo entró el cliente a la cartera.
+{
+  const cols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
+  if (!cols.includes('created_at')) {
+    db.exec('ALTER TABLE clients ADD COLUMN created_at TEXT');
+  }
+  db.exec("UPDATE clients SET created_at = fecha_desembolso WHERE created_at IS NULL OR created_at = ''");
+}
+
+// Migración: datos de contacto del «Directorio de clientes». Se agregan la
+// dirección y la referencia (nombre y teléfono); el WhatsApp del cliente usa
+// la columna phone que ya existía. Quedan vacías (NULL) en los clientes que
+// ya estaban cargados: no se inventa ningún dato.
+{
+  const cols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
+  if (!cols.includes('direccion')) db.exec('ALTER TABLE clients ADD COLUMN direccion TEXT');
+  if (!cols.includes('referencia_nombre')) db.exec('ALTER TABLE clients ADD COLUMN referencia_nombre TEXT');
+  if (!cols.includes('referencia_telefono')) db.exec('ALTER TABLE clients ADD COLUMN referencia_telefono TEXT');
+}
+
+module.exports = db;
+
+// Helper de transacción (node:sqlite no trae .transaction())
+db.tx = function (fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+};

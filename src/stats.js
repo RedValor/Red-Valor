@@ -1,0 +1,257 @@
+'use strict';
+const db = require('./db');
+const { todayKey, weekStartKey, addDaysKey } = require('./util');
+
+// Clientes activos al inicio del día: no terminaron antes de ese día.
+function clientesActivosAlInicio(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT * FROM clients WHERE portfolio_id = ?
+       AND (termino_day_key IS NULL OR termino_day_key >= ?)
+     ORDER BY cuotas_restantes ASC, name ASC`
+  ).all(portfolioId, dayKey);
+}
+function clientesActivos(portfolioId) {
+  return db.prepare(
+    `SELECT * FROM clients WHERE portfolio_id = ? AND termino_day_key IS NULL
+     ORDER BY cuotas_restantes ASC, name ASC`
+  ).all(portfolioId);
+}
+function clientesTerminados(portfolioId) {
+  return db.prepare(
+    `SELECT * FROM clients WHERE portfolio_id = ? AND termino_day_key IS NOT NULL
+     ORDER BY termino_day_key DESC, name ASC`
+  ).all(portfolioId);
+}
+function pagosDelDia(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT p.*, c.name AS client_name FROM payments p JOIN clients c ON c.id = p.client_id
+     WHERE p.portfolio_id = ? AND p.day_key = ? ORDER BY p.id ASC`
+  ).all(portfolioId, dayKey);
+}
+function marcasDelDia(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT n.*, c.name AS client_name, c.cuota_cents AS client_cuota, c.saldo_cents AS client_saldo
+     FROM no_payments n JOIN clients c ON c.id = n.client_id
+     WHERE n.portfolio_id = ? AND n.day_key = ? ORDER BY c.name ASC`
+  ).all(portfolioId, dayKey);
+}
+function desembolsosDelDia(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT d.*, c.name AS client_name FROM disbursements d JOIN clients c ON c.id = d.client_id
+     WHERE d.portfolio_id = ? AND d.day_key = ? ORDER BY d.id ASC`
+  ).all(portfolioId, dayKey);
+}
+function diaCerrado(portfolioId, dayKey) {
+  return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
+}
+
+// Estadísticas completas de una cartera para un día (conciliación incluida).
+function statsCartera(portfolio, dayKey) {
+  const pid = portfolio.id;
+  const activosInicio = clientesActivosAlInicio(pid, dayKey);
+  const pagos = pagosDelDia(pid, dayKey);
+  const marcas = marcasDelDia(pid, dayKey);
+  const desembolsos = desembolsosDelDia(pid, dayKey);
+  const activosAhora = clientesActivos(pid);
+  const terminados = clientesTerminados(pid);
+  const terminadosHoy = terminados.filter(c => c.termino_day_key === dayKey);
+
+  const sumaCuotasInicio = activosInicio.reduce((s, c) => s + c.cuota_cents, 0);
+  const deltaDesembolsos = desembolsos.reduce((s, d) => s + (d.cuota_cents - (d.prev_cuota_cents || 0)), 0);
+  const seIbaARecuperar = sumaCuotasInicio - deltaDesembolsos;
+  const ajusteDesembolsos = desembolsos.reduce((s, d) => s + (d.prev_cuota_cents || 0), 0);
+  const esperado = seIbaARecuperar - ajusteDesembolsos;
+
+  const recaudado = pagos.reduce((s, p) => s + p.amount_cents, 0);
+  const desembolsado = desembolsos.reduce((s, d) => s + d.monto_cents, 0);
+
+  const sinPago = marcas.filter(m => m.reason === 'sin_pago');
+  const moraCents = sinPago.reduce((s, m) => s + m.client_cuota, 0);
+  // Mora por saldo (indicador de la vista de cartera y de la tarjeta del
+  // inicio): saldo TOTAL actual de los clientes marcados hoy «No dio pago»
+  // (capital + interés completo, no solo la cuota del día). Es una definición
+  // distinta de moraCents, que es la que usa el Resumen general.
+  const moraSaldoCents = sinPago.reduce((s, m) => s + (m.client_saldo || 0), 0);
+
+  const conPago = new Set(pagos.map(p => p.client_id));
+  const conMarca = new Set(marcas.map(m => m.client_id));
+  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id));
+  const sinRegistrarCents = sinRegistrar.reduce((s, c) => s + c.cuota_cents, 0);
+
+  const saldoPorRecaudar = activosAhora.reduce((s, c) => s + c.saldo_cents, 0);
+  const capitalPorRecaudar = Math.round(saldoPorRecaudar / 1.44);
+  const interesPorRecaudar = saldoPorRecaudar - capitalPorRecaudar;
+
+  const pctCobrado = esperado > 0 ? (recaudado / esperado) * 100 : 0;
+  const pctMora = esperado > 0 ? (moraCents / esperado) * 100 : 0;
+  const pctMoraSaldo = saldoPorRecaudar > 0 ? (moraSaldoCents / saldoPorRecaudar) * 100 : 0;
+
+  return {
+    portfolio,
+    dayKey,
+    cerrado: diaCerrado(pid, dayKey),
+    activosInicio,
+    activosAhora,
+    terminados,
+    terminadosHoy,
+    pagos,
+    marcas,
+    sinPago,
+    desembolsaron: marcas.filter(m => m.reason === 'nuevo_desembolso'),
+    desembolsos,
+    sinRegistrar,
+    sinRegistrarCents,
+    seIbaARecuperar,
+    ajusteDesembolsos,
+    esperado,
+    recaudado,
+    desembolsado,
+    moraCents,
+    moraSaldoCents,
+    pctMoraSaldo,
+    moraClientes: sinPago.length,
+    saldoPorRecaudar,
+    capitalPorRecaudar,
+    interesPorRecaudar,
+    pctCobrado,
+    pctMora,
+    conteos: {
+      total: activosAhora.length + terminados.length,
+      activos: activosAhora.length,
+      terminados: terminados.length,
+      terminadosHoy: terminadosHoy.length,
+      pagaron: pagos.length,
+      noDieronPago: sinPago.length,
+      sinRegistrar: sinRegistrar.length,
+      desembolsaron: desembolsos.length,
+    },
+  };
+}
+
+function resumenGeneral(dayKey) {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const porCartera = portfolios.map(p => statsCartera(p, dayKey));
+  const g = {
+    name: 'Todas las carteras',
+    saldoPorRecaudar: 0, capitalPorRecaudar: 0, interesPorRecaudar: 0,
+    seIbaARecuperar: 0, ajusteDesembolsos: 0, esperado: 0, recaudado: 0,
+    desembolsado: 0, moraCents: 0, sinRegistrarCents: 0,
+    conteos: { total: 0, activos: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0 },
+  };
+  for (const s of porCartera) {
+    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents']) {
+      g[k] += s[k];
+    }
+    for (const k of Object.keys(g.conteos)) g.conteos[k] += s.conteos[k];
+  }
+  g.pctCobrado = g.esperado > 0 ? (g.recaudado / g.esperado) * 100 : 0;
+  g.pctMora = g.esperado > 0 ? (g.moraCents / g.esperado) * 100 : 0;
+  return { global: g, porCartera };
+}
+
+// ================= Clientes por semana (cortes semanales) =================
+// Semana = lunes a domingo. Los conteos se pueden reconstruir para cualquier
+// semana a partir de clients.created_at (alta del cliente) y
+// clients.termino_day_key (cuándo terminó de pagar):
+//   activos al cierre = dados de alta a más tardar el domingo de esa semana y
+//                       que no hubieran terminado a más tardar ese domingo.
+//   nuevos            = altas dentro de la semana.
+//   terminados        = termino_day_key dentro de la semana.
+function conteosSemana(portfolioId, weekStart) {
+  const weekEnd = addDaysKey(weekStart, 6);
+  const activos = db.prepare(
+    `SELECT COUNT(*) AS n FROM clients WHERE portfolio_id = ?
+       AND COALESCE(NULLIF(created_at, ''), '0000-00-00') <= ?
+       AND (termino_day_key IS NULL OR termino_day_key > ?)`
+  ).get(portfolioId, weekEnd, weekEnd).n;
+  const nuevos = db.prepare(
+    `SELECT COUNT(*) AS n FROM clients WHERE portfolio_id = ?
+       AND created_at >= ? AND created_at <= ?`
+  ).get(portfolioId, weekStart, weekEnd).n;
+  const terminados = db.prepare(
+    `SELECT COUNT(*) AS n FROM clients WHERE portfolio_id = ?
+       AND termino_day_key >= ? AND termino_day_key <= ?`
+  ).get(portfolioId, weekStart, weekEnd).n;
+  return { weekStart, weekEnd, activos, nuevos, terminados };
+}
+
+function guardarCorteSemanal(portfolioId, weekStart) {
+  const c = conteosSemana(portfolioId, weekStart);
+  const previos = db.prepare('SELECT COUNT(*) AS n FROM weekly_snapshots WHERE portfolio_id = ?').get(portfolioId).n;
+  db.prepare(`INSERT OR IGNORE INTO weekly_snapshots (portfolio_id, week_start, activos, nuevos, terminados, es_inicial)
+              VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(portfolioId, weekStart, c.activos, c.nuevos, c.terminados, previos === 0 ? 1 : 0);
+  return c;
+}
+
+// Al primer acceso de un día (o tras cerrar un día) guarda los cortes de todas
+// las semanas ya terminadas que aún no tengan corte, para cada cartera. La
+// semana en curso NO se guarda: se muestra en vivo. Memorizado por día para no
+// repetir el trabajo en cada petición.
+let ultimaRevisionSemanal = null;
+function ensureWeeklySnapshots(force = false) {
+  const hoy = todayKey();
+  if (!force && ultimaRevisionSemanal === hoy) return;
+  ultimaRevisionSemanal = hoy;
+  const semanaActual = weekStartKey(hoy);
+  const portfolios = db.prepare('SELECT id FROM portfolios').all();
+  for (const p of portfolios) {
+    const ultimo = db.prepare('SELECT MAX(week_start) AS w FROM weekly_snapshots WHERE portfolio_id = ?').get(p.id);
+    let siguiente;
+    if (ultimo && ultimo.w) {
+      siguiente = addDaysKey(ultimo.w, 7);
+    } else {
+      // Sin ningún corte: se empieza en la semana del alta más antigua de la
+      // cartera (esa semana queda marcada como inicial).
+      const primera = db.prepare("SELECT MIN(created_at) AS f FROM clients WHERE portfolio_id = ? AND created_at IS NOT NULL AND created_at <> ''").get(p.id);
+      siguiente = primera && primera.f ? weekStartKey(primera.f) : semanaActual;
+    }
+    let guard = 0;
+    while (siguiente < semanaActual && guard++ < 520) {
+      guardarCorteSemanal(p.id, siguiente);
+      siguiente = addDaysKey(siguiente, 7);
+    }
+  }
+}
+
+// Semana en curso calculada en vivo + diferencia de activos contra el corte de
+// la semana anterior (null si no hay semana anterior con qué comparar).
+function semanaActual(portfolioId) {
+  const inicio = weekStartKey(todayKey());
+  const live = conteosSemana(portfolioId, inicio);
+  const previa = db.prepare(
+    'SELECT * FROM weekly_snapshots WHERE portfolio_id = ? AND week_start < ? ORDER BY week_start DESC LIMIT 1'
+  ).get(portfolioId, inicio);
+  return {
+    ...live,
+    enCurso: true,
+    diferencia: previa ? live.activos - previa.activos : null,
+  };
+}
+
+// Cortes guardados, de la semana más reciente a la más antigua, cada uno con su
+// diferencia de activos contra el corte anterior.
+function historialSemanas(portfolioId) {
+  const rows = db.prepare(
+    'SELECT * FROM weekly_snapshots WHERE portfolio_id = ? ORDER BY week_start DESC'
+  ).all(portfolioId);
+  return rows.map((r, i) => {
+    const anterior = rows[i + 1];
+    return {
+      weekStart: r.week_start,
+      weekEnd: addDaysKey(r.week_start, 6),
+      activos: r.activos,
+      nuevos: r.nuevos,
+      terminados: r.terminados,
+      esInicial: !!r.es_inicial,
+      diferencia: (!r.es_inicial && anterior) ? r.activos - anterior.activos : null,
+    };
+  });
+}
+
+module.exports = {
+  clientesActivosAlInicio, clientesActivos, clientesTerminados,
+  pagosDelDia, marcasDelDia, desembolsosDelDia, diaCerrado,
+  statsCartera, resumenGeneral,
+  conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
+};

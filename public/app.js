@@ -1,0 +1,250 @@
+// Red Valor — comportamientos del cliente: interfaz viva para la cobranza.
+(function () {
+  function fmt(n) {
+    return '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtCents(cents) { return fmt((Number(cents) || 0) / 100); }
+
+  // ---------- Vista previa del cálculo de crédito nuevo (44% fijo, 8 cuotas) ----------
+  function actualizarPreviews() {
+    document.querySelectorAll('.monto-credito').forEach(function (input) {
+      var form = input.closest('form');
+      if (!form) return;
+      var preview = form.querySelector('.calc-preview');
+      if (!preview) return;
+      var monto = parseFloat(input.value);
+      if (!monto || monto <= 0) {
+        preview.textContent = 'Interés fijo 44% a 8 cuotas: saldo = monto × 1.44, cuota = saldo ÷ 8.';
+        return;
+      }
+      var saldo = Math.round(monto * 1.44 * 100) / 100;
+      var cuota = Math.round((saldo / 8) * 100) / 100;
+      preview.textContent = 'Cálculo: saldo total ' + fmt(saldo) + ' · 8 cuotas de ' + fmt(cuota) + '.';
+    });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target.classList && e.target.classList.contains('monto-credito')) actualizarPreviews();
+  });
+
+  // ---------- Mostrar campos según el tipo de registro de cliente ----------
+  var modo = document.getElementById('modo-cliente');
+  if (modo) {
+    var toggle = function () {
+      document.getElementById('campos-credito').hidden = modo.value !== 'credito';
+      document.getElementById('campos-lista').hidden = modo.value !== 'lista';
+    };
+    modo.addEventListener('change', toggle);
+    toggle();
+  }
+
+  // ---------- Compartir PDF por WhatsApp ----------
+  document.querySelectorAll('[data-share-pdf]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var url = btn.getAttribute('data-share-pdf');
+      var title = btn.getAttribute('data-share-title') || 'Red Valor';
+      fetch(url)
+        .then(function (r) { return r.blob(); })
+        .then(function (blob) {
+          var name = (url.split('/').pop() || 'red-valor.pdf').split('?')[0];
+          var file = new File([blob], name, { type: 'application/pdf' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            return navigator.share({ files: [file], title: title });
+          }
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          alert('El PDF se descargó. Ábrelo y compártelo por WhatsApp, o adjúntalo desde el chat.');
+        })
+        .catch(function () { window.location.href = url; });
+    });
+  });
+
+  // ---------- Contadores animados (los montos suben contando) ----------
+  function animarDinero(el, desdeCents, hastaCents, dur) {
+    var inicio = null;
+    function paso(ts) {
+      if (!inicio) inicio = ts;
+      var t = Math.min(1, (ts - inicio) / (dur || 900));
+      var ease = 1 - Math.pow(1 - t, 3);
+      var valor = Math.round(desdeCents + (hastaCents - desdeCents) * ease);
+      el.textContent = fmtCents(valor);
+      if (t < 1) requestAnimationFrame(paso);
+      else el.dataset.currentCents = String(hastaCents);
+    }
+    requestAnimationFrame(paso);
+  }
+  document.querySelectorAll('[data-count-cents]').forEach(function (el) {
+    var destino = Number(el.getAttribute('data-count-cents')) || 0;
+    el.dataset.currentCents = '0';
+    animarDinero(el, 0, destino, 900);
+  });
+
+  // ---------- Barra de avance del día + mensajes motivadores ----------
+  function mensajeMotivador(pct, cerrado) {
+    if (cerrado) return 'Día cerrado ✔ ¡Buen trabajo!';
+    if (pct >= 100) return '🎉 ¡Meta del día cumplida! ¡Excelente trabajo!';
+    if (pct >= 75) return '🔥 ¡Ya casi! Falta poco para llegar a la meta';
+    if (pct >= 50) return '🚀 ¡Ya vas a la mitad! Vas muy bien, sigue así';
+    if (pct > 0) return '👏 ¡Buen arranque! A seguir cobrando';
+    return '💪 ¡A darle! A empezar la cobranza de hoy';
+  }
+  function pintarAvance(cont, animar) {
+    var recaudado = Number(cont.getAttribute('data-recaudado-cents')) || 0;
+    var esperado = Number(cont.getAttribute('data-esperado-cents')) || 0;
+    var cerrado = cont.getAttribute('data-cerrado') === '1';
+    var pct = esperado > 0 ? Math.min(100, (recaudado / esperado) * 100) : 0;
+    var fill = cont.querySelector('[data-fill]');
+    if (fill) {
+      if (!animar) fill.style.transition = 'none';
+      // Se pone en el siguiente frame para que la transición CSS anime el ancho
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          fill.style.transition = '';
+          fill.style.width = pct.toFixed(1) + '%';
+        });
+      });
+    }
+    var pctEl = cont.querySelector('[data-pct]');
+    if (pctEl) {
+      if (pctEl.classList.contains('dp-pct')) {
+        // Porcentaje grande: también sube contando
+        var desde = Number(pctEl.dataset.actual || 0);
+        var inicio = null;
+        (function paso(ts) {
+          if (!inicio) inicio = ts;
+          var t = Math.min(1, (ts - inicio) / 800);
+          var v = desde + (pct - desde) * (1 - Math.pow(1 - t, 3));
+          pctEl.textContent = v.toFixed(0) + '%';
+          if (t < 1) requestAnimationFrame(paso); else pctEl.dataset.actual = String(pct);
+        })(performance.now());
+      } else {
+        pctEl.textContent = pct.toFixed(0) + '%';
+      }
+    }
+    var mot = cont.querySelector('[data-motivador]');
+    if (mot) mot.textContent = mensajeMotivador(pct, cerrado);
+    cont.dataset.pctActual = String(pct);
+    return pct;
+  }
+  document.querySelectorAll('[data-progress]').forEach(function (cont) { pintarAvance(cont, true); });
+
+  // ---------- Avisos (toast) ----------
+  function toast(msg, esError) {
+    var wrap = document.getElementById('toast-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'toast-wrap';
+      document.body.appendChild(wrap);
+    }
+    var t = document.createElement('div');
+    t.className = 'toast' + (esError ? ' error' : '');
+    t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(function () { t.classList.add('show'); }, 20);
+    setTimeout(function () {
+      t.classList.remove('show');
+      setTimeout(function () { t.remove(); }, 350);
+    }, 3600);
+  }
+
+  // ---------- Confeti sencillo (solo CSS/JS, sin librerías) ----------
+  function lanzarConfeti() {
+    var wrap = document.createElement('div');
+    wrap.className = 'confeti-wrap';
+    var colores = ['#17457e', '#2f9e63', '#f2b01e', '#0d2b52', '#7fb2e8'];
+    for (var i = 0; i < 28; i++) {
+      var s = document.createElement('span');
+      s.style.left = (Math.random() * 100) + '%';
+      s.style.background = colores[i % colores.length];
+      s.style.animationDelay = (Math.random() * 0.35) + 's';
+      s.style.animationDuration = (1.6 + Math.random() * 1.2) + 's';
+      if (i % 3 === 0) s.style.borderRadius = '50%';
+      wrap.appendChild(s);
+    }
+    document.body.appendChild(wrap);
+    setTimeout(function () { wrap.remove(); }, 3400);
+  }
+  if (document.querySelector('[data-celebrar]')) {
+    setTimeout(lanzarConfeti, 350);
+  }
+
+  // ---------- Registrar pago sin recargar la página ----------
+  function actualizarTotales(st) {
+    var mapa = { recaudado: st.recaudado, esperado: st.esperado, desembolsado: st.desembolsado, saldo: st.saldoPorRecaudar };
+    Object.keys(mapa).forEach(function (k) {
+      var el = document.querySelector('[data-stat="' + k + '"]');
+      if (el) animarDinero(el, Number(el.dataset.currentCents || 0), mapa[k], 700);
+    });
+    var cont = document.querySelector('.day-progress[data-progress]');
+    if (cont) {
+      var pctAntes = Number(cont.dataset.pctActual || 0);
+      cont.setAttribute('data-recaudado-cents', String(st.recaudado));
+      cont.setAttribute('data-esperado-cents', String(st.esperado));
+      cont.setAttribute('data-cerrado', st.cerrado ? '1' : '0');
+      var pctDespues = pintarAvance(cont, true);
+      if (pctAntes < 100 && pctDespues >= 100) lanzarConfeti();
+    }
+    // Mora por saldo: si un cliente marcado «No dio pago» registra pago, su
+    // marca se quita y el indicador baja al momento, sin recargar.
+    var moraCard = document.querySelector('[data-mora-card]');
+    if (moraCard && typeof st.moraSaldoCents === 'number') {
+      var hayMora = st.moraSaldoCents > 0;
+      var mp = moraCard.querySelector('[data-mora-pct]');
+      if (mp) mp.textContent = (hayMora ? Number(st.pctMoraSaldo).toFixed(1) : '0') + '%';
+      var md = moraCard.querySelector('[data-mora-detalle]');
+      if (md) md.textContent = hayMora
+        ? (fmtCents(st.moraSaldoCents) + ' en mora · ' + st.moraClientes + (st.moraClientes === 1 ? ' cliente' : ' clientes'))
+        : 'Sin mora hoy';
+      moraCard.classList.toggle('mora-on', hayMora);
+    }
+  }
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.classList || !form.classList.contains('pay-form')) return;
+    e.preventDefault();
+    var card = form.closest('.client-card');
+    var submitter = e.submitter;
+    if (!submitter) {
+      // Envío con Enter: si hay cantidad escrita se registra esa; si no, cuota completa.
+      var montoInput = form.querySelector('input[name="monto"]');
+      submitter = (montoInput && montoInput.value.trim() !== '')
+        ? form.querySelector('button[value="monto"]')
+        : form.querySelector('button[value="cuota"]');
+    }
+    var datos = new URLSearchParams(new FormData(form));
+    if (submitter && submitter.name) datos.set(submitter.name, submitter.value);
+    datos.set('ajax', '1');
+    var botones = form.querySelectorAll('button');
+    botones.forEach(function (b) { b.disabled = true; });
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: datos.toString(),
+    })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Respuesta inesperada del servidor.' }; }); })
+      .then(function (data) {
+        if (!data.ok) {
+          toast(data.error || 'No se pudo registrar el pago.', true);
+          botones.forEach(function (b) { b.disabled = false; });
+          return;
+        }
+        if (card && data.cardHtml) {
+          var tmp = document.createElement('div');
+          tmp.innerHTML = data.cardHtml;
+          var nueva = tmp.firstElementChild;
+          nueva.classList.add('flash-once');
+          card.replaceWith(nueva);
+        }
+        if (data.stats) actualizarTotales(data.stats);
+        toast('✔ ' + (data.msg || '¡Pago registrado!'));
+      })
+      .catch(function () {
+        toast('Sin conexión: no se pudo registrar el pago.', true);
+        botones.forEach(function (b) { b.disabled = false; });
+      });
+  });
+})();

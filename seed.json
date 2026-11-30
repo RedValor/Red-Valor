@@ -1,0 +1,1970 @@
+{
+ "dayKey": "2026-11-30",
+ "portfolios": [
+  {
+   "id": 1,
+   "name": "Junior Viernes"
+  },
+  {
+   "id": 2,
+   "name": "Junior Miércoles"
+  },
+  {
+   "id": 3,
+   "name": "Sury"
+  },
+  {
+   "id": 4,
+   "name": "Fani"
+  },
+  {
+   "id": 5,
+   "name": "Jorge"
+  },
+  {
+   "id": 6,
+   "name": "Adriel"
+  }
+ ],
+ "clients": [
+  {
+   "id": 2,
+   "portfolioId": 1,
+   "name": "Josmar Ivan Gonzalez M",
+   "fechaDesembolso": "2026-10-06",
+   "cuotasRestantes": 1.0,
+   "saldoRestanteCents": 72000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 1,
+   "portfolioId": 1,
+   "name": "Juan Daniel Cruz Uribe",
+   "fechaDesembolso": "2026-10-02",
+   "cuotasRestantes": 1.7037,
+   "saldoRestanteCents": 92000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 5,
+   "portfolioId": 1,
+   "name": "Cynthia Esther Mendez",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 108000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 6,
+   "portfolioId": 1,
+   "name": "Erick Torres Dominguez",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 108000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 9,
+   "portfolioId": 1,
+   "name": "Guadalupe del Carmen C",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 144000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 13,
+   "portfolioId": 1,
+   "name": "Juliana Izquierdo Cruz",
+   "fechaDesembolso": "2026-10-15",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 108000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 8,
+   "portfolioId": 1,
+   "name": "Milton Carlos Basurto Vi",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 144000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 10,
+   "portfolioId": 1,
+   "name": "Rocio del Socorro Monte",
+   "fechaDesembolso": "2026-10-12",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 144000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 3,
+   "portfolioId": 1,
+   "name": "Jose Alberto Meza Torre",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 2.25926,
+   "saldoRestanteCents": 122000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 11,
+   "portfolioId": 1,
+   "name": "Aide Desales Martin",
+   "fechaDesembolso": "2026-10-15",
+   "cuotasRestantes": 2.64815,
+   "saldoRestanteCents": 143000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 16,
+   "portfolioId": 1,
+   "name": "Elia Colmenares Hernan",
+   "fechaDesembolso": "2026-10-17",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 12,
+   "portfolioId": 1,
+   "name": "Guadalupe Martinez Ma",
+   "fechaDesembolso": "2026-10-15",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 15,
+   "portfolioId": 1,
+   "name": "Guillermina Gonzalez Sa",
+   "fechaDesembolso": "2026-10-17",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 14,
+   "portfolioId": 1,
+   "name": "Maribel Hernandez Luria",
+   "fechaDesembolso": "2026-10-16",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 144000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 17,
+   "portfolioId": 1,
+   "name": "Noemi Alor Oropeza",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 21,
+   "portfolioId": 1,
+   "name": "Dina Haydee Guzman Ma",
+   "fechaDesembolso": "2026-10-24",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 22,
+   "portfolioId": 1,
+   "name": "Genaro Gonzalez Santos",
+   "fechaDesembolso": "2026-10-27",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 288000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 18,
+   "portfolioId": 1,
+   "name": "Karen Paola Montalvo",
+   "fechaDesembolso": "2026-10-23",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 19,
+   "portfolioId": 1,
+   "name": "Sergio Torres Cruz",
+   "fechaDesembolso": "2026-10-23",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 252000,
+   "cuotaCents": 63000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 26,
+   "portfolioId": 1,
+   "name": "Karen de Jesus Torres de",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 24,
+   "portfolioId": 1,
+   "name": "Lázaro Ramirez Ortiz",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 27,
+   "portfolioId": 1,
+   "name": "Miguel Angel de la Rosa",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 23,
+   "portfolioId": 1,
+   "name": "Pablo Ramirez Ramos",
+   "fechaDesembolso": "2026-10-29",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 25,
+   "portfolioId": 1,
+   "name": "Yesenia Lizbeth Fernand",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 1080000,
+   "cuotaCents": 216000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 20,
+   "portfolioId": 1,
+   "name": "Carla Veronica Andrade",
+   "fechaDesembolso": "2026-10-23",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 29,
+   "portfolioId": 1,
+   "name": "Jesus Alexander Miss Go",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 28,
+   "portfolioId": 1,
+   "name": "Petra Rodriguez Montalv",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 540000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 31,
+   "portfolioId": 1,
+   "name": "Alejandro Marquez Con",
+   "fechaDesembolso": "2026-11-16",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 378000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 30,
+   "portfolioId": 1,
+   "name": "Maria Magdalena Ignaci",
+   "fechaDesembolso": "2026-11-13",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 7,
+   "portfolioId": 1,
+   "name": "Abril Kat Lezama",
+   "fechaDesembolso": "2026-11-28",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 720000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 35,
+   "portfolioId": 1,
+   "name": "Jose Manuel Palacios To",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 1440000,
+   "cuotaCents": 180000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 4,
+   "portfolioId": 1,
+   "name": "Juana de Loudes Baruch",
+   "fechaDesembolso": "2026-11-28",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 38,
+   "portfolioId": 1,
+   "name": "Margarito Carmona Gom",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 39,
+   "portfolioId": 1,
+   "name": "Maxima Molina Cupido",
+   "fechaDesembolso": "2026-11-24",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 2880000,
+   "cuotaCents": 360000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 37,
+   "portfolioId": 1,
+   "name": "Oscar Cota Robles",
+   "fechaDesembolso": "2026-11-22",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 32,
+   "portfolioId": 1,
+   "name": "Raquel Cruz Uribe",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 33,
+   "portfolioId": 1,
+   "name": "Sandra Lopez Zamudio",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 36,
+   "portfolioId": 1,
+   "name": "Williams Nicolas Sanche",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 720000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 34,
+   "portfolioId": 1,
+   "name": "Yanet Lopez Zamudio",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 107,
+   "portfolioId": 2,
+   "name": "Anahi Yarleny Rivera Lop",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 113,
+   "portfolioId": 2,
+   "name": "Cynthia Yamileth Cruz Le",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 105,
+   "portfolioId": 2,
+   "name": "Erika Alducin Montelong",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 111,
+   "portfolioId": 2,
+   "name": "Fideia Santos Lopez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 180000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 108,
+   "portfolioId": 2,
+   "name": "Guadalupe del Carmen C",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 106,
+   "portfolioId": 2,
+   "name": "Laura Torruco Ramirez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 110,
+   "portfolioId": 2,
+   "name": "Marilyn Bermudez Palor",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 109,
+   "portfolioId": 2,
+   "name": "Perla Soledad Málaga Gu",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 112,
+   "portfolioId": 2,
+   "name": "Rocio Guerrero Hernand",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 180000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 114,
+   "portfolioId": 2,
+   "name": "Maria Teresa de Jesus de",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 6.55556,
+   "saldoRestanteCents": 354000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 125,
+   "portfolioId": 2,
+   "name": "Adela Trinidad",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 122,
+   "portfolioId": 2,
+   "name": "Isidra Garcia Hernandez",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 115,
+   "portfolioId": 2,
+   "name": "Lili Torres Primo",
+   "fechaDesembolso": "2026-11-14",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 864000,
+   "cuotaCents": 144000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 124,
+   "portfolioId": 2,
+   "name": "Luisa Salinas",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 123,
+   "portfolioId": 2,
+   "name": "Maria de Lourdes Cruz V",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 121,
+   "portfolioId": 2,
+   "name": "Valeria Alexandra Herna",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 117,
+   "portfolioId": 2,
+   "name": "Angeles Yamileth Gapi A",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 126,
+   "portfolioId": 2,
+   "name": "Benito Rios Puga",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 378000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 119,
+   "portfolioId": 2,
+   "name": "Getzemany Duran Millar",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 129,
+   "portfolioId": 2,
+   "name": "Gloria Gonzalez Aguirre",
+   "fechaDesembolso": "2026-11-24",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 116,
+   "portfolioId": 2,
+   "name": "Luis Enrique Gapi Alejo",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 128,
+   "portfolioId": 2,
+   "name": "Maria Ines Navarrete Le",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 378000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 120,
+   "portfolioId": 2,
+   "name": "Mayra Rosalia Cruz Sancl",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 1260000,
+   "cuotaCents": 180000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 118,
+   "portfolioId": 2,
+   "name": "Rebeca Alejo Sebastian",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 127,
+   "portfolioId": 2,
+   "name": "Rosa Trinidad Sanchez",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 504000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 52,
+   "portfolioId": 3,
+   "name": "Julieta Baruch Lozano",
+   "fechaDesembolso": "2026-09-28",
+   "cuotasRestantes": 1.5,
+   "saldoRestanteCents": 189000,
+   "cuotaCents": 126000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 57,
+   "portfolioId": 3,
+   "name": "Jorge Alberto Cruz Nacif",
+   "fechaDesembolso": "2026-10-10",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 108000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 58,
+   "portfolioId": 3,
+   "name": "Mariano Lopez Vicente",
+   "fechaDesembolso": "2026-10-10",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 144000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 56,
+   "portfolioId": 3,
+   "name": "Sammy de Jesus Reyes F",
+   "fechaDesembolso": "2026-10-10",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 144000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 59,
+   "portfolioId": 3,
+   "name": "Daheli Gomez Cabrera",
+   "fechaDesembolso": "2026-10-17",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 62,
+   "portfolioId": 3,
+   "name": "Maria Dolores Gonzalez",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 63,
+   "portfolioId": 3,
+   "name": "Mirle de Carmen Gonzal",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 189000,
+   "cuotaCents": 63000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 61,
+   "portfolioId": 3,
+   "name": "Sindia del Carmen Marti",
+   "fechaDesembolso": "2026-10-20",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 54,
+   "portfolioId": 3,
+   "name": "Diocilia Salomon Arellar",
+   "fechaDesembolso": "2026-10-01",
+   "cuotasRestantes": 3.2593,
+   "saldoRestanteCents": 176000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 51,
+   "portfolioId": 3,
+   "name": "Laura Sanchez Gonzalez",
+   "fechaDesembolso": "2026-09-26",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 64,
+   "portfolioId": 3,
+   "name": "Margarita Villegas Natar",
+   "fechaDesembolso": "2026-10-27",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 66,
+   "portfolioId": 3,
+   "name": "Maria Isabel Montalvo M",
+   "fechaDesembolso": "2026-10-28",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 288000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 65,
+   "portfolioId": 3,
+   "name": "Melissa Rodriguez Alem",
+   "fechaDesembolso": "2026-10-28",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 55,
+   "portfolioId": 3,
+   "name": "Vanessa Palestina Moral",
+   "fechaDesembolso": "2026-10-05",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 60,
+   "portfolioId": 3,
+   "name": "Jessica Echeverria Mend",
+   "fechaDesembolso": "2026-10-20",
+   "cuotasRestantes": 4.5833,
+   "saldoRestanteCents": 247500,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 70,
+   "portfolioId": 3,
+   "name": "Daniel Pacheco Montalv",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 53,
+   "portfolioId": 3,
+   "name": "Deckar Arturo Marquez",
+   "fechaDesembolso": "2026-09-30",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 315000,
+   "cuotaCents": 63000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 67,
+   "portfolioId": 3,
+   "name": "Olga Torres Reyes",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 69,
+   "portfolioId": 3,
+   "name": "Susana Vazquez Ramirez",
+   "fechaDesembolso": "2026-11-03",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 68,
+   "portfolioId": 3,
+   "name": "Yessica Sachez Cruz",
+   "fechaDesembolso": "2026-10-31",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 76,
+   "portfolioId": 3,
+   "name": "Ana Laura Gonzalez Ram",
+   "fechaDesembolso": "2026-11-12",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 72,
+   "portfolioId": 3,
+   "name": "Ismael Sanchez Acosta",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 324000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 71,
+   "portfolioId": 3,
+   "name": "Rosa Nataren Mendoza",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 73,
+   "portfolioId": 3,
+   "name": "Ruben Adrian Rodriguez",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 1620000,
+   "cuotaCents": 270000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 75,
+   "portfolioId": 3,
+   "name": "Candelaria Cruz Martine",
+   "fechaDesembolso": "2026-11-12",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 378000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 77,
+   "portfolioId": 3,
+   "name": "Edgardo Cruz Martinez",
+   "fechaDesembolso": "2026-11-16",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 630000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 74,
+   "portfolioId": 3,
+   "name": "Rosa Garcia Hernandez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 378000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 78,
+   "portfolioId": 3,
+   "name": "Areli Herrera Rafael",
+   "fechaDesembolso": "2026-11-19",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 504000,
+   "cuotaCents": 63000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 81,
+   "portfolioId": 3,
+   "name": "Cynthia Berenice Rodrig",
+   "fechaDesembolso": "2026-11-23",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 576000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 80,
+   "portfolioId": 3,
+   "name": "Francis Madai",
+   "fechaDesembolso": "2026-11-23",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 664000,
+   "cuotaCents": 83000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 79,
+   "portfolioId": 3,
+   "name": "Maria Violeta Villegas N",
+   "fechaDesembolso": "2026-11-22",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 576000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 44,
+   "portfolioId": 4,
+   "name": "Emmanuel Rodriguez",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 41,
+   "portfolioId": 4,
+   "name": "Liliana del Carmen Busta",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 540000,
+   "cuotaCents": 108000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 45,
+   "portfolioId": 4,
+   "name": "Margarita Dominguez Va",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 42,
+   "portfolioId": 4,
+   "name": "Maria Vianey Escobar He",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 43,
+   "portfolioId": 4,
+   "name": "Martha Sofia Mijangos S",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 40,
+   "portfolioId": 4,
+   "name": "Pedro de la Torre",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 48,
+   "portfolioId": 4,
+   "name": "Julissa Escarlet Figueroa",
+   "fechaDesembolso": "2026-11-19",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 252000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 46,
+   "portfolioId": 4,
+   "name": "Martina Dominguez Vaz",
+   "fechaDesembolso": "2026-11-12",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 324000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 47,
+   "portfolioId": 4,
+   "name": "Martina Mijangos Santos",
+   "fechaDesembolso": "2026-11-13",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 49,
+   "portfolioId": 4,
+   "name": "Teresa de Jesus Santos F",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 378000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 50,
+   "portfolioId": 4,
+   "name": "Silvestre Barrada Fernan",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 84,
+   "portfolioId": 5,
+   "name": "Claudia Madali Moreyda",
+   "fechaDesembolso": "2026-09-24",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 108000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 83,
+   "portfolioId": 5,
+   "name": "Elizabeth Orozco",
+   "fechaDesembolso": "2026-09-10",
+   "cuotasRestantes": 2.0,
+   "saldoRestanteCents": 288000,
+   "cuotaCents": 144000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 85,
+   "portfolioId": 5,
+   "name": "Yamileth Marquez Deces",
+   "fechaDesembolso": "2026-09-27",
+   "cuotasRestantes": 2.014815,
+   "saldoRestanteCents": 108800,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 88,
+   "portfolioId": 5,
+   "name": "Angel Gabriel Vargas Fig",
+   "fechaDesembolso": "2026-10-20",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 87,
+   "portfolioId": 5,
+   "name": "Berenice Soriano Gutier",
+   "fechaDesembolso": "2026-10-18",
+   "cuotasRestantes": 3.0,
+   "saldoRestanteCents": 162000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 82,
+   "portfolioId": 5,
+   "name": "Amparo Zetina",
+   "fechaDesembolso": "2026-09-09",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 89,
+   "portfolioId": 5,
+   "name": "Christian Francisco Roma",
+   "fechaDesembolso": "2026-10-22",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 92,
+   "portfolioId": 5,
+   "name": "Christian Gomez Robles",
+   "fechaDesembolso": "2026-10-24",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 108000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 91,
+   "portfolioId": 5,
+   "name": "Jose Rodrigo Salinas Cru",
+   "fechaDesembolso": "2026-10-24",
+   "cuotasRestantes": 4.0,
+   "saldoRestanteCents": 288000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 95,
+   "portfolioId": 5,
+   "name": "Iris Cruz Martinez",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 270000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 93,
+   "portfolioId": 5,
+   "name": "Jose Luis Sanchez Rabel",
+   "fechaDesembolso": "2026-10-29",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 94,
+   "portfolioId": 5,
+   "name": "Leonardo Ramos",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 360000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 90,
+   "portfolioId": 5,
+   "name": "Norberto Toledo Vaugha",
+   "fechaDesembolso": "2026-10-22",
+   "cuotasRestantes": 5.0,
+   "saldoRestanteCents": 450000,
+   "cuotaCents": 90000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 97,
+   "portfolioId": 5,
+   "name": "Luz Maria Dominguez Re",
+   "fechaDesembolso": "2026-11-02",
+   "cuotasRestantes": 5.333333,
+   "saldoRestanteCents": 288000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 86,
+   "portfolioId": 5,
+   "name": "Cynthia Carolina Jimene",
+   "fechaDesembolso": "2026-10-07",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 324000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 100,
+   "portfolioId": 5,
+   "name": "Gregoria Contreras",
+   "fechaDesembolso": "2026-11-11",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 324000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 98,
+   "portfolioId": 5,
+   "name": "Juan Luis Bringas",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 324000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 99,
+   "portfolioId": 5,
+   "name": "William Cherrington",
+   "fechaDesembolso": "2026-11-11",
+   "cuotasRestantes": 6.0,
+   "saldoRestanteCents": 216000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 96,
+   "portfolioId": 5,
+   "name": "Erick Gonzalo Vargas",
+   "fechaDesembolso": "2026-10-31",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 1260000,
+   "cuotaCents": 180000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 102,
+   "portfolioId": 5,
+   "name": "Edwdin Moises Vado",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 252000,
+   "cuotaCents": 36000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 101,
+   "portfolioId": 5,
+   "name": "Zaydel Dominguez Santi",
+   "fechaDesembolso": "2026-11-14",
+   "cuotasRestantes": 7.0,
+   "saldoRestanteCents": 756000,
+   "cuotaCents": 108000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 104,
+   "portfolioId": 5,
+   "name": "Luis Alberto Hernandez",
+   "fechaDesembolso": "2026-11-23",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 432000,
+   "cuotaCents": 54000,
+   "phone": null,
+   "terminoDayKey": null
+  },
+  {
+   "id": 103,
+   "portfolioId": 5,
+   "name": "Yanet Velazquez Chang",
+   "fechaDesembolso": "2026-11-19",
+   "cuotasRestantes": 8.0,
+   "saldoRestanteCents": 576000,
+   "cuotaCents": 72000,
+   "phone": null,
+   "terminoDayKey": null
+  }
+ ],
+ "payments": [
+  {
+   "id": 77,
+   "clientId": 127,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 76,
+   "clientId": 118,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 75,
+   "clientId": 120,
+   "amountCents": 180000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 74,
+   "clientId": 116,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 73,
+   "clientId": 129,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 72,
+   "clientId": 119,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 71,
+   "clientId": 126,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 70,
+   "clientId": 117,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 69,
+   "clientId": 121,
+   "amountCents": 36000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 68,
+   "clientId": 124,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 67,
+   "clientId": 115,
+   "amountCents": 144000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 66,
+   "clientId": 122,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 65,
+   "clientId": 125,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 64,
+   "clientId": 112,
+   "amountCents": 36000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 63,
+   "clientId": 109,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 62,
+   "clientId": 110,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 61,
+   "clientId": 106,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 60,
+   "clientId": 108,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 59,
+   "clientId": 111,
+   "amountCents": 36000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 58,
+   "clientId": 105,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 57,
+   "clientId": 113,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 56,
+   "clientId": 107,
+   "amountCents": 90000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 55,
+   "clientId": 128,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 54,
+   "clientId": 123,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 2
+  },
+  {
+   "id": 52,
+   "clientId": 49,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 51,
+   "clientId": 47,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 50,
+   "clientId": 46,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 49,
+   "clientId": 48,
+   "amountCents": 36000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 48,
+   "clientId": 40,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 47,
+   "clientId": 43,
+   "amountCents": 72000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 46,
+   "clientId": 42,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 45,
+   "clientId": 45,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 44,
+   "clientId": 41,
+   "amountCents": 108000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 43,
+   "clientId": 44,
+   "amountCents": 54000,
+   "applied": true,
+   "portfolioId": 4
+  },
+  {
+   "id": 42,
+   "clientId": 34,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 41,
+   "clientId": 36,
+   "amountCents": 90000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 40,
+   "clientId": 33,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 39,
+   "clientId": 32,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 38,
+   "clientId": 37,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 37,
+   "clientId": 39,
+   "amountCents": 360000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 36,
+   "clientId": 38,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 35,
+   "clientId": 35,
+   "amountCents": 180000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 34,
+   "clientId": 30,
+   "amountCents": 90000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 33,
+   "clientId": 31,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 32,
+   "clientId": 28,
+   "amountCents": 90000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 31,
+   "clientId": 29,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 30,
+   "clientId": 25,
+   "amountCents": 216000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 29,
+   "clientId": 23,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 28,
+   "clientId": 27,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 27,
+   "clientId": 24,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 26,
+   "clientId": 19,
+   "amountCents": 63000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 25,
+   "clientId": 18,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 24,
+   "clientId": 22,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 23,
+   "clientId": 21,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 22,
+   "clientId": 17,
+   "amountCents": 90000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 21,
+   "clientId": 14,
+   "amountCents": 144000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 20,
+   "clientId": 15,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 19,
+   "clientId": 12,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 18,
+   "clientId": 16,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 17,
+   "clientId": 11,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 16,
+   "clientId": 3,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 15,
+   "clientId": 10,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 14,
+   "clientId": 8,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 12,
+   "clientId": 9,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 11,
+   "clientId": 6,
+   "amountCents": 54000,
+   "applied": false,
+   "portfolioId": 1
+  },
+  {
+   "id": 10,
+   "clientId": 2,
+   "amountCents": 72000,
+   "applied": false,
+   "portfolioId": 1
+  }
+ ],
+ "noPayments": [
+  {
+   "id": 2,
+   "clientId": 4,
+   "portfolioId": 1,
+   "reason": "nuevo_desembolso"
+  },
+  {
+   "id": 3,
+   "clientId": 7,
+   "portfolioId": 1,
+   "reason": "nuevo_desembolso"
+  },
+  {
+   "id": 5,
+   "clientId": 20,
+   "portfolioId": 1,
+   "reason": "sin_pago"
+  },
+  {
+   "id": 6,
+   "clientId": 114,
+   "portfolioId": 2,
+   "reason": "sin_pago"
+  }
+ ],
+ "disbursements": [
+  {
+   "id": 1,
+   "clientId": 4,
+   "portfolioId": 1,
+   "montoDesembolsadoCents": 300000,
+   "saldoCents": 432000,
+   "cuotaCents": 54000,
+   "cuotas": 8,
+   "fechaDesembolso": "2026-11-28",
+   "prevCuotaCents": 54000,
+   "prevSaldoCents": null
+  },
+  {
+   "id": 2,
+   "clientId": 7,
+   "portfolioId": 1,
+   "montoDesembolsadoCents": 500000,
+   "saldoCents": 720000,
+   "cuotaCents": 90000,
+   "cuotas": 8,
+   "fechaDesembolso": "2026-11-28",
+   "prevCuotaCents": 72000,
+   "prevSaldoCents": null
+  }
+ ],
+ "closedPortfolios": [
+  2,
+  4
+ ]
+}

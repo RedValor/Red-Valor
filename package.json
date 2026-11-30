@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.21.2","pdfkit":"^0.15.2"},"description":"Aplicación de cobranza de Red Valor S.A. de C.V. — acceso por asesor y cuenta maestra","engines":{"node":">=22"},"main":"server.js","name":"red-valor-app","private":true,"scripts":{"seed":"node seed.js","start":"node server.js"},"version":"1.0.0"}

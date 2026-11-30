@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: red-valor
+    env: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node seed.js --if-empty; node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DB_PATH
+        value: /var/data/redvalor.db
+    disk:
+      name: red-valor-data
+      mountPath: /var/data
+      sizeGB: 1

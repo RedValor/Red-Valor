@@ -309,6 +309,27 @@
       });
   });
 
+  // ---------- Menú lateral (se abre al tocar el logo de Red Valor) ----------
+  var drawer = document.getElementById('drawer');
+  var drawerOverlay = document.getElementById('drawer-overlay');
+  var btnMenu = document.getElementById('btn-menu');
+  function abrirMenu(abrir) {
+    if (!drawer) return;
+    drawer.classList.toggle('open', abrir);
+    drawer.setAttribute('aria-hidden', abrir ? 'false' : 'true');
+    if (drawerOverlay) drawerOverlay.hidden = !abrir;
+    document.body.classList.toggle('drawer-open', abrir);
+  }
+  if (btnMenu) btnMenu.addEventListener('click', function () { abrirMenu(true); });
+  var btnCerrarMenu = document.getElementById('drawer-close');
+  if (btnCerrarMenu) btnCerrarMenu.addEventListener('click', function () { abrirMenu(false); });
+  if (drawerOverlay) drawerOverlay.addEventListener('click', function () { abrirMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') abrirMenu(false); });
+  var selDrawerCartera = document.getElementById('drawer-cartera');
+  if (selDrawerCartera) selDrawerCartera.addEventListener('change', function () {
+    if (selDrawerCartera.value) window.location.href = '/cartera/' + selDrawerCartera.value;
+  });
+
   // ---------- Foto del cliente: reducir la imagen antes de subirla ----------
   // La foto viaja como data URI (JPEG de máximo 480px) en un campo oculto,
   // para no subir el archivo original completo desde el celular.

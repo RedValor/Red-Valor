@@ -33,18 +33,81 @@ app.use((req, res, next) => {
 });
 
 // ---------- Layout ----------
+// ---------- Menú lateral (se abre al tocar el logo de Red Valor) ----------
+// Muestra el resumen del día de la cartera en pantalla (cuando la ruta lo
+// prepara en req.drawerData) y los accesos principales. A los asesores NO
+// se les muestra el saldo total por recaudar de la cartera; la mora sí.
+function drawerHtml(req) {
+  const user = req.user;
+  if (!user) return '';
+  const d = req.drawerData || null;
+  const carteras = auth.accessiblePortfolios(user);
+  const opciones = carteras.map(p => `<option value="${p.id}"${d && d.portfolio.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  let seccion = '';
+  if (d) {
+    const s = d.s;
+    seccion = `
+    <div class="drawer-sec">
+      <label class="drawer-label">CARTERA
+        <select id="drawer-cartera">${opciones}</select>
+      </label>
+      <div class="drawer-rows">
+        <div class="drow"><span>Clientes</span><b>${s.conteos.activos}</b></div>
+        <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaron}</b></div>
+        <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
+        <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
+        <div class="drow ok"><span>+ Recaudado hoy</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="drow out"><span>− Desembolsado hoy</span><b>${fmtMoney(s.desembolsado)}</b></div>
+        <div class="drow mora"><span>Mora de la cartera</span><b>${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)}</b></div>
+        <div class="drow total"><span>Total en mano</span><b>${fmtMoney(s.recaudado - s.desembolsado)}</b></div>
+      </div>
+      <div class="progress mini drawer-progress"><div class="fill" style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
+      <p class="muted">Avance del día: <b>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>
+      <div class="drawer-btns">
+        <a class="btn small" href="/cartera/${d.portfolio.id}/resumen">Ver resumen del día</a>
+        <a class="btn small" href="/cartera/${d.portfolio.id}/corte">Corte del día</a>
+      </div>
+    </div>`;
+  } else if (carteras.length) {
+    seccion = `
+    <div class="drawer-sec">
+      <label class="drawer-label">IR A UNA CARTERA
+        <select id="drawer-cartera"><option value="">Elige una cartera…</option>${opciones}</select>
+      </label>
+    </div>`;
+  }
+  return `
+  <div class="drawer-overlay" id="drawer-overlay" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <img src="/logo.jpg" alt="RV" class="drawer-logo">
+      <div class="drawer-title"><b>RED VALOR</b><span>${esc(user.display_name)} · ${user.role === 'admin' ? 'Cuenta maestra' : 'Asesor'}</span></div>
+      <button type="button" class="drawer-close" id="drawer-close" aria-label="Cerrar menú">✕</button>
+    </div>
+    ${seccion}
+    <nav class="drawer-nav">
+      <a href="/">Carteras</a>
+      ${d ? `<a href="/cartera/${d.portfolio.id}">Tablero de la cartera</a><a href="/cartera/${d.portfolio.id}/directorio">Directorio de clientes</a><a href="/cartera/${d.portfolio.id}/semana">Clientes por semana</a>` : ''}
+      ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a>' : ''}
+      <a href="/cambiar-clave">Mi contraseña</a>
+      <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
+    </nav>
+  </aside>`;
+}
+
 function layout(req, title, body, extra = '') {
   const user = req.user;
   const nav = user ? `
     <header class="topbar">
-      <a class="brand" href="/"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></a>
+      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
         <a href="/">Carteras</a>
         ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a>' : ''}
         <a href="/cambiar-clave">Mi contraseña</a>
         <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="linkbtn" type="submit">Salir (${esc(user.display_name)})</button></form>
       </nav>
-    </header>` : '';
+    </header>
+    ${drawerHtml(req)}` : '';
   const msg = req.query.msg ? `<div class="flash ok">${esc(req.query.msg)}</div>` : '';
   const err = req.query.err ? `<div class="flash error">${esc(req.query.err)}</div>` : '';
   return `<!DOCTYPE html>
@@ -298,7 +361,7 @@ app.get('/', auth.requireLogin, (req, res) => {
     return `<a class="card portfolio-card" href="/cartera/${p.id}">
       <h2>${esc(p.name)}</h2>
       <div class="big-num" data-count-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</div>
-      <div class="muted">recaudado hoy · ${s.conteos.activos} clientes · saldo por recaudar ${fmtMoney(s.saldoPorRecaudar)}</div>
+      <div class="muted">recaudado hoy · ${s.conteos.activos} clientes${req.user.role === 'admin' ? ` · saldo por recaudar ${fmtMoney(s.saldoPorRecaudar)}` : ''}</div>
       <div data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini"><div class="fill" data-fill style="width:0%"></div></div>
         <div class="muted"><b data-pct>${pct.toFixed(0)}%</b> del esperado de hoy · <span data-motivador></span></div>
@@ -322,6 +385,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   stats.ensureWeeklySnapshots();
   const day = todayKey();
   const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
   // La lista se muestra completa: el buscador y los filtros de estado de hoy
   // trabajan en el navegador sobre las tarjetas (ver public/app.js).
   const activos = s.activosAhora;
@@ -369,7 +433,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="card stat"><span>Recaudado hoy</span><b data-stat="recaudado" data-count-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
       <div class="card stat"><span>Esperado hoy</span><b data-stat="esperado" data-count-cents="${s.esperado}">${fmtMoney(s.esperado)}</b></div>
       <div class="card stat"><span>Desembolsado hoy</span><b data-stat="desembolsado" data-count-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
-      <div class="card stat"><span>Saldo por recaudar</span><b data-stat="saldo" data-count-cents="${s.saldoPorRecaudar}">${fmtMoney(s.saldoPorRecaudar)}</b></div>
+      ${req.user.role === 'admin' ? `<div class="card stat"><span>Saldo por recaudar</span><b data-stat="saldo" data-count-cents="${s.saldoPorRecaudar}">${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
       ${moraCardHtml(s)}
     </div>
     ${bloqueAvanceHtml(s)}
@@ -615,7 +679,9 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
       cardHtml: clienteCardHtml(req, actualizado, s),
       stats: {
         recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
-        saldoPorRecaudar: s.saldoPorRecaudar, pctCobrado: s.pctCobrado, cerrado: s.cerrado,
+        // El saldo total por recaudar de la cartera solo viaja a la cuenta maestra.
+        ...(req.user.role === 'admin' ? { saldoPorRecaudar: s.saldoPorRecaudar } : {}),
+        pctCobrado: s.pctCobrado, cerrado: s.cerrado,
         moraSaldoCents: s.moraSaldoCents, pctMoraSaldo: s.pctMoraSaldo, moraClientes: s.moraClientes,
       },
     });
@@ -712,6 +778,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   const day = validDay(req);
   const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
   res.send(layout(req, 'Corte del día', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
     <h1>Corte del día — ${esc(portfolio.name)}</h1>
@@ -752,6 +819,7 @@ app.get('/cartera/:id/semana', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
   stats.ensureWeeklySnapshots();
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, todayKey()) };
   const actual = stats.semanaActual(portfolio.id);
   const historial = stats.historialSemanas(portfolio.id);
   const fila = (w, etiqueta) => `<tr>
@@ -803,6 +871,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   const q = String(req.query.q || '').trim().toLowerCase();
   const todos = db.prepare('SELECT * FROM clients WHERE portfolio_id = ? ORDER BY name COLLATE NOCASE ASC').all(portfolio.id);
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, todayKey()) };
   const clientes = todos.filter(c => !q || c.name.toLowerCase().includes(q));
   const sinDato = '<span class="muted">Sin registrar</span>';
   const filas = clientes.map(c => {
@@ -865,6 +934,7 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   const day = validDay(req);
   const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
   const pct = Math.min(100, Math.max(0, s.pctCobrado));
   res.send(layout(req, 'Resumen del día', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>

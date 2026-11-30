@@ -1,0 +1,4087 @@
+{
+ "clientes": [
+  {
+   "portfolioId": 5,
+   "nombre": "Amparo Zetina",
+   "fechaDesembolso": "2026-09-09",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-09-12",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-09-19",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-09-26",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-10",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Elizabeth Orozco",
+   "fechaDesembolso": "2026-09-10",
+   "cuotasRestantes": 2,
+   "saldoCents": 288000,
+   "cuotaCents": 144000,
+   "montoCents": 800000,
+   "eventos": [
+    {
+     "fecha": "2026-09-19",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-09-26",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Claudia Madali Moreyda Cruz",
+   "fechaDesembolso": "2026-09-24",
+   "cuotasRestantes": 1,
+   "saldoCents": 54000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-04",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-09",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Yamileth Marquez Deceano",
+   "fechaDesembolso": "2026-09-27",
+   "cuotasRestantes": 2.01481481481481,
+   "saldoCents": 108800,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-12",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-08",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 53200
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Laura Sanchez Gonzalez",
+   "fechaDesembolso": "2026-09-26",
+   "cuotasRestantes": 4,
+   "saldoCents": 360000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Julieta Baruch Lozano",
+   "fechaDesembolso": "2026-09-28",
+   "cuotasRestantes": 1.02380952380952,
+   "saldoCents": 129000,
+   "cuotaCents": 126000,
+   "montoCents": 700000,
+   "eventos": [
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 126000
+    },
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 126000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-20",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 126000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 126000
+    },
+    {
+     "fecha": "2026-11-09",
+     "tipo": "pago",
+     "montoCents": 126000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 126000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 60000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Juan Daniel Cruz Uribe",
+   "fechaDesembolso": "2026-10-02",
+   "cuotasRestantes": 1.7037037037037,
+   "saldoCents": 92000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-21",
+     "tipo": "pago",
+     "montoCents": 30000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 40000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Deckar Arturo Marquez Cruz",
+   "fechaDesembolso": "2026-09-30",
+   "cuotasRestantes": 5,
+   "saldoCents": 315000,
+   "cuotaCents": 63000,
+   "montoCents": 350000,
+   "eventos": [
+    {
+     "fecha": "2026-10-03",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Diocilia Salomon Arellano",
+   "fechaDesembolso": "2026-10-01",
+   "cuotasRestantes": 2.7037037037037,
+   "saldoCents": 146000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 20000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 20000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 30000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Vanessa Palestina Morales",
+   "fechaDesembolso": "2026-10-05",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-29",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Cynthia Carolina Jimenez Yeladaki",
+   "fechaDesembolso": "2026-10-07",
+   "cuotasRestantes": 6,
+   "saldoCents": 324000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-10",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-17",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-19",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Jose Alberto Meza Torres",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 1.25925925925926,
+   "saldoCents": 68000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 25000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 15000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Cynthia Esther Mendez Tapia",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 1,
+   "saldoCents": 54000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Milton Carlos Basurto Vidaña",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 1,
+   "saldoCents": 72000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Guadalupe del Carmen Gonzalez Gonzalez",
+   "fechaDesembolso": "2026-10-09",
+   "cuotasRestantes": 1,
+   "saldoCents": 72000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Jorge Alberto Cruz Nacif",
+   "fechaDesembolso": "2026-10-10",
+   "cuotasRestantes": 1,
+   "saldoCents": 54000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Mariano Lopez Vicente",
+   "fechaDesembolso": "2026-10-10",
+   "cuotasRestantes": 1,
+   "saldoCents": 72000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Rocio del Socorro Montes de  Oca Cuevas",
+   "fechaDesembolso": "2026-10-12",
+   "cuotasRestantes": 1,
+   "saldoCents": 72000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Aide Desales Martin",
+   "fechaDesembolso": "2026-10-15",
+   "cuotasRestantes": 1,
+   "saldoCents": 54000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 40000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 68000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Guadalupe Martinez Martinez",
+   "fechaDesembolso": "2026-10-15",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 15000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 39000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Daheli Gomez Cabrera",
+   "fechaDesembolso": "2026-10-17",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Maribel Hernandez Luria",
+   "fechaDesembolso": "2026-10-16",
+   "cuotasRestantes": 2,
+   "saldoCents": 288000,
+   "cuotaCents": 144000,
+   "montoCents": 800000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 144000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Guillermina Gonzalez Santos",
+   "fechaDesembolso": "2026-10-17",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Elia Colmenares Hernandez",
+   "fechaDesembolso": "2026-10-17",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 6,
+   "nombre": "Dorcas Naim Gonzalez Guillen",
+   "fechaDesembolso": "2026-10-18",
+   "cuotasRestantes": 2,
+   "saldoCents": 216000,
+   "cuotaCents": 108000,
+   "montoCents": 600000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-16",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 108000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Berenice Soriano Gutierrez",
+   "fechaDesembolso": "2026-10-18",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Jessica Echeverria Mendoza",
+   "fechaDesembolso": "2026-10-20",
+   "cuotasRestantes": 3.99074074074074,
+   "saldoCents": 215500,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 22500
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 32000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Sindia del Carmen Martinez",
+   "fechaDesembolso": "2026-10-20",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Maria Dolores Gonzalez Aguirre",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 2,
+   "saldoCents": 180000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Angel Gabriel Vargas Figueroa",
+   "fechaDesembolso": "2026-10-20",
+   "cuotasRestantes": 2,
+   "saldoCents": 108000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Yanet Velazquez Chang (miércoles)",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 3,
+   "saldoCents": 324000,
+   "cuotaCents": 108000,
+   "montoCents": 600000,
+   "eventos": [
+    {
+     "fecha": "2026-10-28",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-04",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 108000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Noemi Alor Oropeza",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 2,
+   "saldoCents": 180000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Mirle de Carmen Gonzalez Zetina",
+   "fechaDesembolso": "2026-10-21",
+   "cuotasRestantes": 2,
+   "saldoCents": 126000,
+   "cuotaCents": 63000,
+   "montoCents": 350000,
+   "eventos": [
+    {
+     "fecha": "2026-10-24",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 63000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Christian Francisco Roman",
+   "fechaDesembolso": "2026-10-22",
+   "cuotasRestantes": 3,
+   "saldoCents": 270000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Karen Paola Montalvo",
+   "fechaDesembolso": "2026-10-23",
+   "cuotasRestantes": 3,
+   "saldoCents": 162000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Sergio Torres Cruz",
+   "fechaDesembolso": "2026-10-23",
+   "cuotasRestantes": 3,
+   "saldoCents": 189000,
+   "cuotaCents": 63000,
+   "montoCents": 350000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 63000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 63000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Carla Veronica Andrade Elias",
+   "fechaDesembolso": "2026-10-23",
+   "cuotasRestantes": 6,
+   "saldoCents": 432000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Norberto Toledo Vaughan",
+   "fechaDesembolso": "2026-10-22",
+   "cuotasRestantes": 4,
+   "saldoCents": 360000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 50000
+    },
+    {
+     "fecha": "2026-11-04",
+     "tipo": "pago",
+     "montoCents": 40000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Dina Haydee Guzman Martinez",
+   "fechaDesembolso": "2026-10-24",
+   "cuotasRestantes": 3,
+   "saldoCents": 162000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Jose Rodrigo Salinas Cruz",
+   "fechaDesembolso": "2026-10-24",
+   "cuotasRestantes": 3,
+   "saldoCents": 216000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Christian Gomez Robles",
+   "fechaDesembolso": "2026-10-24",
+   "cuotasRestantes": 3,
+   "saldoCents": 324000,
+   "cuotaCents": 108000,
+   "montoCents": 600000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "pago",
+     "montoCents": 108000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Margarita Villegas Nataren",
+   "fechaDesembolso": "2026-10-27",
+   "cuotasRestantes": 3,
+   "saldoCents": 162000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Genaro Gonzalez Santos",
+   "fechaDesembolso": "2026-01-27",
+   "cuotasRestantes": 3,
+   "saldoCents": 216000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Melissa Rodriguez Aleman",
+   "fechaDesembolso": "2026-10-28",
+   "cuotasRestantes": 3,
+   "saldoCents": 162000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Maria Isabel Montalvo Moreno",
+   "fechaDesembolso": "2026-10-28",
+   "cuotasRestantes": 3,
+   "saldoCents": 216000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-10-31",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Jose Luis Sanchez Rabelo",
+   "fechaDesembolso": "2026-10-29",
+   "cuotasRestantes": 4,
+   "saldoCents": 288000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 6,
+   "nombre": "Fani Lizeth Lara Quiñones",
+   "fechaDesembolso": "2026-10-28",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 6,
+   "nombre": "Abel Garcia",
+   "fechaDesembolso": "2026-10-29",
+   "cuotasRestantes": 6.23148148148148,
+   "saldoCents": 336500,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-12",
+     "tipo": "pago",
+     "montoCents": 16000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 38000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 41500
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Pablo Ramirez Ramos",
+   "fechaDesembolso": "2026-10-29",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Lázaro Ramirez Ortiz",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 4,
+   "saldoCents": 288000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Olga Torres Reyes",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 4,
+   "saldoCents": 288000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Yessica Sachez Cruz",
+   "fechaDesembolso": "2026-10-31",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Leonardo Ramos",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 4,
+   "saldoCents": 288000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Iris Cruz Martinez",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Erick Gonzalo Vargas",
+   "fechaDesembolso": "2026-10-31",
+   "cuotasRestantes": 7,
+   "saldoCents": 1260000,
+   "cuotaCents": 180000,
+   "montoCents": 1000000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 180000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-28",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Luz Maria Dominguez Reyes",
+   "fechaDesembolso": "2026-11-02",
+   "cuotasRestantes": 4,
+   "saldoCents": 144000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 6,
+   "nombre": "Elba Cynthia Lopez Puga",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 6,
+   "nombre": "Fernando Garcia Mauricio",
+   "fechaDesembolso": "2026-11-02",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-12",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "no_pago",
+     "montoCents": 0
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 6,
+   "nombre": "Martha Rocio Anchondo Mena",
+   "fechaDesembolso": "2026-11-03",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Susana Vazquez Ramirez",
+   "fechaDesembolso": "2026-11-03",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Pedro de la Torre",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5,
+   "saldoCents": 360000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Liliana del Carmen Bustamante",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5,
+   "saldoCents": 540000,
+   "cuotaCents": 108000,
+   "montoCents": 600000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 108000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Maria Vianey Escobar Hernandez",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Yesenia Lizbeth Fernandez",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 4,
+   "saldoCents": 864000,
+   "cuotaCents": 216000,
+   "montoCents": 1200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 216000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 216000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 216000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 216000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Daniel Pacheco Montalvo",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-05",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Rosa Nataren Mendoza",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5,
+   "saldoCents": 360000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Ismael Sanchez Acosta",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Karen de Jesus Torres de los Santos",
+   "fechaDesembolso": "2026-11-05",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Miguel Angel de la Rosa Ocaña",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-07",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Martha Sofia Mijangos Santos",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 5,
+   "saldoCents": 360000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Juan Luis Bringas",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Ruben Adrian Rodriguez Milagro",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 5,
+   "saldoCents": 1350000,
+   "cuotaCents": 270000,
+   "montoCents": 1500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 270000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 270000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 270000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Petra Rodriguez Montalvo",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Jesus Alexander Miss Gomez",
+   "fechaDesembolso": "2026-11-06",
+   "cuotasRestantes": 5,
+   "saldoCents": 360000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Erika Alducin Montelongo",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Laura Torruco Ramirez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Anahi Yarleny Rivera Lopez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Guadalupe del Carmen Gonzalez Gonzalez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Perla Soledad Málaga Gutierrez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Marilyn Bermudez Palomeque",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 360000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Fideia Santos Lopez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 180000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Rocio Guerrero Hernandez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 180000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Emmanuel Rodriguez",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Rosa Garcia Hernandez",
+   "fechaDesembolso": "2026-11-10",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Margarita Dominguez Vazquez",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Cynthia Yamileth Cruz Leyva",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 5,
+   "saldoCents": 450000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Maria Teresa de Jesus de los Santos",
+   "fechaDesembolso": "2026-11-09",
+   "cuotasRestantes": 6.55555555555556,
+   "saldoCents": 354000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-11",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 24000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "William Cherrington",
+   "fechaDesembolso": "2026-11-11",
+   "cuotasRestantes": 5,
+   "saldoCents": 180000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-14",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Gregoria Contreras",
+   "fechaDesembolso": "2026-11-11",
+   "cuotasRestantes": 5,
+   "saldoCents": 270000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-17",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Martina Dominguez Vazquez",
+   "fechaDesembolso": "2026-11-12",
+   "cuotasRestantes": 6,
+   "saldoCents": 324000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Martina Mijangos Santos",
+   "fechaDesembolso": "2026-11-13",
+   "cuotasRestantes": 6,
+   "saldoCents": 432000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Candelaria Cruz Martinez",
+   "fechaDesembolso": "2026-11-12",
+   "cuotasRestantes": 6,
+   "saldoCents": 324000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Ana Laura Gonzalez Ramirez",
+   "fechaDesembolso": "2026-11-12",
+   "cuotasRestantes": 5,
+   "saldoCents": 180000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-12",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Maria Magdalena Ignacio Hernandez",
+   "fechaDesembolso": "2026-11-13",
+   "cuotasRestantes": 6,
+   "saldoCents": 540000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Lili Torres Primo",
+   "fechaDesembolso": "2026-11-14",
+   "cuotasRestantes": 6,
+   "saldoCents": 864000,
+   "cuotaCents": 144000,
+   "montoCents": 800000,
+   "eventos": [
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 144000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 144000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Alejandro Marquez Concepcion",
+   "fechaDesembolso": "2026-11-16",
+   "cuotasRestantes": 6,
+   "saldoCents": 324000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 54000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Luis Enrique Gapi Alejo",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7,
+   "saldoCents": 630000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Angeles Yamileth Gapi Alejo",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7,
+   "saldoCents": 630000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Rebeca Alejo Sebastian",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7,
+   "saldoCents": 630000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Getzemany Duran Millan",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 7,
+   "saldoCents": 630000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Edgardo Cruz Martinez",
+   "fechaDesembolso": "2026-11-16",
+   "cuotasRestantes": 6,
+   "saldoCents": 540000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 90000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Zaydel Dominguez Santiago",
+   "fechaDesembolso": "2026-11-14",
+   "cuotasRestantes": 6,
+   "saldoCents": 648000,
+   "cuotaCents": 108000,
+   "montoCents": 600000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 108000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 108000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Edwdin Moises Vado",
+   "fechaDesembolso": "2026-11-17",
+   "cuotasRestantes": 6,
+   "saldoCents": 216000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-21",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Mayra Rosalia Cruz Sanchez",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7,
+   "saldoCents": 1260000,
+   "cuotaCents": 180000,
+   "montoCents": 1000000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 180000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Valeria Alexandra Hernandez Cruz",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6,
+   "saldoCents": 216000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 36000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Isidra Garcia Hernandez",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6,
+   "saldoCents": 432000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Maria de Lourdes Cruz Vazquez",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6,
+   "saldoCents": 432000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Luisa Salinas",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6,
+   "saldoCents": 432000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Adela Trinidad",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 6,
+   "saldoCents": 432000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-18",
+     "tipo": "pago",
+     "montoCents": 72000
+    },
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Benito Rios Puga",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Rosa Trinidad Sanchez",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7,
+   "saldoCents": 504000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Maria Ines Navarrete Leyva",
+   "fechaDesembolso": "2026-11-18",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-25",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Julissa Escarlet Figueroa Perez",
+   "fechaDesembolso": "2026-11-19",
+   "cuotasRestantes": 7,
+   "saldoCents": 252000,
+   "cuotaCents": 36000,
+   "montoCents": 200000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 36000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Yanet Velazquez Chang (sábado)",
+   "fechaDesembolso": "2026-11-19",
+   "cuotasRestantes": 7,
+   "saldoCents": 504000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Areli Herrera Rafael",
+   "fechaDesembolso": "2026-11-19",
+   "cuotasRestantes": 7,
+   "saldoCents": 441000,
+   "cuotaCents": 63000,
+   "montoCents": 350000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 63000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Teresa de Jesus Santos Fernandez",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Maria Violeta Villegas Nataren",
+   "fechaDesembolso": "2026-11-22",
+   "cuotasRestantes": 7,
+   "saldoCents": 504000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Francis Madai",
+   "fechaDesembolso": "2026-11-23",
+   "cuotasRestantes": 7,
+   "saldoCents": 567000,
+   "cuotaCents": 81000,
+   "montoCents": 450000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 81000
+    }
+   ]
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Cynthia Berenice Rodriguez Milagro",
+   "fechaDesembolso": "2026-11-23",
+   "cuotasRestantes": 7,
+   "saldoCents": 504000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 72000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Raquel Cruz Uribe",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Sandra Lopez Zamudio",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Yanet Lopez Zamudio",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Jose Manuel Palacios Torres",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7,
+   "saldoCents": 1260000,
+   "cuotaCents": 180000,
+   "montoCents": 1000000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 180000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Williams Nicolas Sanchez Lopez",
+   "fechaDesembolso": "2026-11-20",
+   "cuotasRestantes": 7,
+   "saldoCents": 630000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 90000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Oscar Cota Robles",
+   "fechaDesembolso": "2026-11-22",
+   "cuotasRestantes": 7,
+   "saldoCents": 378000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 54000
+    }
+   ]
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Margarito Carmona Gomez",
+   "fechaDesembolso": "2026-10-30",
+   "cuotasRestantes": 4,
+   "saldoCents": 216000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 216000
+    }
+   ]
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Luis Alberto Hernandez Gonzalez",
+   "fechaDesembolso": "2026-11-23",
+   "cuotasRestantes": 8,
+   "saldoCents": 432000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "no_pago",
+     "montoCents": 0
+    }
+   ]
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Gloria Gonzalez Aguirre",
+   "fechaDesembolso": "2026-11-24",
+   "cuotasRestantes": 8,
+   "saldoCents": 720000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Maxima Molina Cupido",
+   "fechaDesembolso": "2026-11-24",
+   "cuotasRestantes": 7,
+   "saldoCents": 2520000,
+   "cuotaCents": 360000,
+   "montoCents": 2000000,
+   "eventos": [
+    {
+     "fecha": "2026-11-27",
+     "tipo": "pago",
+     "montoCents": 360000
+    }
+   ]
+  },
+  {
+   "portfolioId": 4,
+   "nombre": "Silvestre Barrada Fernandez",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 432000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Abril Kat Lezama",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 720000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Juliana Izquierdo Cruz",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 576000,
+   "cuotaCents": 72000,
+   "montoCents": 400000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Juana de Loudes Baruch",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 432000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 2,
+   "nombre": "Emma Sanchez Vargas",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 1152000,
+   "cuotaCents": 144000,
+   "montoCents": 800000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 1,
+   "nombre": "Erick Torres Dominguez",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 432000,
+   "cuotaCents": 54000,
+   "montoCents": 300000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 5,
+   "nombre": "Josefina de la Cruz",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 720000,
+   "cuotaCents": 90000,
+   "montoCents": 500000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Sammy de Jesus Reyes Palomec",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 648000,
+   "cuotaCents": 81000,
+   "montoCents": 450000,
+   "eventos": []
+  },
+  {
+   "portfolioId": 3,
+   "nombre": "Celia Milagro Cruz",
+   "fechaDesembolso": "2026-11-26",
+   "cuotasRestantes": 8,
+   "saldoCents": 792000,
+   "cuotaCents": 99000,
+   "montoCents": 500000,
+   "eventos": []
+  }
+ ]
+}

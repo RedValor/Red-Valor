@@ -317,18 +317,19 @@ function bloqueAvanceHtml(s) {
 }
 
 // ---------- Mora por saldo (indicador por cartera, definición pedida por Víctor) ----------
-// Clientes en mora: los marcados hoy «No dio pago» (sin_pago). Monto en mora:
-// el SALDO TOTAL actual de esos clientes (capital + interés completo, no solo
-// la cuota del día). Porcentaje: monto en mora ÷ saldo total por recaudar de
-// la cartera. Es una definición distinta de la mora del Resumen general, que
-// sigue contando solo la cuota del día de quienes no dieron pago.
+// Clientes en mora: los del semáforo, es decir, con 1 o más faltas («No dio
+// pago») en los últimos 30 días. Monto en mora: el SALDO TOTAL actual de esos
+// clientes (capital + interés completo, no solo la cuota del día).
+// Porcentaje: monto en mora ÷ saldo total por recaudar de la cartera. Es una
+// definición distinta de la mora del Resumen general, que sigue contando solo
+// la cuota del día de quienes no dieron pago hoy.
 function moraTexto(s) {
-  if (!s.moraSaldoCents) return 'Mora: 0% · Sin mora hoy';
+  if (!s.moraSaldoCents) return 'Mora: 0% · Sin mora';
   const n = s.moraClientes;
   return `Mora: ${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)} en mora · ${n} cliente${n === 1 ? '' : 's'}`;
 }
 function moraDetalle(s) {
-  if (!s.moraSaldoCents) return 'Sin mora hoy';
+  if (!s.moraSaldoCents) return 'Sin mora';
   const n = s.moraClientes;
   return `${fmtMoney(s.moraSaldoCents)} en mora · ${n} cliente${n === 1 ? '' : 's'}`;
 }

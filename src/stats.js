@@ -67,11 +67,27 @@ function statsCartera(portfolio, dayKey) {
 
   const sinPago = marcas.filter(m => m.reason === 'sin_pago');
   const moraCents = sinPago.reduce((s, m) => s + m.client_cuota, 0);
-  // Mora por saldo (indicador de la vista de cartera y de la tarjeta del
-  // inicio): saldo TOTAL actual de los clientes marcados hoy «No dio pago»
-  // (capital + interés completo, no solo la cuota del día). Es una definición
-  // distinta de moraCents, que es la que usa el Resumen general.
-  const moraSaldoCents = sinPago.reduce((s, m) => s + (m.client_saldo || 0), 0);
+
+  // Semáforo de clientes: faltas («No dio pago») de los últimos 30 días por
+  // cliente. 1 falta = atrasado (amarillo); 2 o más = crítico (rojo).
+  const faltasPorCliente = {};
+  for (const r of db.prepare(
+    `SELECT client_id, COUNT(*) AS n FROM no_payments
+     WHERE portfolio_id = ? AND reason = 'sin_pago' AND day_key >= ?
+     GROUP BY client_id`
+  ).all(pid, addDaysKey(dayKey, -30))) {
+    faltasPorCliente[r.client_id] = r.n;
+  }
+
+  // Mora de la cartera (indicador de la vista de cartera, del menú lateral y
+  // de la tarjeta del inicio): los clientes del semáforo (1 o más faltas en
+  // los últimos 30 días) cuentan como mora por su SALDO TOTAL actual
+  // (capital + interés completo). Es una definición distinta de moraCents
+  // (solo la cuota de los marcados hoy «No dio pago»), que es la que usan el
+  // Resumen general y la conciliación del día.
+  const clientesEnMora = activosAhora.filter(c => (faltasPorCliente[c.id] || 0) >= 1);
+  const moraSaldoCents = clientesEnMora.reduce((s, c) => s + c.saldo_cents, 0);
+  const moraClientes = clientesEnMora.length;
 
   const conPago = new Set(pagos.map(p => p.client_id));
   const conMarca = new Set(marcas.map(m => m.client_id));
@@ -85,17 +101,6 @@ function statsCartera(portfolio, dayKey) {
   const pctCobrado = esperado > 0 ? (recaudado / esperado) * 100 : 0;
   const pctMora = esperado > 0 ? (moraCents / esperado) * 100 : 0;
   const pctMoraSaldo = saldoPorRecaudar > 0 ? (moraSaldoCents / saldoPorRecaudar) * 100 : 0;
-
-  // Semáforo de clientes: faltas («No dio pago») de los últimos 30 días por
-  // cliente. 1 falta = atrasado (amarillo); 2 o más = crítico (rojo).
-  const faltasPorCliente = {};
-  for (const r of db.prepare(
-    `SELECT client_id, COUNT(*) AS n FROM no_payments
-     WHERE portfolio_id = ? AND reason = 'sin_pago' AND day_key >= ?
-     GROUP BY client_id`
-  ).all(pid, addDaysKey(dayKey, -30))) {
-    faltasPorCliente[r.client_id] = r.n;
-  }
 
   return {
     portfolio,
@@ -121,7 +126,7 @@ function statsCartera(portfolio, dayKey) {
     moraCents,
     moraSaldoCents,
     pctMoraSaldo,
-    moraClientes: sinPago.length,
+    moraClientes,
     saldoPorRecaudar,
     capitalPorRecaudar,
     interesPorRecaudar,

@@ -98,4 +98,10 @@ function creditoDesdeMonto(montoCents) {
   return { saldoCents: saldo, cuotaCents: cuota, cuotas: 8 };
 }
 
-module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto };
+// Forma de pago de un cobro: «efectivo» o «transferencia». Los pagos
+// registrados antes de que existiera el dato (NULL) se tratan como efectivo.
+function metodoPagoLabel(m) {
+  return m === 'transferencia' ? 'Transferencia' : 'Efectivo';
+}
+
+module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel };

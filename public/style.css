@@ -192,6 +192,55 @@ details.card summary { cursor: pointer; }
 .cc-status.pendiente { background: #fff4d6; color: #7a5b00; border: 1px dashed #d9a400; }
 /* Barra del modo sin conexión: avisa registros guardados por enviar. */
 .offline-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1200; background: #263238; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: .95rem; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 92vw; text-align: center; cursor: pointer; }
+/* Selector de forma de pago (efectivo / transferencia) en la hoja del cliente. */
+.sheet-metodo { display: flex; gap: 8px; margin-top: 10px; }
+.sheet-metodo label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 1.5px solid var(--border, #ccd4dd); border-radius: 10px; font-weight: 600; cursor: pointer; background: var(--card, #fff); }
+.sheet-metodo label:has(input:checked) { border-color: var(--navy); background: #eaf1f9; }
+.sheet-metodo input { accent-color: var(--navy); }
+/* Tira de desglose por forma de pago en el tablero de la cartera. */
+.formas-strip { background: var(--card, #fff); border: 1px solid var(--border, #e0e5ec); border-radius: 12px; padding: 10px 14px; margin: 12px 0; font-size: .98rem; }
+.formas-sep { color: var(--muted, #5a6572); margin: 0 4px; }
+/* Estado de cuenta estilo «Lista de Pagos»: tarjeta resumen. */
+.venta-card { padding: 20px; }
+.venta-top { display: flex; justify-content: space-between; align-items: center; }
+.venta-tag { color: var(--navy); font-weight: 700; letter-spacing: .06em; font-size: .82rem; }
+.venta-saldo-label { color: var(--muted, #5a6572); font-weight: 700; letter-spacing: .06em; font-size: .82rem; }
+.venta-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 4px; }
+.venta-nombre { font-size: 1.45rem; font-weight: 800; line-height: 1.15; }
+.venta-saldo { font-size: 1.45rem; font-weight: 800; white-space: nowrap; }
+.venta-progress { margin: 14px 0 16px; height: 10px; }
+.progress .fill.verde { background: var(--ok); }
+.venta-boxes { display: flex; gap: 12px; }
+.venta-box { flex: 1; background: #f1f4f8; border-radius: 12px; padding: 12px 14px; }
+.venta-box span { display: block; color: var(--muted, #5a6572); font-size: .8rem; font-weight: 700; letter-spacing: .05em; }
+.venta-box b { font-size: 1.25rem; }
+.verde-txt { color: var(--ok); }
+.venta-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 2px; border-top: 1px solid #eef1f5; font-size: 1rem; }
+.venta-row span { color: var(--muted, #5a6572); }
+.sem-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: .95rem; }
+.sem-chip .sem-dot { width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+.sem-chip.bueno { background: #e5f4e8; color: #1d7a38; }
+.sem-chip.obs { background: #fdf3d7; color: #8a6400; }
+.sem-chip.atencion { background: #fdecea; color: #b3261e; }
+.venta-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+/* Historial en línea de tiempo (estado de cuenta). */
+.hist-head { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 6px; }
+.hist-head h2 { margin: 0; }
+.hist-count { background: var(--navy); color: #fff; font-weight: 700; border-radius: 999px; min-width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; }
+.timeline { position: relative; padding: 8px 0 4px; }
+.timeline::before { content: ''; position: absolute; left: 27px; top: 12px; bottom: 12px; width: 2px; background: #d8dfe8; }
+.tl-item { position: relative; display: flex; gap: 14px; margin-bottom: 14px; }
+.tl-node { flex: none; width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 1.45rem; color: #fff; z-index: 1; }
+.tl-node.pago { background: var(--ok); }
+.tl-node.nopago { background: #c62828; font-weight: 800; }
+.tl-node.desembolso { background: var(--navy); font-weight: 800; }
+.tl-card { flex: 1; background: var(--card, #fff); border: 1px solid var(--border, #e0e5ec); border-radius: 14px; padding: 13px 15px; min-width: 0; }
+.tl-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tl-monto { color: var(--ok); font-weight: 800; font-size: 1.15rem; }
+.tl-monto.navy { color: var(--navy); }
+.tl-sub { color: var(--muted, #5a6572); margin-top: 3px; font-size: .95rem; }
+.tl-div { border-top: 1px solid #eef1f5; margin: 10px 0; }
+.tl-nopago-txt { color: #c62828; }
 @media (max-width: 520px) {
   .cc-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
   .cc-amount { font-size: 1.22rem; }

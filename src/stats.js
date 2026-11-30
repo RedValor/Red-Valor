@@ -63,6 +63,10 @@ function statsCartera(portfolio, dayKey) {
   const esperado = seIbaARecuperar - ajusteDesembolsos;
 
   const recaudado = pagos.reduce((s, p) => s + p.amount_cents, 0);
+  // Desglose por forma de pago: cuánto del día entró en efectivo y cuánto
+  // por transferencia (los pagos sin dato se cuentan como efectivo).
+  const recaudadoTransferencia = pagos.filter(p => p.metodo === 'transferencia').reduce((s, p) => s + p.amount_cents, 0);
+  const recaudadoEfectivo = recaudado - recaudadoTransferencia;
   const desembolsado = desembolsos.reduce((s, d) => s + d.monto_cents, 0);
 
   const sinPago = marcas.filter(m => m.reason === 'sin_pago');
@@ -122,6 +126,8 @@ function statsCartera(portfolio, dayKey) {
     ajusteDesembolsos,
     esperado,
     recaudado,
+    recaudadoEfectivo,
+    recaudadoTransferencia,
     desembolsado,
     moraCents,
     moraSaldoCents,

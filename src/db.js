@@ -172,6 +172,14 @@ CREATE TABLE IF NOT EXISTS sync_ops (
 );
 `);
 
+// Migración: forma de pago de cada cobro («efectivo» o «transferencia»),
+// la marca el asesor al registrar. Los pagos anteriores quedan NULL y se
+// tratan como efectivo.
+{
+  const pcols = db.prepare('PRAGMA table_info(payments)').all().map(r => r.name);
+  if (!pcols.includes('metodo')) db.exec('ALTER TABLE payments ADD COLUMN metodo TEXT');
+}
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

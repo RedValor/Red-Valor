@@ -8,7 +8,7 @@ const stats = require('./stats');
 const pdfs = require('./pdf');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
-  fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, esc, waLink, creditoDesdeMonto,
+  fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel,
 } = require('./util');
 
 const app = express();
@@ -70,6 +70,8 @@ function drawerHtml(req) {
         <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
         <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
         <div class="drow ok"><span>+ Recaudado hoy</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
         <div class="drow out"><span>− Desembolsado hoy</span><b>${fmtMoney(s.desembolsado)}</b></div>
         <div class="drow mora"><span>Mora de la cartera</span><b>${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)}</b></div>
         <div class="drow total"><span>Total en mano</span><b>${fmtMoney(s.recaudado - s.desembolsado)}</b></div>
@@ -290,6 +292,10 @@ function clienteCardHtml(req, c, s) {
             <input type="number" name="monto" step="0.01" min="0" placeholder="Otra cantidad $" inputmode="decimal">
             <button class="btn" type="submit" name="modo" value="monto">Registrar</button>
           </div>
+          <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
+            <label><input type="radio" name="metodo" value="efectivo" checked> 💵 Efectivo</label>
+            <label><input type="radio" name="metodo" value="transferencia"> 🏦 Transferencia</label>
+          </div>
         </form>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}
@@ -499,6 +505,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       ${req.user.role === 'admin' ? `<div class="card stat"><span>Saldo por recaudar</span><b data-stat="saldo" data-count-cents="${s.saldoPorRecaudar}">${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
       ${moraCardHtml(s)}
     </div>
+    <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     ${bloqueAvanceHtml(s)}
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
@@ -779,9 +786,10 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   else amount = parsePesosToCents(req.body.monto);
   if (!amount || amount <= 0) return fail('Escribe el monto del pago o usa Cuota completa.');
   const coords = coordsDe(req);
-  const info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng) VALUES (?, ?, ?, ?, 0, ?, ?)')
-    .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng);
-  logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+  const metodo = req.body.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+  const info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo) VALUES (?, ?, ?, ?, 0, ?, ?, ?)')
+    .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo);
+  logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Registrar un pago quita la marca de no pago de ese día
   db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, day);
   if (wantsJson) {
@@ -797,6 +805,7 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
       cardHtml: clienteCardHtml(req, actualizado, s),
       stats: {
         recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
+        recaudadoEfectivo: s.recaudadoEfectivo, recaudadoTransferencia: s.recaudadoTransferencia,
         // El saldo total por recaudar de la cartera solo viaja a la cuenta maestra.
         ...(req.user.role === 'admin' ? { saldoPorRecaudar: s.saldoPorRecaudar } : {}),
         pctCobrado: s.pctCobrado, cerrado: s.cerrado,
@@ -881,13 +890,14 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
         if (!amount || amount <= 0) throw new Error('Monto no válido.');
         if (amount > c.saldo_cents) amount = c.saldo_cents;
         const createdAt = fecha.toISOString().slice(0, 19).replace('T', ' ');
+        const metodoSync = op.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
         db.tx(() => {
-          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)')
-            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt);
+          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)')
+            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync);
           db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, dayKey);
           marcarAplicada();
         });
-        logActividad(req.user, 'Pago registrado (sin conexión)', `${c.name}: ${fmtMoney(amount)}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+        logActividad(req.user, 'Pago registrado (sin conexión)', `${c.name}: ${fmtMoney(amount)}${metodoSync === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
       } else if (op.tipo === 'sin_pago') {
         const pago = db.prepare('SELECT 1 FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, dayKey);
         if (pago) throw new Error('Ese cliente ya tiene un pago ese día.');
@@ -986,8 +996,10 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
     <div class="card">
       <h2>Pagos recibidos (${s.pagos.length})</h2>
-      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`)}
+      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}
       <p><b>Total recaudado: ${fmtMoney(s.recaudado)}</b></p>
+      <p>💵 En efectivo: <b>${fmtMoney(s.recaudadoEfectivo)}</b> · 🏦 Por transferencia: <b>${fmtMoney(s.recaudadoTransferencia)}</b><br>
+      Efectivo en mano (efectivo − desembolsos): <b>${fmtMoney(s.recaudadoEfectivo - s.desembolsado)}</b></p>
     </div>
     <div class="card">
       <h2>No dieron pago (${s.marcas.length})</h2>
@@ -1224,6 +1236,8 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
     <div class="grid stats-grid">
       <div class="card stat"><span>Se esperaba cobrar</span><b>${fmtMoney(s.esperado)}</b></div>
       <div class="card stat"><span>Recaudado</span><b>${fmtMoney(s.recaudado)}</b></div>
+      <div class="card stat"><span>💵 En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+      <div class="card stat"><span>🏦 Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
       <div class="card stat"><span>Falta por cobrar</span><b>${fmtMoney(Math.max(0, s.esperado - s.recaudado))}</b></div>
       <div class="card stat"><span>Avance</span><b>${s.pctCobrado.toFixed(1)}%</b></div>
     </div>
@@ -1232,7 +1246,7 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
       <p class="motivador" data-motivador></p>
     </div>
     <div class="card"><h2>Ya pagaron (${s.pagos.length})</h2>
-      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`)}</div>
+      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}</div>
     <div class="card"><h2>Faltan por pagar (${s.sinRegistrar.length})</h2>
       ${listaNombres(s.sinRegistrar, c => `<li>${esc(c.name)} — cuota ${fmtMoney(c.cuota_cents)}</li>`)}</div>
     <div class="card"><h2>No dieron pago (${s.marcas.length})</h2>
@@ -1287,31 +1301,87 @@ function estadoTexto(clientId) {
 app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  const { portfolio, pagos, marcas, desembolsos, totalPagado } = estadoDatos(c.id);
-  const sinPago = marcas.filter(m => m.reason === 'sin_pago');
+  const { portfolio, pagos, marcas, desembolsos, totalPagado, faltas30 } = estadoDatos(c.id);
+  // Tarjeta resumen estilo «Lista de Pagos»: saldo, avance, total/pagado y el
+  // desglose capital/interés (capital = total ÷ 1.44, o el monto otorgado
+  // real cuando el crédito se registró por desembolso).
+  const totalCredito = totalPagado + c.saldo_cents;
+  const capital = c.monto_otorgado_cents != null ? c.monto_otorgado_cents : Math.round(totalCredito / 1.44);
+  const interes = Math.max(0, totalCredito - capital);
+  const pctInteres = capital > 0 ? (interes / capital) * 100 : 0;
+  const pctPagado = totalCredito > 0 ? (totalPagado / totalCredito) * 100 : 0;
+  const sem = faltas30 <= 0
+    ? { cls: 'bueno', label: 'Buen cliente', detalle: 'sin faltas en 30 días' }
+    : faltas30 === 1
+      ? { cls: 'obs', label: 'En observación', detalle: '1 falta en 30 días' }
+      : { cls: 'atencion', label: 'Requiere atención', detalle: `${faltas30} faltas en 30 días` };
+  const conUbicacion = pagos.filter(p => p.lat && p.lng).length;
+  // Historial en línea de tiempo, lo más reciente primero: pagos (con su
+  // forma de pago), días sin pago y redesembolsos.
+  const eventos = [];
+  for (const p of pagos) eventos.push({ tipo: 'pago', fecha: p.day_key, id: p.id, p });
+  for (const m of marcas) if (m.reason === 'sin_pago') eventos.push({ tipo: 'nopago', fecha: m.day_key, id: m.id, m });
+  for (const d of desembolsos) eventos.push({ tipo: 'desembolso', fecha: d.day_key, id: d.id, d });
+  eventos.sort((a, b) => (a.fecha > b.fecha ? -1 : a.fecha < b.fecha ? 1 : b.id - a.id));
+  const itemHtml = (ev) => {
+    if (ev.tipo === 'pago') {
+      const p = ev.p;
+      const hora = fmtHora(p.created_at);
+      return `<div class="tl-item">
+        <div class="tl-node pago">${p.metodo === 'transferencia' ? '🏦' : '💵'}</div>
+        <div class="tl-card">
+          <div class="tl-row"><b>Pago</b><span class="tl-monto">${fmtMoney(p.amount_cents)}</span></div>
+          <div class="tl-sub">${fmtFechaCorta(p.day_key)}${hora ? ` · ${hora}` : ''} · #${p.id}</div>
+          <div class="tl-div"></div>
+          <div class="tl-row"><span class="muted">Forma de pago</span><b>${metodoPagoLabel(p.metodo)}</b></div>
+        </div>
+      </div>`;
+    }
+    if (ev.tipo === 'nopago') {
+      return `<div class="tl-item">
+        <div class="tl-node nopago">✕</div>
+        <div class="tl-card">
+          <div class="tl-row"><b class="tl-nopago-txt">No dio pago</b></div>
+          <div class="tl-sub">${fmtFechaCorta(ev.m.day_key)}</div>
+        </div>
+      </div>`;
+    }
+    const d = ev.d;
+    return `<div class="tl-item">
+      <div class="tl-node desembolso">$</div>
+      <div class="tl-card">
+        <div class="tl-row"><b>Desembolsó de nuevo</b><span class="tl-monto navy">${fmtMoney(d.monto_cents)}</span></div>
+        <div class="tl-sub">${fmtFechaCorta(d.fecha_desembolso)} · Nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)}</div>
+      </div>
+    </div>`;
+  };
   res.send(layout(req, 'Estado de cuenta', `
     <p><a href="/cartera/${c.portfolio_id}">← Volver a la cartera</a></p>
-    <div class="card statement">
-      <div class="statement-head">
-        <img src="/logo.jpg" alt="RV" class="statement-logo">
-        <div><h1>Estado de cuenta</h1><p class="muted">RED VALOR S.A. DE C.V. · Cartera: ${esc(portfolio.name)}</p></div>
+    <h1>Estado de cuenta</h1>
+    <div class="card venta-card">
+      <div class="venta-top"><span class="venta-tag">CRÉDITO · ${esc(portfolio.name).toUpperCase()}</span><span class="venta-saldo-label">SALDO</span></div>
+      <div class="venta-head"><div class="venta-nombre">${esc(c.name)}</div><div class="venta-saldo">${fmtMoney(c.saldo_cents)}</div></div>
+      <div class="progress venta-progress"><div class="fill verde" style="width:${pctPagado.toFixed(1)}%"></div></div>
+      <div class="venta-boxes">
+        <div class="venta-box"><span>TOTAL</span><b>${fmtMoney(totalCredito)}</b></div>
+        <div class="venta-box"><span>PAGADO</span><b class="verde-txt">${fmtMoney(totalPagado)}</b></div>
       </div>
-      <p><b>Cliente:</b> ${esc(c.name)}<br>
-      <b>Fecha de desembolso:</b> ${fmtFechaCorta(c.fecha_desembolso)}<br>
-      <b>Saldo restante:</b> ${fmtMoney(c.saldo_cents)}<br>
-      <b>Pagos por cobrar:</b> ${fmtCuotas(c.cuotas_restantes)} · <b>Cuota semanal:</b> ${fmtMoney(c.cuota_cents)}
-      ${c.termino_day_key ? `<br><b>Crédito terminado:</b> ${fmtFechaCorta(c.termino_day_key)}` : ''}</p>
-      <h2>Historial de pagos</h2>
-      ${pagos.length ? '<ul class="plain-list">' + pagos.map(p => `<li>${fmtFechaCorta(p.day_key)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`).join('') + '</ul>' : '<p class="muted">Sin pagos registrados en la aplicación.</p>'}
-      <p><b>Total pagado: ${fmtMoney(totalPagado)}</b></p>
-      ${sinPago.length ? `<h2>Días sin pago</h2><ul class="plain-list">${sinPago.map(m => `<li>${fmtFechaCorta(m.day_key)} — No dio pago</li>`).join('')}</ul>` : ''}
-      ${desembolsos.length ? `<h2>Desembolsos</h2><ul class="plain-list">${desembolsos.map(d => `<li>${fmtFechaCorta(d.fecha_desembolso)} — monto entregado <b>${fmtMoney(d.monto_cents)}</b> · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)}</li>`).join('')}</ul>` : ''}
-      <div class="actions-row">
+      <div class="venta-row"><span>Valor neto (capital)</span><b>${fmtMoney(capital)}</b></div>
+      <div class="venta-row"><span>Interés</span><b>${fmtMoney(interes)} · ${pctInteres.toFixed(1)}%</b></div>
+      <div class="venta-row"><span>Cuota semanal</span><b>${fmtMoney(c.cuota_cents)}</b></div>
+      <div class="venta-row"><span>Pagos que le restan</span><b>${fmtCuotas(c.cuotas_restantes)}</b></div>
+      <div class="venta-row"><span>Fecha de desembolso</span><b>${fmtFechaCorta(c.fecha_desembolso)}</b></div>
+      ${c.termino_day_key ? `<div class="venta-row"><span>Crédito terminado</span><b>${fmtFechaCorta(c.termino_day_key)}</b></div>` : ''}
+      <div class="sem-chip ${sem.cls}"><span class="sem-dot"></span>${sem.label} · ${sem.detalle}</div>
+      <div class="venta-btns">
         <a class="btn primary" href="/cliente/${c.id}/estado.pdf">Descargar estado PDF</a>
         <button class="btn" type="button" data-share-pdf="/cliente/${c.id}/estado.pdf" data-share-title="Estado de cuenta — ${esc(c.name)}">Enviar PDF por WhatsApp</button>
+        ${conUbicacion ? `<a class="btn" href="/cliente/${c.id}/mapa-pagos">Ver ubicaciones de pagos</a>` : ''}
         <a class="btn" target="_blank" rel="noopener" href="${waLink(c.phone, estadoTexto(c.id))}">Enviar en texto por WhatsApp</a>
       </div>
     </div>
+    <div class="hist-head"><h2>Historial</h2><span class="hist-count">${eventos.length}</span></div>
+    ${eventos.length ? `<div class="timeline">${eventos.map(itemHtml).join('')}</div>` : '<p class="muted">Sin movimientos registrados en la aplicación.</p>'}
   `));
 });
 app.get('/cliente/:id/estado.pdf', auth.requireLogin, async (req, res) => {
@@ -1322,6 +1392,38 @@ app.get('/cliente/:id/estado.pdf', auth.requireLogin, async (req, res) => {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="estado-cuenta-${c.id}.pdf"`);
   res.send(buf);
+});
+// Ubicaciones de los pagos de un cliente: cada pago registrado en la app
+// guarda el GPS del celular que lo cobró; aquí se ven en el mapa.
+app.get('/cliente/:id/mapa-pagos', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  const pagos = db.prepare('SELECT * FROM payments WHERE client_id = ? ORDER BY day_key DESC, id DESC').all(c.id);
+  const conUbi = pagos.filter(p => p.lat && p.lng);
+  const puntos = conUbi.map(p => ({ lat: p.lat, lng: p.lng, fecha: fmtFechaCorta(p.day_key), monto: fmtMoney(p.amount_cents), metodo: metodoPagoLabel(p.metodo) }));
+  const mapaHtml = conUbi.length ? `
+    <div id="mapa" class="mapa"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      (function () {
+        var puntos = ${JSON.stringify(puntos).replace(/</g, '\\u003c')};
+        var map = L.map('mapa');
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+        var grupo = [];
+        puntos.forEach(function (p) {
+          var m = L.marker([p.lat, p.lng]).addTo(map);
+          m.bindPopup('<b>Pago ' + p.monto + '</b><br>' + p.fecha + ' · ' + p.metodo);
+          grupo.push([p.lat, p.lng]);
+        });
+        map.fitBounds(grupo, { padding: [30, 30] });
+      })();
+    </script>` : '<div class="card"><p class="muted">Ningún pago de este cliente tiene ubicación guardada todavía. La ubicación se guarda sola cuando el asesor registra el pago con el GPS de su celular activado.</p></div>';
+  res.send(layout(req, `Ubicaciones de pagos — ${c.name}`, `
+    <p><a href="/cliente/${c.id}/estado">← Volver al estado de cuenta</a></p>
+    <h1>Ubicaciones de pagos</h1>
+    <p class="muted">${esc(c.name)} · ${conUbi.length} de ${pagos.length} pagos con ubicación guardada.</p>
+    ${mapaHtml}
+  `, '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">'));
 });
 
 // ================= Recibo de pago =================
@@ -1341,6 +1443,7 @@ function reciboTexto(payment) {
     `Cliente: ${c.name}`,
     `Fecha del pago: ${fmtFechaLarga(payment.day_key)}`,
     `Monto del pago: ${fmtMoney(payment.amount_cents)}`,
+    `Forma de pago: ${metodoPagoLabel(payment.metodo)}`,
     `Nuevo saldo: ${fmtMoney(saldoDespues)}`,
     'Gracias por su pago.',
   ].join('\n');
@@ -1358,6 +1461,7 @@ app.get('/pago/:id/recibo', auth.requireLogin, (req, res) => {
       <p><b>Cliente:</b> ${esc(c.name)}<br>
       <b>Fecha del pago:</b> ${esc(fmtFechaLarga(p.day_key))}<br>
       <b>Monto del pago:</b> ${fmtMoney(p.amount_cents)}<br>
+      <b>Forma de pago:</b> ${metodoPagoLabel(p.metodo)}<br>
       <b>Nuevo saldo:</b> ${fmtMoney(saldoDespues)}<br>
       <b>Pagos que lleva:</b> ${lleva} · <b>Pagos que le restan:</b> ${fmtCuotas(restan)}</p>
       <div class="actions-row">
@@ -1374,7 +1478,7 @@ app.get('/pago/:id/recibo.pdf', auth.requireLogin, async (req, res) => {
   if (!p) return res.status(404).send('Pago no encontrado');
   if (!auth.canAccessPortfolio(req.user, p.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
   const { c, lleva, restan } = reciboDatos(p);
-  const buf = await pdfs.reciboPDF({ clientName: c.name, fechaPago: p.day_key, montoCents: p.amount_cents, pagosLleva: lleva, pagosRestan: restan });
+  const buf = await pdfs.reciboPDF({ clientName: c.name, fechaPago: p.day_key, montoCents: p.amount_cents, pagosLleva: lleva, pagosRestan: restan, metodo: p.metodo });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="recibo-${p.id}.pdf"`);
   res.send(buf);

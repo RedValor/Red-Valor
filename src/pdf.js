@@ -60,7 +60,7 @@ function pie(doc) {
 }
 
 // ---------------- Recibo de pago (sin cartera) ----------------
-function reciboPDF({ clientName, fechaPago, montoCents, pagosLleva, pagosRestan }) {
+function reciboPDF({ clientName, fechaPago, montoCents, pagosLleva, pagosRestan, metodo }) {
   const doc = makeDoc();
   header(doc, 'Recibo de pago');
   doc.font('Helvetica').fontSize(12).fillColor(GRAY).text('Nombre');
@@ -75,6 +75,7 @@ function reciboPDF({ clientName, fechaPago, montoCents, pagosLleva, pagosRestan 
   doc.moveDown(0.8);
   fila(doc, 'Pagos que lleva', String(pagosLleva));
   fila(doc, 'Pagos que le restan', fmtCuotas(pagosRestan));
+  fila(doc, 'Forma de pago', metodo === 'transferencia' ? 'Transferencia' : 'Efectivo');
   doc.moveDown(1.2);
   doc.font('Helvetica-Bold').fontSize(14).fillColor(NAVY).text('¡Muchas gracias por su pago!', 48, doc.y);
   doc.moveDown(0.3);
@@ -115,6 +116,9 @@ function cortePDF({ portfolioName, dayKey, stats }) {
 
   seccion(doc, 'Totales del día');
   fila(doc, 'Total recaudado', fmtMoney(stats.recaudado));
+  fila(doc, 'En efectivo', fmtMoney(stats.recaudadoEfectivo || 0));
+  fila(doc, 'Por transferencia', fmtMoney(stats.recaudadoTransferencia || 0));
+  fila(doc, 'Efectivo en mano (efectivo − desembolsos)', fmtMoney((stats.recaudadoEfectivo || 0) - stats.desembolsado));
   fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
   doc.moveDown(0.3);
   doc.font('Helvetica-Bold').fontSize(11.5).fillColor(NAVY)
@@ -163,6 +167,8 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
   doc.moveDown(0.4);
   fila(doc, 'Se esperaba cobrar hoy', fmtMoney(stats.esperado));
   fila(doc, 'Recaudado hasta el momento', fmtMoney(stats.recaudado));
+  fila(doc, 'En efectivo', fmtMoney(stats.recaudadoEfectivo || 0));
+  fila(doc, 'Por transferencia', fmtMoney(stats.recaudadoTransferencia || 0));
   fila(doc, 'Falta por cobrar', fmtMoney(Math.max(0, stats.esperado - stats.recaudado)));
   fila(doc, 'Avance', `${stats.pctCobrado.toFixed(1)}%`);
 
@@ -276,7 +282,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
   doc.x = 48;
   seccion(doc, 'Historial de pagos y no pagos');
   const eventos = [];
-  for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: 'Pago', monto: p.amount_cents, orden: 0 });
+  for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: `Pago · ${p.metodo === 'transferencia' ? 'Transferencia' : 'Efectivo'}`, monto: p.amount_cents, orden: 0 });
   for (const m of marcas) {
     eventos.push({ fecha: m.day_key, concepto: m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo', monto: null, orden: 1 });
   }

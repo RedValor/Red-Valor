@@ -336,6 +336,11 @@
         : 'Sin mora';
       moraCard.classList.toggle('mora-on', hayMora);
     }
+    // Desglose por forma de pago (efectivo / transferencia) del día.
+    var fE = document.querySelector('[data-forma="efectivo"]');
+    if (fE && typeof st.recaudadoEfectivo === 'number') fE.textContent = fmtCents(st.recaudadoEfectivo);
+    var fT = document.querySelector('[data-forma="transferencia"]');
+    if (fT && typeof st.recaudadoTransferencia === 'number') fT.textContent = fmtCents(st.recaudadoTransferencia);
   }
 
   document.addEventListener('submit', function (e) {
@@ -448,6 +453,7 @@
       clientName: nombreDeTarjeta(card),
       modo: datos.get('modo') === 'monto' ? 'monto' : 'cuota',
       montoCents: Math.round(parseFloat(datos.get('monto') || '0') * 100) || null,
+      metodo: datos.get('metodo') === 'transferencia' ? 'transferencia' : 'efectivo',
       lat: parseFloat(datos.get('lat')) || null,
       lng: parseFloat(datos.get('lng')) || null,
     });

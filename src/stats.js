@@ -86,6 +86,17 @@ function statsCartera(portfolio, dayKey) {
   const pctMora = esperado > 0 ? (moraCents / esperado) * 100 : 0;
   const pctMoraSaldo = saldoPorRecaudar > 0 ? (moraSaldoCents / saldoPorRecaudar) * 100 : 0;
 
+  // Semáforo de clientes: faltas («No dio pago») de los últimos 30 días por
+  // cliente. 1 falta = atrasado (amarillo); 2 o más = crítico (rojo).
+  const faltasPorCliente = {};
+  for (const r of db.prepare(
+    `SELECT client_id, COUNT(*) AS n FROM no_payments
+     WHERE portfolio_id = ? AND reason = 'sin_pago' AND day_key >= ?
+     GROUP BY client_id`
+  ).all(pid, addDaysKey(dayKey, -30))) {
+    faltasPorCliente[r.client_id] = r.n;
+  }
+
   return {
     portfolio,
     dayKey,
@@ -101,6 +112,7 @@ function statsCartera(portfolio, dayKey) {
     desembolsos,
     sinRegistrar,
     sinRegistrarCents,
+    faltasPorCliente,
     seIbaARecuperar,
     ajusteDesembolsos,
     esperado,

@@ -8,7 +8,7 @@ const stats = require('./stats');
 const pdfs = require('./pdf');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
-  fmtFechaCorta, fmtFechaLarga, esc, waLink, creditoDesdeMonto,
+  fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, esc, waLink, creditoDesdeMonto,
 } = require('./util');
 
 const app = express();
@@ -99,8 +99,8 @@ function drawerHtml(req) {
     ${seccion}
     <nav class="drawer-nav">
       <a href="/">Carteras</a>
-      ${d ? `<a href="/cartera/${d.portfolio.id}">Tablero de la cartera</a><a href="/cartera/${d.portfolio.id}/directorio">Directorio de clientes</a><a href="/cartera/${d.portfolio.id}/semana">Clientes por semana</a>` : ''}
-      ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a>' : ''}
+      ${d ? `<a href="/cartera/${d.portfolio.id}">Tablero de la cartera</a><a href="/cartera/${d.portfolio.id}/directorio">Directorio de clientes</a><a href="/cartera/${d.portfolio.id}/semana">Clientes por semana</a><a href="/cartera/${d.portfolio.id}/mapa">Ruta en mapa</a>` : ''}
+      ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
       <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
@@ -115,7 +115,7 @@ function layout(req, title, body, extra = '') {
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
         <a href="/">Carteras</a>
-        ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a>' : ''}
+        ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
         <a href="/cambiar-clave">Mi contraseña</a>
         <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="linkbtn" type="submit">Salir (${esc(user.display_name)})</button></form>
       </nav>
@@ -162,6 +162,37 @@ function getClient(req, res, id) {
   if (!auth.canAccessPortfolio(req.user, client.portfolio_id)) { res.status(403).send(auth.forbiddenPage()); return null; }
   return client;
 }
+// ---------- Bitácora de actividad y ubicación ----------
+// Todo lo importante que hace cada usuario queda registrado para la cuenta
+// maestra (página /bitacora). Registrar nunca debe tumbar la operación.
+function logActividad(user, accion, detalle, extra = {}) {
+  try {
+    db.prepare('INSERT INTO actividad (user_id, username, portfolio_id, client_id, accion, detalle, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(user ? user.id : null, user ? user.username : null,
+        extra.portfolioId ?? null, extra.clientId ?? null,
+        accion, detalle || null, extra.lat ?? null, extra.lng ?? null);
+  } catch { /* la bitácora es secundaria: si falla, la operación sigue */ }
+}
+// Coordenadas que manda el navegador (GPS del celular); null si no llegaron
+// o no son válidas. La ubicación nunca bloquea un registro.
+function coordsDe(req) {
+  const lat = Number(req.body && req.body.lat);
+  const lng = Number(req.body && req.body.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && (lat !== 0 || lng !== 0)) return { lat, lng };
+  return { lat: null, lng: null };
+}
+function mapaLink(lat, lng) {
+  return `https://www.google.com/maps?q=${lat},${lng}`;
+}
+
+// Hora y ubicación (GPS) junto a un pago, para el Corte y el estado de cuenta.
+function pagoExtraHtml(p) {
+  if (!p) return '';
+  const hora = fmtHora(p.created_at);
+  const pin = p.lat ? ` · <a target="_blank" rel="noopener" href="${mapaLink(p.lat, p.lng)}">Ver ubicación</a>` : '';
+  return (hora || pin) ? ` <span class="muted">${hora}${pin}</span>` : '';
+}
+
 function validDay(req) {
   const d = req.query.day || todayKey();
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayKey();
@@ -205,6 +236,10 @@ function clienteCardHtml(req, c, s) {
   const cuotaBtn = c.saldo_cents < c.cuota_cents
     ? `<button class="btn small primary" type="submit" name="modo" value="cuota">Pagar todo el saldo (${fmtMoney(c.saldo_cents)})</button>`
     : `<button class="btn small primary" type="submit" name="modo" value="cuota">Cuota completa (${fmtMoney(c.cuota_cents)})</button>`;
+  const faltas = s.faltasPorCliente ? (s.faltasPorCliente[c.id] || 0) : 0;
+  const semaforo = faltas >= 2
+    ? `<span class="cc-badge critico">Crítico · ${faltas} faltas</span>`
+    : faltas === 1 ? '<span class="cc-badge atrasado">Atrasado · 1 falta</span>' : '';
   const reciboLinks = pagosHoy.map(p =>
     `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>${!p.applied ? ` <form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''}`
   ).join(' ');
@@ -212,13 +247,14 @@ function clienteCardHtml(req, c, s) {
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
   else if (marca && marca.reason === 'sin_pago') statusBar = '<div class="cc-status nopago">✕ No dio pago</div>';
   else if (marca && marca.reason === 'nuevo_desembolso') statusBar = `<div class="cc-status desembolso">Desembolsó de nuevo${desembolsoHoy ? ': ' + fmtMoney(desembolsoHoy.monto_cents) : ''}</div>`;
-  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}">
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
           <div class="cc-addr">${PIN_SVG}<span>${c.direccion ? esc(c.direccion) : 'Sin registrar'}</span></div>
           <div class="cc-fecha">Desembolso: ${fmtFechaCorta(c.fecha_desembolso)}${c.phone ? ` · Tel: ${esc(c.phone)}` : ''}</div>
           ${marca && marca.reason === 'nuevo_desembolso' ? '<span class="cc-badge">Desembolsó de nuevo</span>' : ''}
+          ${semaforo}
         </div>
         ${c.foto ? `<div class="cc-avatar foto"><img src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}" loading="lazy"></div>` : `<div class="cc-avatar">${esc(inicialesNombre(c.name))}</div>`}
       </div>
@@ -236,23 +272,27 @@ function clienteCardHtml(req, c, s) {
       </div>
       <div class="progress cc-progress"><div class="fill" style="width:${(progreso / 8 * 100).toFixed(1)}%"></div></div>
       <p class="cc-progress-txt">Progreso: <b>${progresoTxt}/8</b> (${pctProgreso}%) · Pagado: <b>${fmtMoney(pagadoTotal)}</b></p>
-      <form method="post" action="/cliente/${c.id}/pago" class="pay-form">
-        ${csrfField(req)}
-        <input type="number" name="monto" step="0.01" min="0" placeholder="Otra cantidad $" inputmode="decimal">
-        <button class="btn small" type="submit" name="modo" value="monto">Registrar</button>
-        ${cuotaBtn}
-      </form>
-      <div class="client-actions">
-        ${reciboLinks}
-        <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a>
-        <a class="btn small" href="/cliente/${c.id}/editar">Editar</a>
-        ${c.phone ? `<a class="btn small" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
-      </div>
-      <div class="client-actions">
-        ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago" class="inline">${csrfField(req)}<button class="btn small" type="submit">Quitar marca</button></form>`
-          : `<form method="post" action="/cliente/${c.id}/nopago" class="inline">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn small danger" type="submit">No dio pago</button></form>`}
-        ${req.user.role === 'admin' ? `<details class="inline-details">
-          <summary class="btn small warn">Desembolsó de nuevo</summary>
+      <div class="cc-tap">Toca la tarjeta para registrar el pago u otras opciones</div>
+      ${statusBar}
+      <div class="sheet-data" hidden>
+        <form method="post" action="/cliente/${c.id}/pago" class="pay-form sheet-pay" data-cliente="${c.id}">
+          ${csrfField(req)}
+          <input type="hidden" name="lat" class="pago-lat">
+          <input type="hidden" name="lng" class="pago-lng">
+          ${cuotaBtn}
+          <div class="sheet-monto">
+            <input type="number" name="monto" step="0.01" min="0" placeholder="Otra cantidad $" inputmode="decimal">
+            <button class="btn" type="submit" name="modo" value="monto">Registrar</button>
+          </div>
+        </form>
+        ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
+          : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}
+        ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${reciboLinks}</div>` : ''}
+        <a class="sheet-opt" href="/cliente/${c.id}/estado">Estado de cuenta</a>
+        <a class="sheet-opt" href="/cliente/${c.id}/editar">Editar</a>
+        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
+        ${req.user.role === 'admin' ? `<details class="inline-details sheet-details">
+          <summary class="sheet-opt">Desembolsó de nuevo</summary>
           <form method="post" action="/cliente/${c.id}/desembolso" class="subform">
             ${csrfField(req)}
             <label>Monto otorgado $<input type="number" name="monto" step="0.01" min="0" required inputmode="decimal" class="monto-credito"></label>
@@ -262,7 +302,6 @@ function clienteCardHtml(req, c, s) {
           </form>
         </details>` : ''}
       </div>
-      ${statusBar}
     </div>`;
 }
 
@@ -332,6 +371,7 @@ app.post('/login', (req, res) => {
     return res.redirect('/login?err=' + encodeURIComponent('Usuario o contraseña incorrectos.'));
   }
   const cookie = auth.createSession(user.id);
+  logActividad(user, 'Inicio de sesión', '');
   res.setHeader('Set-Cookie', `rv_session=${encodeURIComponent(cookie)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`);
   res.redirect('/');
 });
@@ -361,6 +401,7 @@ app.post('/cambiar-clave', auth.requireLogin, (req, res) => {
   if (String(nueva).length < 6) return res.redirect(back('/cambiar-clave', { err: 'La contraseña nueva debe tener al menos 6 caracteres.' }));
   if (nueva !== confirmar) return res.redirect(back('/cambiar-clave', { err: 'La confirmación no coincide.' }));
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(auth.hashPassword(nueva), req.user.id);
+  logActividad(req.user, 'Cambió su contraseña', '');
   res.redirect(back('/', { msg: 'Contraseña actualizada.' }));
 });
 
@@ -407,6 +448,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const nPagaron = activos.filter(c => idsPagaron.has(c.id)).length;
   const nNoPagaron = s.sinPago.length;
   const nSinRegistrar = s.sinRegistrar.length;
+  const nCriticos = activos.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
   // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra ve el formulario.
   const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
     <details class="card">
@@ -456,6 +498,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/semana">Clientes por semana</a>
       <a class="btn" href="/cartera/${portfolio.id}/directorio">Directorio de clientes</a>
+      <a class="btn" href="/cartera/${portfolio.id}/mapa">Ruta en mapa</a>
       <form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día de ${esc(portfolio.name)}? Se aplicarán los pagos registrados a los saldos.')">
         ${csrfField(req)}<button class="btn primary" type="submit">Cerrar el día</button>
       </form>
@@ -473,6 +516,7 @@ ${agregarClienteHtml}
         <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
         <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
         <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
+        <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
       </div>
     </div>
     <div id="lista-clientes">
@@ -480,6 +524,15 @@ ${agregarClienteHtml}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
     ${terminadosHtml}
+    <div class="sheet-overlay" id="sheet-overlay" hidden></div>
+    <div class="sheet" id="client-sheet" hidden>
+      <div class="sheet-head">
+        <div><div class="sheet-title" id="sheet-title"></div><div class="sheet-sub" id="sheet-sub"></div></div>
+        <button type="button" class="sheet-x" id="sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="sheet-body" id="sheet-body"></div>
+      <button type="button" class="sheet-cancel" id="sheet-cancel">Cancelar</button>
+    </div>
   `));
 });
 
@@ -509,6 +562,7 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   db.prepare(`INSERT INTO clients (portfolio_id, name, phone, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(portfolio.id, String(name).trim(), String(phone || '').trim() || null, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, todayKey());
+  logActividad(req.user, 'Agregó un cliente', `${String(name).trim()} (${portfolio.name})`, { portfolioId: portfolio.id });
   res.redirect(back(`/cartera/${portfolio.id}`, { msg: `Cliente agregado: ${String(name).trim()}` }));
 });
 
@@ -534,7 +588,8 @@ app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
         <button class="btn primary" type="submit">Guardar datos de contacto</button>
       </form>
     </div>
-    ${fotoClienteHtml(req, c, 'directorio')}`));
+    ${fotoClienteHtml(req, c, 'directorio')}
+    ${ubicacionClienteHtml(req, c, 'directorio')}`));
   }
   const desdeDirectorio = req.query.volver === 'directorio';
   const urlVolver = desdeDirectorio ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
@@ -563,7 +618,8 @@ app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
         <button class="btn danger" type="submit">Eliminar cliente</button>
       </form>
     </div>
-    ${fotoClienteHtml(req, c, desdeDirectorio ? 'directorio' : '')}`));
+    ${fotoClienteHtml(req, c, desdeDirectorio ? 'directorio' : '')}
+    ${ubicacionClienteHtml(req, c, desdeDirectorio ? 'directorio' : '')}`));
 });
 app.post('/cliente/:id/editar', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
@@ -577,6 +633,7 @@ app.post('/cliente/:id/editar', auth.requireLogin, (req, res) => {
         String(req.body.referencia_nombre || '').trim() || null,
         String(req.body.referencia_telefono || '').trim() || null,
         c.id);
+    logActividad(req.user, 'Actualizó datos de contacto', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
     return res.redirect(back(`/cartera/${c.portfolio_id}/directorio`, { msg: 'Datos de contacto actualizados.' }));
   }
   const saldo = parsePesosToCents(req.body.saldo);
@@ -594,6 +651,7 @@ app.post('/cliente/:id/editar', auth.requireLogin, (req, res) => {
       String(req.body.referencia_nombre || '').trim() || null,
       String(req.body.referencia_telefono || '').trim() || null,
       req.body.fecha, cuotas, saldo, cuota, c.id);
+  logActividad(req.user, 'Editó los datos del cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(desdeDirectorio ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`, { msg: 'Cliente actualizado.' }));
 });
 // ---------- Foto del cliente (identificación en tarjeta y Directorio) ----------
@@ -625,6 +683,28 @@ function fotoClienteHtml(req, c, volver) {
   </div>`;
 }
 
+// ---------- Ubicación del cliente (punto GPS de su domicilio) ----------
+// Se captura con el GPS del celular estando en el domicilio; sirve para la
+// ruta en mapa y para «Cómo llegar». La guardan asesores y cuenta maestra.
+function ubicacionClienteHtml(req, c, volver) {
+  const volverInput = volver ? `<input type="hidden" name="volver" value="${esc(volver)}">` : '';
+  const estado = c.lat
+    ? `<p>Ubicación guardada${c.ubicacion_en ? ` el ${fmtFechaCorta(String(c.ubicacion_en).slice(0, 10))}` : ''}. <a target="_blank" rel="noopener" href="${mapaLink(c.lat, c.lng)}">Ver en el mapa</a></p>`
+    : '<p class="muted">Este cliente aún no tiene ubicación guardada.</p>';
+  return `<div class="card">
+    <h2>Ubicación del cliente</h2>
+    ${estado}
+    <form method="post" action="/cliente/${c.id}/ubicacion" class="ubicacion-form">
+      ${csrfField(req)}
+      ${volverInput}
+      <input type="hidden" name="lat" class="ubi-lat">
+      <input type="hidden" name="lng" class="ubi-lng">
+      <button class="btn small primary" type="submit">Guardar mi ubicación actual como la del cliente</button>
+      <p class="muted">Hazlo estando en el domicilio del cliente: el celular toma el punto GPS de donde estás parado.</p>
+    </form>
+  </div>`;
+}
+
 app.get('/cliente/:id/foto', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
@@ -643,6 +723,7 @@ app.post('/cliente/:id/foto', auth.requireLogin, (req, res) => {
   const destino = volver ? `/cliente/${c.id}/editar?volver=directorio` : `/cliente/${c.id}/editar`;
   if (req.body.quitar) {
     db.prepare('UPDATE clients SET foto = NULL WHERE id = ?').run(c.id);
+    logActividad(req.user, 'Quitó la foto del cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
     return res.redirect(back(destino, { msg: 'Foto eliminada.' }));
   }
   const data = String(req.body.foto_data || '');
@@ -650,7 +731,20 @@ app.post('/cliente/:id/foto', auth.requireLogin, (req, res) => {
     return res.redirect(back(destino, { err: 'No se pudo guardar la foto. Elige una imagen válida.' }));
   }
   db.prepare('UPDATE clients SET foto = ? WHERE id = ?').run(data, c.id);
+  logActividad(req.user, 'Actualizó la foto del cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(destino, { msg: 'Foto guardada.' }));
+});
+
+app.post('/cliente/:id/ubicacion', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  const volver = req.body.volver === 'directorio' ? 'directorio' : '';
+  const destino = volver ? `/cliente/${c.id}/editar?volver=directorio` : `/cliente/${c.id}/editar`;
+  const coords = coordsDe(req);
+  if (!coords.lat) return res.redirect(back(destino, { err: 'No llegó la ubicación del celular. Activa el GPS y acepta el permiso de ubicación.' }));
+  db.prepare("UPDATE clients SET lat = ?, lng = ?, ubicacion_en = datetime('now') WHERE id = ?").run(coords.lat, coords.lng, c.id);
+  logActividad(req.user, 'Guardó la ubicación del cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+  res.redirect(back(destino, { msg: 'Ubicación del cliente guardada.' }));
 });
 
 app.post('/cliente/:id/eliminar', auth.requireLogin, (req, res) => {
@@ -659,6 +753,7 @@ app.post('/cliente/:id/eliminar', auth.requireLogin, (req, res) => {
   // Eliminar un cliente borra su crédito y su historial: solo la cuenta maestra.
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
   db.prepare('DELETE FROM clients WHERE id = ?').run(c.id);
+  logActividad(req.user, 'Eliminó un cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   const destino = req.body.volver === 'directorio' ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
   res.redirect(back(destino, { msg: 'Cliente eliminado.' }));
 });
@@ -676,8 +771,10 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   if (req.body.modo === 'cuota') amount = Math.min(c.cuota_cents, c.saldo_cents);
   else amount = parsePesosToCents(req.body.monto);
   if (!amount || amount <= 0) return fail('Escribe el monto del pago o usa Cuota completa.');
-  const info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied) VALUES (?, ?, ?, ?, 0)')
-    .run(c.id, c.portfolio_id, day, amount);
+  const coords = coordsDe(req);
+  const info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng) VALUES (?, ?, ?, ?, 0, ?, ?)')
+    .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng);
+  logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Registrar un pago quita la marca de no pago de ese día
   db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, day);
   if (wantsJson) {
@@ -708,6 +805,8 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
   if (!auth.canAccessPortfolio(req.user, p.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
   if (p.applied) return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Ese pago ya se aplicó al cerrar el día; no se puede quitar.' }));
   db.prepare('DELETE FROM payments WHERE id = ?').run(p.id);
+  const cliPago = db.prepare('SELECT name FROM clients WHERE id = ?').get(p.client_id);
+  logActividad(req.user, 'Pago eliminado', `${cliPago ? cliPago.name : 'Cliente'}: ${fmtMoney(p.amount_cents)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
   res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado.' }));
 });
 
@@ -723,12 +822,14 @@ app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
   db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, ?)
               ON CONFLICT(client_id, day_key) DO UPDATE SET reason = excluded.reason`)
     .run(c.id, c.portfolio_id, day, reason);
+  logActividad(req.user, reason === 'sin_pago' ? 'Marcó «No dio pago»' : 'Marcó «Desembolsó de nuevo»', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `${c.name}: marcado como ${reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}.` }));
 });
 app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
   db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, todayKey());
+  logActividad(req.user, 'Quitó la marca', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: 'Marca quitada.' }));
 });
 
@@ -754,6 +855,7 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
                 ON CONFLICT(client_id, day_key) DO UPDATE SET reason = 'nuevo_desembolso'`)
       .run(c.id, c.portfolio_id, day);
   });
+  logActividad(req.user, 'Registró nuevo crédito (desembolso)', `${c.name}: ${fmtMoney(monto)}`, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Nuevo crédito registrado para ${c.name}: saldo ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}.` }));
 });
 
@@ -779,6 +881,7 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
     db.prepare('INSERT OR IGNORE INTO day_closes (portfolio_id, day_key) VALUES (?, ?)').run(portfolio.id, day);
   });
   stats.ensureWeeklySnapshots(true);
+  logActividad(req.user, 'Cerró el día', `${portfolio.name}: se aplicaron ${pendientes.length} pagos`, { portfolioId: portfolio.id });
   res.redirect(back(`/cartera/${portfolio.id}/corte`, { msg: `Día cerrado: se aplicaron ${pendientes.length} pagos.` }));
 });
 
@@ -800,7 +903,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
     <div class="card">
       <h2>Pagos recibidos (${s.pagos.length})</h2>
-      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b></li>`)}
+      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`)}
       <p><b>Total recaudado: ${fmtMoney(s.recaudado)}</b></p>
     </div>
     <div class="card">
@@ -895,7 +998,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
       ? `${c.referencia_nombre ? esc(c.referencia_nombre) : ''}${c.referencia_nombre && c.referencia_telefono ? '<br>' : ''}${c.referencia_telefono ? esc(c.referencia_telefono) : ''}`
       : sinDato;
     return `<tr>
-      <td>${c.foto ? `<img class="dir-foto" src="/cliente/${c.id}/foto" alt="" loading="lazy">` : ''}<b>${esc(c.name)}</b>${c.termino_day_key ? ' <span class="chip neutral">Ya terminó</span>' : ''}</td>
+      <td>${c.foto ? `<img class="dir-foto" src="/cliente/${c.id}/foto" alt="" loading="lazy">` : ''}<b>${esc(c.name)}</b>${c.termino_day_key ? ' <span class="chip neutral">Ya terminó</span>' : ''}${c.lat ? `<br><a target="_blank" rel="noopener" href="${mapaLink(c.lat, c.lng)}">Ver ubicación</a>` : ''}</td>
       <td>${c.direccion ? esc(c.direccion) : sinDato}</td>
       <td>${c.phone ? `${esc(c.phone)}<br><a class="btn small" target="_blank" rel="noopener" href="${wa}">Abrir WhatsApp</a><br><a class="btn small" target="_blank" rel="noopener" href="${waMsg}">Enviar mensaje por WhatsApp</a>` : sinDato}</td>
       <td>${referencia}</td>
@@ -943,6 +1046,87 @@ function resumenTexto(portfolio, day, s) {
   for (const d of s.desembolsos) L.push(`- ${d.client_name}: ${fmtMoney(d.monto_cents)}`);
   return L.join('\n');
 }
+// ---------- Ruta en mapa (clientes con ubicación GPS guardada) ----------
+app.get('/cartera/:id/mapa', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, todayKey()) };
+  const activos = stats.clientesActivos(portfolio.id);
+  const conUbi = activos.filter(c => c.lat && c.lng);
+  const sinUbi = activos.filter(c => !c.lat || !c.lng);
+  const puntos = conUbi.map(c => ({ id: c.id, name: c.name, lat: c.lat, lng: c.lng, cuota: fmtMoney(c.cuota_cents), saldo: fmtMoney(c.saldo_cents) }));
+  const mapaHtml = conUbi.length ? `
+    <div id="mapa" class="mapa"></div>
+    <p><button type="button" class="btn small" id="btn-mi-ubicacion">Mostrar mi ubicación</button></p>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      (function () {
+        var puntos = ${JSON.stringify(puntos).replace(/</g, '\\u003c')};
+        var map = L.map('mapa');
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+        var grupo = [];
+        puntos.forEach(function (p) {
+          var m = L.marker([p.lat, p.lng]).addTo(map);
+          m.bindPopup('<b>' + p.name + '</b><br>Cuota: ' + p.cuota + '<br>Saldo: ' + p.saldo + '<br><a href="/cliente/' + p.id + '/estado">Estado de cuenta</a> · <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '">Cómo llegar</a>');
+          grupo.push([p.lat, p.lng]);
+        });
+        map.fitBounds(grupo, { padding: [30, 30] });
+        var btn = document.getElementById('btn-mi-ubicacion');
+        if (btn) btn.addEventListener('click', function () {
+          if (!navigator.geolocation) return;
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            var ll = [pos.coords.latitude, pos.coords.longitude];
+            L.circleMarker(ll, { radius: 8, color: '#0d2b52', fillColor: '#2f7fe0', fillOpacity: 0.9 }).addTo(map).bindPopup('Estás aquí').openPopup();
+            map.setView(ll, 15);
+          }, function () { alert('No se pudo obtener tu ubicación.'); }, { enableHighAccuracy: true, timeout: 8000 });
+        });
+      })();
+    </script>` : '<div class="card"><p class="muted">Todavía ningún cliente de esta cartera tiene ubicación guardada. La ubicación se guarda desde <b>Editar</b> de cada cliente, con el botón «Guardar mi ubicación actual», estando en su domicilio.</p></div>';
+  res.send(layout(req, `Ruta en mapa — ${portfolio.name}`, `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    <h1>Ruta en mapa · ${esc(portfolio.name)}</h1>
+    <p class="muted">${conUbi.length} de ${activos.length} clientes con ubicación guardada.</p>
+    ${mapaHtml}
+    ${sinUbi.length ? `<div class="card"><h2>Sin ubicación guardada (${sinUbi.length})</h2><ul class="plain-list">${sinUbi.map(c => `<li>${esc(c.name)} — <a href="/cliente/${c.id}/editar">Editar para guardar su ubicación</a></li>`).join('')}</ul></div>` : ''}
+  `, '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">'));
+});
+
+// ---------- Bitácora de actividad (solo la cuenta maestra) ----------
+app.get('/bitacora', auth.requireAdmin, (req, res) => {
+  const usuarios = db.prepare('SELECT username, display_name FROM users ORDER BY display_name').all();
+  const carteras = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const fUser = String(req.query.user || '');
+  const fCartera = Number(req.query.cartera || 0);
+  const fDia = /^\d{4}-\d{2}-\d{2}$/.test(req.query.dia || '') ? req.query.dia : todayKey();
+  // El día es hora de Chihuahua (UTC-6 fijo): en UTC va de las 06:00 del día
+  // a las 06:00 del día siguiente.
+  let rows = db.prepare('SELECT * FROM actividad WHERE ts >= ? AND ts < ? ORDER BY id DESC LIMIT 1000')
+    .all(`${fDia} 06:00:00`, `${addDaysKey(fDia, 1)} 06:00:00`);
+  if (fUser) rows = rows.filter(r => r.username === fUser);
+  if (fCartera) rows = rows.filter(r => r.portfolio_id === fCartera);
+  const nombreCartera = id => { const p = carteras.find(x => x.id === id); return p ? p.name : ''; };
+  res.send(layout(req, 'Bitácora de actividad', `
+    <p><a href="/admin">← Volver a administración</a></p>
+    <h1>Bitácora de actividad</h1>
+    <p class="muted">Todo lo que hace cada asesor queda registrado aquí: pagos con su hora y ubicación, marcas, cambios y cierres de día.</p>
+    <form method="get" action="/bitacora" class="filtros-bitacora">
+      <label>Asesor <select name="user"><option value="">Todos</option>${usuarios.map(u => `<option value="${esc(u.username)}" ${fUser === u.username ? 'selected' : ''}>${esc(u.display_name)} (${esc(u.username)})</option>`).join('')}</select></label>
+      <label>Cartera <select name="cartera"><option value="">Todas</option>${carteras.map(p => `<option value="${p.id}" ${fCartera === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <label>Día <input type="date" name="dia" value="${fDia}"></label>
+      <button class="btn small primary" type="submit">Filtrar</button>
+    </form>
+    ${rows.length ? `<div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>Hora</th><th>Asesor</th><th>Acción</th><th>Detalle</th><th>Ubicación</th></tr></thead>
+      <tbody>${rows.map(r => `<tr>
+        <td>${fmtHora(r.ts)}</td>
+        <td>${esc(r.username || '')}${r.portfolio_id ? `<br><span class="muted">${esc(nombreCartera(r.portfolio_id))}</span>` : ''}</td>
+        <td>${esc(r.accion)}</td>
+        <td>${esc(r.detalle || '')}</td>
+        <td>${r.lat ? `<a target="_blank" rel="noopener" href="${mapaLink(r.lat, r.lng)}">Ver</a>` : '<span class="muted">—</span>'}</td>
+      </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sin actividad registrada con esos filtros.</p>'}
+  `));
+});
+
 app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
@@ -965,7 +1149,7 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
       <p class="motivador" data-motivador></p>
     </div>
     <div class="card"><h2>Ya pagaron (${s.pagos.length})</h2>
-      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b></li>`)}</div>
+      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`)}</div>
     <div class="card"><h2>Faltan por pagar (${s.sinRegistrar.length})</h2>
       ${listaNombres(s.sinRegistrar, c => `<li>${esc(c.name)} — cuota ${fmtMoney(c.cuota_cents)}</li>`)}</div>
     <div class="card"><h2>No dieron pago (${s.marcas.length})</h2>
@@ -1029,7 +1213,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       <b>Pagos por cobrar:</b> ${fmtCuotas(c.cuotas_restantes)} · <b>Cuota semanal:</b> ${fmtMoney(c.cuota_cents)}
       ${c.termino_day_key ? `<br><b>Crédito terminado:</b> ${fmtFechaCorta(c.termino_day_key)}` : ''}</p>
       <h2>Historial de pagos</h2>
-      ${pagos.length ? '<ul class="plain-list">' + pagos.map(p => `<li>${fmtFechaCorta(p.day_key)} — <b>${fmtMoney(p.amount_cents)}</b></li>`).join('') + '</ul>' : '<p class="muted">Sin pagos registrados en la aplicación.</p>'}
+      ${pagos.length ? '<ul class="plain-list">' + pagos.map(p => `<li>${fmtFechaCorta(p.day_key)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`).join('') + '</ul>' : '<p class="muted">Sin pagos registrados en la aplicación.</p>'}
       <p><b>Total pagado: ${fmtMoney(totalPagado)}</b></p>
       ${desembolsos.length ? `<h2>Desembolsos</h2><ul class="plain-list">${desembolsos.map(d => `<li>${fmtFechaCorta(d.fecha_desembolso)} — monto entregado <b>${fmtMoney(d.monto_cents)}</b> · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)}</li>`).join('')}</ul>` : ''}
       <div class="actions-row">
@@ -1157,22 +1341,82 @@ function tarjetaResumen(titulo, s, esGlobal) {
 app.get('/resumen-general', auth.requireAdmin, (req, res) => {
   const day = validDay(req);
   const { global, porCartera } = stats.resumenGeneral(day);
+  const pctCap = global.saldoPorRecaudar > 0 ? (global.capitalPorRecaudar / global.saldoPorRecaudar) * 100 : 0;
+  const barraAvance = (nombre, s, esGlobal) => {
+    const pct = s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100) : 0;
+    return `<div class="rg-bar-row${esGlobal ? ' global' : ''}">
+      <div class="rg-bar-head"><span>${esc(nombre)}</span><b>${pct.toFixed(0)}%</b></div>
+      <div class="progress"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div>
+      <div class="rg-bar-sub">${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}</div>
+    </div>`;
+  };
+  const filaCartera = s => `<tr>
+      <td><b>${esc(s.portfolio.name)}</b></td>
+      <td class="num">${s.conteos.activos}</td>
+      <td class="num">${fmtMoney(s.saldoPorRecaudar)}</td>
+      <td class="num">${fmtMoney(s.recaudado)}</td>
+      <td class="num">${s.pctCobrado.toFixed(0)}%</td>
+      <td class="num">${fmtMoney(s.moraCents)}</td>
+      <td class="num">${s.conteos.sinRegistrar}</td>
+      <td>${s.cerrado ? 'Cerrado' : 'Abierto'}</td>
+    </tr>`;
+  const filaConciliacion = (nombre, s) => `<tr>
+      <td><b>${esc(nombre)}</b></td>
+      <td class="num">${fmtMoney(s.seIbaARecuperar)}</td>
+      <td class="num">− ${fmtMoney(s.ajusteDesembolsos)}</td>
+      <td class="num">${fmtMoney(s.esperado)}</td>
+      <td class="num">− ${fmtMoney(s.moraCents)}</td>
+      <td class="num">− ${fmtMoney(s.sinRegistrarCents)}</td>
+      <td class="num"><b>${fmtMoney(s.recaudado)}</b></td>
+    </tr>`;
   res.send(layout(req, 'Resumen general', `
     <h1>Resumen general</h1>
     <p class="muted">${esc(fmtFechaLarga(day))} · Solo visible para la cuenta maestra</p>
-    ${tarjetaResumen('Todas las carteras', global, true)}
-    <div class="grid">
-      ${porCartera.map(s => tarjetaResumen(s.portfolio.name, s, false)).join('')}
+    <div class="stats">
+      <div class="card stat"><span>Saldo por recaudar</span><b>${fmtMoney(global.saldoPorRecaudar)}</b><small>${global.conteos.activos} clientes por cobrar</small></div>
+      <div class="card stat"><span>Recaudado hoy</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small></div>
+      <div class="card stat"><span>Mora de hoy</span><b>${fmtMoney(global.moraCents)}</b><small>${global.pctMora.toFixed(1)}% · ${global.conteos.noDieronPago} no dieron pago</small></div>
+      <div class="card stat"><span>Clientes</span><b>${global.conteos.total}</b><small>${global.conteos.terminados} ya terminaron</small></div>
     </div>
     <div class="card">
-      <h2>Cómo se calcula</h2>
+      <h2>Avance de hoy por cartera</h2>
+      ${barraAvance('Todas las carteras', global, true)}
+      ${porCartera.map(s => barraAvance(s.portfolio.name, s, false)).join('')}
+    </div>
+    <div class="card">
+      <h2>Saldo por recaudar: capital e interés</h2>
+      <div class="rg-stack"><div class="seg cap" style="width:${pctCap.toFixed(1)}%"></div><div class="seg int" style="width:${(100 - pctCap).toFixed(1)}%"></div></div>
+      <p class="rg-legend"><span class="dot cap"></span> Capital: <b>${fmtMoney(global.capitalPorRecaudar)}</b> (${pctCap.toFixed(0)}%) &nbsp; <span class="dot int"></span> Interés: <b>${fmtMoney(global.interesPorRecaudar)}</b> (${(100 - pctCap).toFixed(0)}%)</p>
+    </div>
+    <div class="card">
+      <h2>Carteras</h2>
+      <div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th>Cartera</th><th class="num">Clientes</th><th class="num">Saldo por recaudar</th><th class="num">Recaudado hoy</th><th class="num">Avance</th><th class="num">Mora de hoy</th><th class="num">Sin registrar</th><th>Estado</th></tr></thead>
+        <tbody>
+          ${porCartera.map(filaCartera).join('')}
+          <tr class="total"><td><b>Total</b></td><td class="num"><b>${global.conteos.activos}</b></td><td class="num"><b>${fmtMoney(global.saldoPorRecaudar)}</b></td><td class="num"><b>${fmtMoney(global.recaudado)}</b></td><td class="num"><b>${global.pctCobrado.toFixed(0)}%</b></td><td class="num"><b>${fmtMoney(global.moraCents)}</b></td><td class="num"><b>${global.conteos.sinRegistrar}</b></td><td></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>Conciliación del día</h2>
+      <div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th>Cartera</th><th class="num">Se iba a recuperar</th><th class="num">Desembolsos</th><th class="num">Esperado</th><th class="num">No pagos</th><th class="num">Sin registrar</th><th class="num">Recuperado</th></tr></thead>
+        <tbody>
+          ${porCartera.map(s => filaConciliacion(s.portfolio.name, s)).join('')}
+          ${filaConciliacion('Total', global)}
+        </tbody>
+      </table></div>
+    </div>
+    <details class="card">
+      <summary><b>Cómo se calcula</b></summary>
       <ul class="plain-list">
         <li><b>Capital e interés por recaudar:</b> el interés de los créditos es fijo del 44%, así que el saldo por recaudar se reparte como capital = saldo ÷ 1.44 e interés = saldo − capital. En los créditos registrados como desembolso se conserva además el monto otorgado real.</li>
         <li><b>Porcentaje cobrado:</b> lo recaudado hoy entre lo esperado hoy.</li>
         <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
         <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
       </ul>
-    </div>
+    </details>
   `));
 });
 

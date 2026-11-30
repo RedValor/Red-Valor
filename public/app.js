@@ -197,7 +197,10 @@
       var q = normalizar(inputBuscar ? inputBuscar.value : '');
       var visibles = 0;
       lista.querySelectorAll('.client-card').forEach(function (card) {
-        var okEstado = filtroActivo === 'todos' || card.getAttribute('data-status') === filtroActivo;
+        var okEstado = filtroActivo === 'todos'
+          || (filtroActivo === 'criticos'
+            ? Number(card.getAttribute('data-faltas') || 0) >= 2
+            : card.getAttribute('data-status') === filtroActivo);
         var okTexto = !q || normalizar(card.getAttribute('data-name')).indexOf(q) !== -1;
         var show = okEstado && okTexto;
         card.style.display = show ? '' : 'none';
@@ -207,11 +210,12 @@
     }
     function contarChips() {
       if (!chipsRow) return;
-      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0 };
+      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0, criticos: 0 };
       lista.querySelectorAll('.client-card').forEach(function (card) {
         conteos.todos++;
         var st = card.getAttribute('data-status');
         if (Object.prototype.hasOwnProperty.call(conteos, st)) conteos[st]++;
+        if (Number(card.getAttribute('data-faltas') || 0) >= 2) conteos.criticos++;
       });
       chipsRow.querySelectorAll('[data-count]').forEach(function (el) {
         var k = el.getAttribute('data-count');
@@ -230,6 +234,78 @@
     contarChips();
     aplicarFiltro();
   })();
+
+  // ---------- Ubicación (GPS) para los pagos ----------
+  var geoCache = null; // última posición conocida del celular: { lat, lng, t }
+  function pedirUbicacion() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      geoCache = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
+    }, function () {}, { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 });
+  }
+  pedirUbicacion();
+
+  // ---------- Hoja de opciones del cliente (al tocar su tarjeta) ----------
+  var sheetEl = document.getElementById('client-sheet');
+  var sheetOverlay = document.getElementById('sheet-overlay');
+  function cerrarHojaCliente() {
+    if (!sheetEl) return;
+    sheetEl.hidden = true;
+    if (sheetOverlay) sheetOverlay.hidden = true;
+    document.body.classList.remove('sheet-open');
+  }
+  function abrirHojaCliente(card) {
+    if (!sheetEl) return;
+    var data = card.querySelector('.sheet-data');
+    if (!data) return;
+    var titulo = document.getElementById('sheet-title');
+    var sub = document.getElementById('sheet-sub');
+    var body = document.getElementById('sheet-body');
+    var nombre = card.querySelector('.cc-name');
+    if (titulo) titulo.textContent = nombre ? nombre.textContent : 'Cliente';
+    if (sub) sub.textContent = card.getAttribute('data-resumen') || '';
+    body.innerHTML = '';
+    var clon = data.cloneNode(true);
+    clon.hidden = false;
+    body.appendChild(clon);
+    sheetEl.hidden = false;
+    if (sheetOverlay) sheetOverlay.hidden = false;
+    document.body.classList.add('sheet-open');
+  }
+  if (sheetEl) {
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var card = e.target.closest('.client-card');
+      if (!card) return;
+      if (e.target.closest('a, button, input, select, textarea, form, details, label, summary')) return;
+      abrirHojaCliente(card);
+    });
+    var btnCerrarHoja = document.getElementById('sheet-close');
+    var btnCancelarHoja = document.getElementById('sheet-cancel');
+    if (btnCerrarHoja) btnCerrarHoja.addEventListener('click', cerrarHojaCliente);
+    if (btnCancelarHoja) btnCancelarHoja.addEventListener('click', cerrarHojaCliente);
+    if (sheetOverlay) sheetOverlay.addEventListener('click', cerrarHojaCliente);
+  }
+
+  // ---------- Guardar la ubicación del cliente (formulario de Editar) ----------
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.classList || !form.classList.contains('ubicacion-form')) return;
+    if (form.dataset.listo === '1') return; // segundo paso: ya trae coordenadas
+    e.preventDefault();
+    if (!navigator.geolocation) { alert('Este celular no puede compartir ubicación.'); return; }
+    var btn = form.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Obteniendo ubicación…'; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      form.querySelector('.ubi-lat').value = pos.coords.latitude;
+      form.querySelector('.ubi-lng').value = pos.coords.longitude;
+      form.dataset.listo = '1';
+      form.submit();
+    }, function () {
+      if (btn) { btn.disabled = false; btn.textContent = 'Guardar mi ubicación actual como la del cliente'; }
+      alert('No se pudo obtener tu ubicación. Revisa que el GPS esté activado y acepta el permiso.');
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  });
 
   // ---------- Registrar pago sin recargar la página ----------
   function actualizarTotales(st) {
@@ -267,6 +343,9 @@
     if (!form.classList || !form.classList.contains('pay-form')) return;
     e.preventDefault();
     var card = form.closest('.client-card');
+    if (!card && form.getAttribute('data-cliente')) {
+      card = document.querySelector('.client-card[data-client-id="' + form.getAttribute('data-cliente') + '"]');
+    }
     var submitter = e.submitter;
     if (!submitter) {
       // Envío con Enter: si hay cantidad escrita se registra esa; si no, cuota completa.
@@ -274,6 +353,12 @@
       submitter = (montoInput && montoInput.value.trim() !== '')
         ? form.querySelector('button[value="monto"]')
         : form.querySelector('button[value="cuota"]');
+    }
+    var latInput = form.querySelector('.pago-lat');
+    var lngInput = form.querySelector('.pago-lng');
+    if (latInput && lngInput) {
+      if (geoCache) { latInput.value = geoCache.lat; lngInput.value = geoCache.lng; }
+      if (!geoCache || Date.now() - geoCache.t > 5 * 60 * 1000) pedirUbicacion();
     }
     var datos = new URLSearchParams(new FormData(form));
     if (submitter && submitter.name) datos.set(submitter.name, submitter.value);
@@ -299,6 +384,7 @@
           nueva.classList.add('flash-once');
           card.replaceWith(nueva);
           refrescarListaClientes();
+          cerrarHojaCliente();
         }
         if (data.stats) actualizarTotales(data.stats);
         toast('✔ ' + (data.msg || '¡Pago registrado!'));

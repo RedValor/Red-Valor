@@ -41,6 +41,14 @@ function fmtFechaLarga(ymd) {
   return new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
 }
 
+function fmtHora(tsUtc) {
+  // Hora local (Chihuahua) de una marca guardada en UTC ('YYYY-MM-DD HH:MM:SS').
+  if (!tsUtc) return '';
+  const d = new Date(String(tsUtc).replace(' ', 'T') + 'Z');
+  if (isNaN(d)) return '';
+  return new Intl.DateTimeFormat('es-MX', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(d);
+}
+
 // ---------- Semanas (lunes a domingo) ----------
 function parseKey(ymd) {
   const [y, m, d] = String(ymd).split('-').map(Number);
@@ -90,4 +98,4 @@ function creditoDesdeMonto(montoCents) {
   return { saldoCents: saldo, cuotaCents: cuota, cuotas: 8 };
 }
 
-module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto };
+module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto };

@@ -132,6 +132,35 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_portfolio ON weekly_snapshots (portfoli
   if (!cols.includes('foto')) db.exec('ALTER TABLE clients ADD COLUMN foto TEXT');
 }
 
+// Migración: control de asesores. Los pagos guardan el punto GPS del celular
+// que los registró (lat/lng, NULL si el celular no dio ubicación) y cada
+// cliente puede guardar la ubicación de su domicilio tomada en la visita.
+// La tabla «actividad» es la bitácora que solo ve la cuenta maestra.
+{
+  const pcols = db.prepare('PRAGMA table_info(payments)').all().map(r => r.name);
+  if (!pcols.includes('lat')) db.exec('ALTER TABLE payments ADD COLUMN lat REAL');
+  if (!pcols.includes('lng')) db.exec('ALTER TABLE payments ADD COLUMN lng REAL');
+  const ccols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
+  if (!ccols.includes('lat')) db.exec('ALTER TABLE clients ADD COLUMN lat REAL');
+  if (!ccols.includes('lng')) db.exec('ALTER TABLE clients ADD COLUMN lng REAL');
+  if (!ccols.includes('ubicacion_en')) db.exec('ALTER TABLE clients ADD COLUMN ubicacion_en TEXT');
+}
+db.exec(`
+CREATE TABLE IF NOT EXISTS actividad (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL DEFAULT (datetime('now')),
+  user_id INTEGER,
+  username TEXT,
+  portfolio_id INTEGER,
+  client_id INTEGER,
+  accion TEXT NOT NULL,
+  detalle TEXT,
+  lat REAL,
+  lng REAL
+);
+CREATE INDEX IF NOT EXISTS idx_actividad_ts ON actividad (ts);
+`);
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

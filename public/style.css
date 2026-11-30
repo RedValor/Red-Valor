@@ -227,3 +227,4 @@ body.drawer-open { overflow: hidden; }
 .drawer-nav a { padding: 11px 4px; color: var(--text); text-decoration: none; font-weight: 600; border-bottom: 1px solid #eef2f7; }
 .drawer-nav a:active { color: var(--navy); }
 .drawer-linkbtn { background: none; border: 0; padding: 11px 4px; font: inherit; font-weight: 600; color: var(--bad); text-align: left; cursor: pointer; width: 100%; }
+.drawer-linkbtn.instalar { color: var(--navy); }

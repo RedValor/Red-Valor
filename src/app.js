@@ -33,6 +33,18 @@ app.use((req, res, next) => {
 });
 
 // ---------- Layout ----------
+// Etiquetas para que la página se pueda instalar como app (PWA) en el
+// celular: manifiesto, color del tema e íconos para Android y iPhone.
+const PWA_HEAD = `
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2b52">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Red Valor">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">`;
+
 // ---------- Menú lateral (se abre al tocar el logo de Red Valor) ----------
 // Muestra el resumen del día de la cartera en pantalla (cuando la ruta lo
 // prepara en req.drawerData) y los accesos principales. A los asesores NO
@@ -91,6 +103,7 @@ function drawerHtml(req) {
       ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
+      <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
     </nav>
   </aside>`;
 }
@@ -117,6 +130,7 @@ function layout(req, title, body, extra = '') {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Red Valor</title>
 <link rel="stylesheet" href="/style.css">
+${PWA_HEAD}
 ${extra}
 </head>
 <body>
@@ -296,7 +310,7 @@ function diffSemanaHtml(d) {
 // ================= Autenticación =================
 app.get('/login', (req, res) => {
   if (req.user) return res.redirect('/');
-  res.send(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar — Red Valor</title><link rel="stylesheet" href="/style.css"></head>
+  res.send(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar — Red Valor</title><link rel="stylesheet" href="/style.css">${PWA_HEAD}</head>
 <body><main class="login-wrap">
   <div class="card login-card">
     <img src="/logo.jpg" alt="Red Valor" class="login-logo">

@@ -309,6 +309,32 @@
       });
   });
 
+  // ---------- App instalable (PWA) ----------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
+    });
+  }
+  var deferredInstall = null;
+  var btnInstalar = document.getElementById('btn-instalar');
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstall = e;
+    if (btnInstalar) btnInstalar.hidden = false;
+  });
+  if (btnInstalar) btnInstalar.addEventListener('click', function () {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(function () {
+      deferredInstall = null;
+      btnInstalar.hidden = true;
+    });
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstall = null;
+    if (btnInstalar) btnInstalar.hidden = true;
+  });
+
   // ---------- Menú lateral (se abre al tocar el logo de Red Valor) ----------
   var drawer = document.getElementById('drawer');
   var drawerOverlay = document.getElementById('drawer-overlay');

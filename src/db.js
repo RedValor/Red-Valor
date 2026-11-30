@@ -161,6 +161,17 @@ CREATE TABLE IF NOT EXISTS actividad (
 CREATE INDEX IF NOT EXISTS idx_actividad_ts ON actividad (ts);
 `);
 
+// Modo sin conexión: ids de las operaciones que el celular guardó sin
+// internet y ya se aplicaron al sincronizar. Si el lote se reenvía (la
+// respuesta se perdió), el servidor reconoce el id y NO aplica dos veces.
+db.exec(`
+CREATE TABLE IF NOT EXISTS sync_ops (
+  op_id TEXT PRIMARY KEY,
+  user_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

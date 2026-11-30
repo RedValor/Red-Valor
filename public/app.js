@@ -333,7 +333,7 @@
       var md = moraCard.querySelector('[data-mora-detalle]');
       if (md) md.textContent = hayMora
         ? (fmtCents(st.moraSaldoCents) + ' en mora · ' + st.moraClientes + (st.moraClientes === 1 ? ' cliente' : ' clientes'))
-        : 'Sin mora hoy';
+        : 'Sin mora';
       moraCard.classList.toggle('mora-on', hayMora);
     }
   }
@@ -388,12 +388,201 @@
         }
         if (data.stats) actualizarTotales(data.stats);
         toast('✔ ' + (data.msg || '¡Pago registrado!'));
+        intentarSync(); // Por si quedaron registros guardados sin conexión.
       })
       .catch(function () {
-        toast('Sin conexión: no se pudo registrar el pago.', true);
+        // Sin conexión (o el servidor no respondió): el pago se guarda en el
+        // celular y se envía solo cuando vuelva el internet.
+        guardarPagoOffline(form, datos, card);
         botones.forEach(function (b) { b.disabled = false; });
       });
   });
+
+  // ---------- Modo sin conexión ----------
+  // Sin internet, los pagos y las marcas «No dio pago» se guardan en una cola
+  // en el celular (localStorage) y se envían solos al volver la conexión.
+  // Cada registro lleva un id único: si el envío se repite, el servidor lo
+  // reconoce y no lo aplica dos veces. Los registros que el servidor rechaza
+  // (por ejemplo, porque el día ya se cerró) quedan avisados en la barra
+  // inferior hasta que el asesor los ve; nunca se pierden en silencio.
+  var COLA_KEY = 'rvColaOffline';
+  var RECH_KEY = 'rvRechazadosOffline';
+  function leerCola() { try { return JSON.parse(localStorage.getItem(COLA_KEY) || '[]'); } catch (e) { return []; } }
+  function guardarCola(cola) { try { localStorage.setItem(COLA_KEY, JSON.stringify(cola)); } catch (e) {} pintarPillOffline(); }
+  function leerRechazados() { try { return JSON.parse(localStorage.getItem(RECH_KEY) || '[]'); } catch (e) { return []; } }
+  function guardarRechazados(rech) { try { localStorage.setItem(RECH_KEY, JSON.stringify(rech)); } catch (e) {} pintarPillOffline(); }
+  function nuevoOpId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'op-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  function encolar(op) {
+    op.opId = nuevoOpId();
+    op.ts = Date.now();
+    var cola = leerCola();
+    cola.push(op);
+    guardarCola(cola);
+  }
+  function nombreDeTarjeta(card) {
+    var el = card ? card.querySelector('.cc-name') : null;
+    return el ? el.textContent.trim() : '';
+  }
+  // Pinta en la tarjeta el estado «guardado en el celular» mientras el
+  // registro viaja al servidor; los totales se corrigen al sincronizar.
+  function marcarTarjetaLocal(card, texto, status) {
+    if (!card) return;
+    var bar = card.querySelector('.cc-status');
+    if (!bar) {
+      bar = document.createElement('div');
+      var tap = card.querySelector('.cc-tap');
+      if (tap && tap.parentNode) tap.parentNode.insertBefore(bar, tap.nextSibling);
+      else card.appendChild(bar);
+    }
+    bar.className = 'cc-status pendiente';
+    bar.textContent = texto;
+    if (status) card.setAttribute('data-status', status);
+  }
+  function guardarPagoOffline(form, datos, card) {
+    encolar({
+      tipo: 'pago',
+      clientId: Number(form.getAttribute('data-cliente') || (card && card.getAttribute('data-client-id')) || 0),
+      clientName: nombreDeTarjeta(card),
+      modo: datos.get('modo') === 'monto' ? 'monto' : 'cuota',
+      montoCents: Math.round(parseFloat(datos.get('monto') || '0') * 100) || null,
+      lat: parseFloat(datos.get('lat')) || null,
+      lng: parseFloat(datos.get('lng')) || null,
+    });
+    marcarTarjetaLocal(card, '⏳ Pago guardado en el celular · se enviará al volver el internet', 'pagado');
+    cerrarHojaCliente();
+    refrescarListaClientes();
+    toast('📴 Sin conexión: el pago quedó guardado en tu celular y se enviará solo al volver el internet.');
+  }
+
+  // Barra inferior: avisa si no hay conexión, cuántos registros faltan por
+  // enviar y si alguno no se pudo aplicar al sincronizar.
+  var pillOffline = null;
+  function pintarPillOffline() {
+    var n = leerCola().length;
+    var rech = leerRechazados().length;
+    if (navigator.onLine && !n && !rech) {
+      if (pillOffline) { pillOffline.remove(); pillOffline = null; }
+      return;
+    }
+    if (!pillOffline) {
+      pillOffline = document.createElement('button');
+      pillOffline.type = 'button';
+      pillOffline.className = 'offline-pill';
+      pillOffline.addEventListener('click', alTocarPillOffline);
+      document.body.appendChild(pillOffline);
+    }
+    var txt = '';
+    if (!navigator.onLine) txt = '📴 Sin conexión';
+    else if (n) txt = '⏳ Enviando registros…';
+    if (n && navigator.onLine === false) txt += ' · ' + n + (n === 1 ? ' registro guardado' : ' registros guardados');
+    if (n && navigator.onLine) txt = '⏳ ' + n + (n === 1 ? ' registro por enviar' : ' registros por enviar');
+    if (rech) txt += (txt ? ' · ' : '') + '⚠ ' + rech + (rech === 1 ? ' no aplicado' : ' no aplicados') + ' (toca para ver)';
+    pillOffline.textContent = txt || '📴 Sin conexión';
+  }
+  function alTocarPillOffline() {
+    var rech = leerRechazados();
+    if (rech.length) {
+      var lineas = rech.map(function (r) { return '• ' + (r.nombre || 'Cliente') + ': ' + r.error; }).join('\n');
+      window.alert('Estos registros guardados sin conexión no se pudieron aplicar:\n\n' + lineas + '\n\nAvísale a Víctor para registrarlos a mano.');
+      guardarRechazados([]);
+      return;
+    }
+    intentarSync();
+  }
+
+  var sincronizando = false;
+  function intentarSync() {
+    if (sincronizando || !navigator.onLine) { pintarPillOffline(); return; }
+    var cola = leerCola();
+    if (!cola.length) { pintarPillOffline(); return; }
+    var tokenInput = document.querySelector('input[name="_csrf"]');
+    if (!tokenInput) return; // Sin sesión en la página (p. ej. login): se intenta en la siguiente.
+    sincronizando = true;
+    fetch('/sync-offline', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ _csrf: tokenInput.value, ops: cola }),
+    })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (data) {
+        var porId = {};
+        (data.resultados || []).forEach(function (x) { porId[x.opId] = x; });
+        var quedan = [];
+        var aplicados = 0;
+        var rech = leerRechazados();
+        cola.forEach(function (op) {
+          var r = porId[op.opId];
+          if (!r) { quedan.push(op); return; }
+          if (r.status === 'aplicado' || r.status === 'duplicado') aplicados++;
+          else rech.push({ nombre: op.clientName || 'Cliente', error: r.error || 'No se pudo aplicar.' });
+        });
+        guardarRechazados(rech);
+        guardarCola(quedan);
+        sincronizando = false;
+        if (aplicados) {
+          try { sessionStorage.setItem('rvSyncMsg', '✔ Se enviaron ' + aplicados + (aplicados === 1 ? ' registro' : ' registros') + ' que tenías guardados sin conexión.'); } catch (e) {}
+          window.location.reload();
+          return;
+        }
+        pintarPillOffline();
+        if (rech.length) toast('⚠ Algunos registros no se pudieron aplicar. Toca la barra de abajo para ver el detalle.', true);
+      })
+      .catch(function () { sincronizando = false; pintarPillOffline(); });
+  }
+  window.addEventListener('online', function () { pintarPillOffline(); intentarSync(); });
+  window.addEventListener('offline', pintarPillOffline);
+  try {
+    var msgSync = sessionStorage.getItem('rvSyncMsg');
+    if (msgSync) { sessionStorage.removeItem('rvSyncMsg'); setTimeout(function () { toast(msgSync); }, 400); }
+  } catch (e) {}
+  pintarPillOffline();
+  setTimeout(intentarSync, 1200);
+
+  // Las marcas «No dio pago» y «Quitar marca» también se guardan sin conexión.
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.action) return;
+    var m = String(form.action).match(/\/cliente\/(\d+)\/(nopago|quitar-nopago)$/);
+    if (!m) return;
+    var datos = new FormData(form);
+    if (m[2] === 'nopago' && datos.get('reason') === 'nuevo_desembolso') return; // Un desembolso nunca se guarda sin conexión.
+    e.preventDefault();
+    var clientId = Number(m[1]);
+    var tipo = m[2] === 'nopago' ? 'sin_pago' : 'quitar_marca';
+    var card = document.querySelector('.client-card[data-client-id="' + clientId + '"]');
+    function guardar() {
+      encolar({ tipo: tipo, clientId: clientId, clientName: nombreDeTarjeta(card) });
+      if (tipo === 'sin_pago') marcarTarjetaLocal(card, '⏳ «No dio pago» guardado · se enviará al volver el internet', 'nopago');
+      else marcarTarjetaLocal(card, '⏳ Marca quitada en el celular · se enviará al volver el internet', 'sin-registrar');
+      cerrarHojaCliente();
+      refrescarListaClientes();
+      toast('📴 Sin conexión: quedó guardado en tu celular y se enviará solo al volver el internet.');
+    }
+    if (!navigator.onLine) { guardar(); return; }
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(datos).toString(),
+    })
+      .then(function (r) { if (!r.ok) throw new Error('http'); window.location.reload(); })
+      .catch(guardar);
+  });
+
+  // Aviso antes de cerrar el día con registros aún guardados en el celular:
+  // al cerrar, esos registros ya no se podrían aplicar.
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.action || !/\/cerrar-dia$/.test(String(form.action))) return;
+    var n = leerCola().length;
+    if (!n) return;
+    if (!window.confirm('Tienes ' + n + (n === 1 ? ' registro guardado' : ' registros guardados') + ' sin enviar en este celular. Si cierras el día, ' + (n === 1 ? 'ese registro ya no se podrá' : 'esos registros ya no se podrán') + ' aplicar. ¿Cerrar de todos modos?')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 
   // ---------- App instalable (PWA) ----------
   if ('serviceWorker' in navigator) {

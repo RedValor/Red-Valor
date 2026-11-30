@@ -13,6 +13,7 @@ const {
 
 const app = express();
 app.use(express.urlencoded({ extended: true, limit: '3mb' }));
+app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(auth.attachUser);
 
@@ -183,6 +184,11 @@ function coordsDe(req) {
 }
 function mapaLink(lat, lng) {
   return `https://www.google.com/maps?q=${lat},${lng}`;
+}
+// Día semanal de cobranza de cada cartera: todas cobran el sábado, excepto
+// Junior Miércoles, que cobra el miércoles (Junior tiene las dos rutas).
+function diaCobranzaNombre(portfolio) {
+  return /mi[eé]rcoles/i.test(portfolio.name || '') ? 'Miércoles' : 'Sábado';
 }
 
 // Hora y ubicación (GPS) junto a un pago, para el Corte y el estado de cuenta.
@@ -485,7 +491,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   res.send(layout(req, portfolio.name, `
     <p><a href="/">← Carteras</a></p>
     <h1>${esc(portfolio.name)}</h1>
-    <p class="muted">${esc(fmtFechaLarga(day))} · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
+    <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
     <div class="grid stats-grid">
       <div class="card stat"><span>Recaudado hoy</span><b data-stat="recaudado" data-count-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
       <div class="card stat"><span>Esperado hoy</span><b data-stat="esperado" data-count-cents="${s.esperado}">${fmtMoney(s.esperado)}</b></div>
@@ -832,6 +838,82 @@ app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
   db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, todayKey());
   logActividad(req.user, 'Quitó la marca', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: 'Marca quitada.' }));
+});
+
+// ---------- Modo sin conexión: sincronizar lo guardado en el celular ----------
+// Sin internet, el celular del asesor guarda pagos y marcas «No dio pago» en
+// una cola y los manda en lote al volver la conexión. Cada operación trae un
+// id único (opId) que queda registrado en sync_ops: si el lote se reenvía
+// porque la respuesta se perdió, lo ya aplicado se reporta «duplicado» y NO
+// se registra dos veces. El día y la hora que cuentan son los del momento en
+// que se registró en campo (op.ts), no los de la sincronización. Si ese día
+// ya se cerró, la operación se rechaza con el motivo para que se resuelva a
+// mano, nunca se aplica en silencio sobre un corte cerrado.
+app.post('/sync-offline', auth.requireLogin, (req, res) => {
+  const ops = Array.isArray(req.body.ops) ? req.body.ops.slice(0, 200) : [];
+  const resultados = [];
+  for (const op of ops) {
+    const opId = String((op && op.opId) || '');
+    const r = { opId, status: 'rechazado', error: 'Operación no válida.' };
+    resultados.push(r);
+    try {
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(opId)) throw new Error('Operación no válida.');
+      if (db.prepare('SELECT 1 FROM sync_ops WHERE op_id = ?').get(opId)) {
+        r.status = 'duplicado'; delete r.error; continue;
+      }
+      const c = db.prepare('SELECT * FROM clients WHERE id = ?').get(Number(op.clientId));
+      if (!c) throw new Error('El cliente ya no existe.');
+      if (!auth.canAccessPortfolio(req.user, c.portfolio_id)) throw new Error('Sin acceso a esa cartera.');
+      const ts = Number(op.ts);
+      if (!Number.isFinite(ts) || ts <= 0) throw new Error('Sin hora de registro.');
+      const fecha = new Date(ts);
+      const dayKey = todayKey(fecha);
+      if (stats.diaCerrado(c.portfolio_id, dayKey)) {
+        throw new Error('Ese día ya está cerrado; avisa a Víctor para registrarlo a mano.');
+      }
+      const coords = coordsDe({ body: op });
+      const marcarAplicada = () => db.prepare('INSERT INTO sync_ops (op_id, user_id) VALUES (?, ?)').run(opId, req.user.id);
+      if (op.tipo === 'pago') {
+        if (c.termino_day_key) throw new Error('Este cliente ya terminó de pagar.');
+        let amount;
+        if (op.modo === 'cuota') amount = Math.min(c.cuota_cents, c.saldo_cents);
+        else amount = Math.round(Number(op.montoCents));
+        if (!amount || amount <= 0) throw new Error('Monto no válido.');
+        if (amount > c.saldo_cents) amount = c.saldo_cents;
+        const createdAt = fecha.toISOString().slice(0, 19).replace('T', ' ');
+        db.tx(() => {
+          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)')
+            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt);
+          db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, dayKey);
+          marcarAplicada();
+        });
+        logActividad(req.user, 'Pago registrado (sin conexión)', `${c.name}: ${fmtMoney(amount)}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+      } else if (op.tipo === 'sin_pago') {
+        const pago = db.prepare('SELECT 1 FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, dayKey);
+        if (pago) throw new Error('Ese cliente ya tiene un pago ese día.');
+        db.tx(() => {
+          db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, 'sin_pago')
+                      ON CONFLICT(client_id, day_key) DO UPDATE SET reason = 'sin_pago'`)
+            .run(c.id, c.portfolio_id, dayKey);
+          marcarAplicada();
+        });
+        logActividad(req.user, 'Marcó «No dio pago» (sin conexión)', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
+      } else if (op.tipo === 'quitar_marca') {
+        db.tx(() => {
+          db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, dayKey);
+          marcarAplicada();
+        });
+        logActividad(req.user, 'Quitó la marca (sin conexión)', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
+      } else {
+        throw new Error('Tipo de operación desconocido.');
+      }
+      r.status = 'aplicado'; delete r.error;
+    } catch (e) {
+      r.status = 'rechazado';
+      r.error = (e && e.message) || 'No se pudo aplicar.';
+    }
+  }
+  res.json({ ok: true, resultados });
 });
 
 app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {

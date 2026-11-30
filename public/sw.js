@@ -1,8 +1,14 @@
-// Service worker de Red Valor: hace la página instalable como app y guarda
-// en caché solo los archivos estáticos (estilos, scripts, logo e íconos).
-// Las páginas y los datos de cobranza SIEMPRE se piden a la red: nada de
-// saldos ni pagos se queda guardado en el celular.
-const CACHE = 'redvalor-estaticos-v1';
+// Service worker de Red Valor: hace la página instalable como app.
+// - Archivos estáticos (estilos, scripts, logo e íconos): desde caché,
+//   refrescados en segundo plano.
+// - Páginas (la lista de clientes de la cartera, etc.): primero la red; la
+//   última copia vista se guarda para que la app ABRA sin conexión y el
+//   asesor pueda seguir registrando. Los pagos y marcas que registra sin
+//   conexión se guardan en el celular y se envían solos al volver el
+//   internet (ver «Modo sin conexión» en app.js); nada se aplica en el
+//   servidor hasta que llega la sincronización.
+const CACHE = 'redvalor-estaticos-v2';
+const PAGINAS = 'redvalor-paginas-v2';
 const ESTATICOS = [
   '/style.css',
   '/app.js',
@@ -23,14 +29,36 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PAGINAS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return;
+
+  // Páginas: red primero y copia guardada como respaldo sin conexión.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copia = res.clone();
+            caches.open(PAGINAS).then((cache) => cache.put(event.request, copia));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cache = await caches.open(PAGINAS);
+          const guardada = await cache.match(event.request);
+          return guardada || cache.match('/');
+        })
+    );
+    return;
+  }
+
+  if (event.request.method !== 'GET') return;
   if (!ESTATICOS.includes(url.pathname)) return; // Todo lo demás va directo a la red.
   // Estáticos: responder desde caché y refrescar en segundo plano.
   event.respondWith(

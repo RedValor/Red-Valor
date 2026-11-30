@@ -12,7 +12,7 @@ const {
 } = require('./util');
 
 const app = express();
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: '3mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(auth.attachUser);
 
@@ -100,33 +100,65 @@ function waMensajePagoLink(c) {
   const texto = `Buen día, ${c.name}. Me comunico de la financiera Red Valor. Le escribo para recordarle amablemente su pago: su cuota semanal es de ${fmtMoney(c.cuota_cents)}. Quedamos al pendiente. ¡Que tenga un excelente día!`;
   return waLink(c.phone, texto);
 }
+// Iniciales para el avatar de la tarjeta (primeras letras de nombre y apellido).
+function inicialesNombre(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  const a = parts[0].charAt(0);
+  const b = parts.length > 1 ? parts[1].charAt(0) : '';
+  return (a + b).toUpperCase();
+}
+const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
 function clienteCardHtml(req, c, s) {
   const day = todayKey();
   const pagosHoy = s.pagos.filter(p => p.client_id === c.id);
   const totalPagadoHoy = pagosHoy.reduce((a, p) => a + p.amount_cents, 0);
   const marca = s.marcas.find(m => m.client_id === c.id);
-  let chip = '<span class="chip neutral">Sin registrar</span>';
-  if (pagosHoy.length) chip = `<span class="chip ok">Pagó hoy ${fmtMoney(totalPagadoHoy)}</span>`;
-  else if (marca) chip = marca.reason === 'sin_pago'
-    ? '<span class="chip bad">No dio pago</span>'
-    : '<span class="chip warn">Desembolsó de nuevo</span>';
+  const desembolsoHoy = s.desembolsos.find(d => d.client_id === c.id);
+  // Estado de hoy para los filtros: pagó / no pagó / desembolsó / sin registrar.
+  let status = 'sin-registrar';
+  if (pagosHoy.length) status = 'pagado';
+  else if (marca) status = marca.reason === 'sin_pago' ? 'nopago' : 'desembolso';
+  // Progreso del crédito: todos los créditos de Red Valor son a 8 cuotas.
+  const totalCredito = c.cuota_cents * 8;
+  const pagadoTotal = Math.max(0, totalCredito - c.saldo_cents);
+  const progreso = Math.min(8, Math.max(0, 8 - (Number(c.cuotas_restantes) || 0)));
+  const pctProgreso = Math.round((progreso / 8) * 100);
+  const progresoTxt = fmtCuotas(Math.round(progreso * 100) / 100);
   const cuotaBtn = c.saldo_cents < c.cuota_cents
     ? `<button class="btn small primary" type="submit" name="modo" value="cuota">Pagar todo el saldo (${fmtMoney(c.saldo_cents)})</button>`
     : `<button class="btn small primary" type="submit" name="modo" value="cuota">Cuota completa (${fmtMoney(c.cuota_cents)})</button>`;
   const reciboLinks = pagosHoy.map(p =>
     `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>${!p.applied ? ` <form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''}`
   ).join(' ');
-  return `<div class="card client-card" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}">
-      <div class="client-head">
-        <strong>${esc(c.name)}</strong> ${chip}
+  let statusBar = '';
+  if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
+  else if (marca && marca.reason === 'sin_pago') statusBar = '<div class="cc-status nopago">✕ No dio pago</div>';
+  else if (marca && marca.reason === 'nuevo_desembolso') statusBar = `<div class="cc-status desembolso">Desembolsó de nuevo${desembolsoHoy ? ': ' + fmtMoney(desembolsoHoy.monto_cents) : ''}</div>`;
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}">
+      <div class="cc-head">
+        <div class="cc-main">
+          <div class="cc-name">${esc(c.name)}</div>
+          <div class="cc-addr">${PIN_SVG}<span>${c.direccion ? esc(c.direccion) : 'Sin registrar'}</span></div>
+          <div class="cc-fecha">Desembolso: ${fmtFechaCorta(c.fecha_desembolso)}${c.phone ? ` · Tel: ${esc(c.phone)}` : ''}</div>
+          ${marca && marca.reason === 'nuevo_desembolso' ? '<span class="cc-badge">Desembolsó de nuevo</span>' : ''}
+        </div>
+        ${c.foto ? `<div class="cc-avatar foto"><img src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}" loading="lazy"></div>` : `<div class="cc-avatar">${esc(inicialesNombre(c.name))}</div>`}
       </div>
-      <div class="client-meta">
-        <span>Desembolso: ${fmtFechaCorta(c.fecha_desembolso)}</span>
-        <span>Pagos por cobrar: <b>${fmtCuotas(c.cuotas_restantes)}</b></span>
-        <span>Saldo: <b>${fmtMoney(c.saldo_cents)}</b></span>
-        <span>Cuota semanal: <b>${fmtMoney(c.cuota_cents)}</b></span>
-        ${c.phone ? `<span>Tel: ${esc(c.phone)}</span>` : ''}
+      <div class="cc-cols">
+        <div>
+          <div class="cc-label">CUOTA SEMANAL</div>
+          <div class="cc-amount">${fmtMoney(c.cuota_cents)}</div>
+          <div class="cc-sub">Le faltan ${fmtCuotas(c.cuotas_restantes)} pagos</div>
+        </div>
+        <div>
+          <div class="cc-label">SALDO ACTUAL</div>
+          <div class="cc-amount navy">${fmtMoney(c.saldo_cents)}</div>
+          <div class="cc-sub">Total del crédito: ${fmtMoney(totalCredito)}</div>
+        </div>
       </div>
+      <div class="progress cc-progress"><div class="fill" style="width:${(progreso / 8 * 100).toFixed(1)}%"></div></div>
+      <p class="cc-progress-txt">Progreso: <b>${progresoTxt}/8</b> (${pctProgreso}%) · Pagado: <b>${fmtMoney(pagadoTotal)}</b></p>
       <form method="post" action="/cliente/${c.id}/pago" class="pay-form">
         ${csrfField(req)}
         <input type="number" name="monto" step="0.01" min="0" placeholder="Otra cantidad $" inputmode="decimal">
@@ -142,7 +174,7 @@ function clienteCardHtml(req, c, s) {
       <div class="client-actions">
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago" class="inline">${csrfField(req)}<button class="btn small" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago" class="inline">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn small danger" type="submit">No dio pago</button></form>`}
-        <details class="inline-details">
+        ${req.user.role === 'admin' ? `<details class="inline-details">
           <summary class="btn small warn">Desembolsó de nuevo</summary>
           <form method="post" action="/cliente/${c.id}/desembolso" class="subform">
             ${csrfField(req)}
@@ -151,8 +183,9 @@ function clienteCardHtml(req, c, s) {
             <p class="muted calc-preview">Interés fijo 44% a 8 cuotas: saldo = monto × 1.44, cuota = saldo ÷ 8.</p>
             <button class="btn warn" type="submit">Registrar nuevo crédito</button>
           </form>
-        </details>
+        </details>` : ''}
       </div>
+      ${statusBar}
     </div>`;
 }
 
@@ -289,10 +322,41 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   stats.ensureWeeklySnapshots();
   const day = todayKey();
   const s = stats.statsCartera(portfolio, day);
-  const q = String(req.query.q || '').trim().toLowerCase();
-
-
-  const activos = s.activosAhora.filter(c => !q || c.name.toLowerCase().includes(q));
+  // La lista se muestra completa: el buscador y los filtros de estado de hoy
+  // trabajan en el navegador sobre las tarjetas (ver public/app.js).
+  const activos = s.activosAhora;
+  const idsPagaron = new Set(s.pagos.map(p => p.client_id));
+  const nPagaron = activos.filter(c => idsPagaron.has(c.id)).length;
+  const nNoPagaron = s.sinPago.length;
+  const nSinRegistrar = s.sinRegistrar.length;
+  // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra ve el formulario.
+  const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
+    <details class="card">
+      <summary><b>Agregar cliente</b></summary>
+      <form method="post" action="/cartera/${portfolio.id}/clientes">
+        ${csrfField(req)}
+        <label>Nombre completo<input name="name" required></label>
+        <label>Teléfono WhatsApp (opcional)<input name="phone" inputmode="tel"></label>
+        <label>Tipo de registro
+          <select name="modo" id="modo-cliente">
+            <option value="credito">Crédito nuevo (solo monto otorgado)</option>
+            <option value="lista">Datos de lista (saldo y cuota ya conocidos)</option>
+          </select>
+        </label>
+        <div id="campos-credito">
+          <label>Monto otorgado $<input type="number" name="monto" step="0.01" min="0" inputmode="decimal" class="monto-credito"></label>
+          <label>Fecha de desembolso<input type="date" name="fecha" value="${day}"></label>
+          <p class="muted calc-preview">Interés fijo 44% a 8 cuotas: saldo = monto × 1.44, cuota = saldo ÷ 8.</p>
+        </div>
+        <div id="campos-lista" hidden>
+          <label>Fecha de desembolso<input type="date" name="fecha_lista" value="${day}"></label>
+          <label>Pagos por cobrar<input type="number" name="cuotas" step="0.00001" min="0" inputmode="decimal"></label>
+          <label>Saldo total $<input type="number" name="saldo" step="0.01" min="0" inputmode="decimal"></label>
+          <label>Cuota semanal $<input type="number" name="cuota" step="0.01" min="0" inputmode="decimal"></label>
+        </div>
+        <button class="btn primary" type="submit">Agregar cliente</button>
+      </form>
+    </details>`;
   const terminadosHtml = s.terminados.length ? `
     <h2>Ya terminaron</h2>
     ${s.terminados.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— terminó el ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
@@ -319,40 +383,24 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       </form>
     </div>
 
-    <details class="card">
-      <summary><b>Agregar cliente</b></summary>
-      <form method="post" action="/cartera/${portfolio.id}/clientes">
-        ${csrfField(req)}
-        <label>Nombre completo<input name="name" required></label>
-        <label>Teléfono WhatsApp (opcional)<input name="phone" inputmode="tel"></label>
-        <label>Tipo de registro
-          <select name="modo" id="modo-cliente">
-            <option value="credito">Crédito nuevo (solo monto otorgado)</option>
-            <option value="lista">Datos de lista (saldo y cuota ya conocidos)</option>
-          </select>
-        </label>
-        <div id="campos-credito">
-          <label>Monto otorgado $<input type="number" name="monto" step="0.01" min="0" inputmode="decimal" class="monto-credito"></label>
-          <label>Fecha de desembolso<input type="date" name="fecha" value="${day}"></label>
-          <p class="muted calc-preview">Interés fijo 44% a 8 cuotas: saldo = monto × 1.44, cuota = saldo ÷ 8.</p>
-        </div>
-        <div id="campos-lista" hidden>
-          <label>Fecha de desembolso<input type="date" name="fecha_lista" value="${day}"></label>
-          <label>Pagos por cobrar<input type="number" name="cuotas" step="0.00001" min="0" inputmode="decimal"></label>
-          <label>Saldo total $<input type="number" name="saldo" step="0.01" min="0" inputmode="decimal"></label>
-          <label>Cuota semanal $<input type="number" name="cuota" step="0.01" min="0" inputmode="decimal"></label>
-        </div>
-        <button class="btn primary" type="submit">Agregar cliente</button>
-      </form>
-    </details>
-
-    <form method="get" class="search-form">
-      <input type="search" name="q" value="${esc(req.query.q || '')}" placeholder="Buscar cliente por nombre…">
-      <button class="btn" type="submit">Buscar</button>
-    </form>
+${agregarClienteHtml}
 
     <h2>Clientes (${activos.length})</h2>
+    <div class="sticky-tools">
+      <div class="cc-search">
+        <input type="search" id="buscar-cliente" placeholder="Buscar cliente..." value="${esc(req.query.q || '')}" autocomplete="off">
+      </div>
+      <div class="chips-row" id="chips-filtro">
+        <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${activos.length}</b></button>
+        <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
+        <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
+        <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
+      </div>
+    </div>
+    <div id="lista-clientes">
     ${activos.map(c => clienteCardHtml(req, c, s)).join('') || '<p class="muted">Sin clientes.</p>'}
+    </div>
+    <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
     ${terminadosHtml}
   `));
 });
@@ -361,6 +409,8 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
+  // Dar de alta un cliente es otorgar un crédito nuevo: solo la cuenta maestra.
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
   const { name, phone, modo } = req.body;
   if (!name || !String(name).trim()) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'El nombre es obligatorio.' }));
   let data;
@@ -387,6 +437,27 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
 app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
+  // Asesores: el formulario solo trae los datos de contacto del Directorio.
+  // Los datos del crédito (nombre, saldo, cuota, pagos, fecha) no se muestran
+  // como campos y el servidor tampoco acepta cambios a ellos de un asesor.
+  if (req.user.role !== 'admin') {
+    return res.send(layout(req, 'Datos de contacto', `
+    <p><a href="/cartera/${c.portfolio_id}/directorio">← Volver al directorio</a></p>
+    <h1>Datos de contacto</h1>
+    <p class="muted">Cliente: <b>${esc(c.name)}</b>. Aquí solo se actualizan la dirección, el WhatsApp y la referencia del cliente; los datos de su crédito los maneja la oficina.</p>
+    <div class="card">
+      <form method="post" action="/cliente/${c.id}/editar">
+        ${csrfField(req)}
+        <input type="hidden" name="volver" value="directorio">
+        <label>Teléfono WhatsApp<input name="phone" value="${esc(c.phone || '')}" inputmode="tel"></label>
+        <label>Dirección<input name="direccion" value="${esc(c.direccion || '')}"></label>
+        <label>Nombre de la referencia<input name="referencia_nombre" value="${esc(c.referencia_nombre || '')}"></label>
+        <label>Teléfono de la referencia<input name="referencia_telefono" value="${esc(c.referencia_telefono || '')}" inputmode="tel"></label>
+        <button class="btn primary" type="submit">Guardar datos de contacto</button>
+      </form>
+    </div>
+    ${fotoClienteHtml(req, c, 'directorio')}`));
+  }
   const desdeDirectorio = req.query.volver === 'directorio';
   const urlVolver = desdeDirectorio ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
   const campoVolver = desdeDirectorio ? '<input type="hidden" name="volver" value="directorio">' : '';
@@ -413,11 +484,23 @@ app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
         ${campoVolver}
         <button class="btn danger" type="submit">Eliminar cliente</button>
       </form>
-    </div>`));
+    </div>
+    ${fotoClienteHtml(req, c, desdeDirectorio ? 'directorio' : '')}`));
 });
 app.post('/cliente/:id/editar', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
+  // Los asesores solo pueden actualizar los datos de contacto del Directorio.
+  // Cualquier campo de crédito que venga en el envío se ignora por completo.
+  if (req.user.role !== 'admin') {
+    db.prepare('UPDATE clients SET phone = ?, direccion = ?, referencia_nombre = ?, referencia_telefono = ? WHERE id = ?')
+      .run(String(req.body.phone || '').trim() || null,
+        String(req.body.direccion || '').trim() || null,
+        String(req.body.referencia_nombre || '').trim() || null,
+        String(req.body.referencia_telefono || '').trim() || null,
+        c.id);
+    return res.redirect(back(`/cartera/${c.portfolio_id}/directorio`, { msg: 'Datos de contacto actualizados.' }));
+  }
   const saldo = parsePesosToCents(req.body.saldo);
   const cuota = parsePesosToCents(req.body.cuota);
   const cuotas = Number(req.body.cuotas);
@@ -435,9 +518,68 @@ app.post('/cliente/:id/editar', auth.requireLogin, (req, res) => {
       req.body.fecha, cuotas, saldo, cuota, c.id);
   res.redirect(back(desdeDirectorio ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`, { msg: 'Cliente actualizado.' }));
 });
+// ---------- Foto del cliente (identificación en tarjeta y Directorio) ----------
+// La foto es un dato de identificación, como los de contacto: la captura el
+// asesor en campo o la cuenta maestra. El navegador la reduce a 480px antes
+// de subirla y viaja como data URI en un campo oculto; se guarda en la BD.
+function fotoClienteHtml(req, c, volver) {
+  const volverInput = volver ? `<input type="hidden" name="volver" value="${esc(volver)}">` : '';
+  const actual = c.foto
+    ? `<img class="foto-actual" src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}">`
+    : `<div class="foto-actual foto-vacia">${esc(inicialesNombre(c.name))}</div>`;
+  return `<div class="card foto-card">
+    <h2>Foto del cliente</h2>
+    <div class="foto-flex">
+      ${actual}
+      <div class="foto-acciones">
+        <form method="post" action="/cliente/${c.id}/foto" class="foto-form">
+          ${csrfField(req)}
+          ${volverInput}
+          <label class="btn small">Tomar o elegir foto<input type="file" accept="image/*" class="foto-input" hidden></label>
+          <input type="hidden" name="foto_data" class="foto-data">
+          <img class="foto-preview" alt="Vista previa de la foto" hidden>
+          <button class="btn small primary foto-guardar" type="submit" disabled>Guardar foto</button>
+          <p class="muted">La foto aparece en la tarjeta del cliente y en el Directorio, para identificarlo mejor.</p>
+        </form>
+        ${c.foto ? `<form method="post" action="/cliente/${c.id}/foto" onsubmit="return confirm('¿Quitar la foto de este cliente?')">${csrfField(req)}${volverInput}<input type="hidden" name="quitar" value="1"><button class="btn small danger" type="submit">Quitar foto</button></form>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+app.get('/cliente/:id/foto', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  if (!c.foto) return res.status(404).send('Sin foto');
+  const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(c.foto);
+  if (!m) return res.status(404).send('Sin foto');
+  res.set('Content-Type', m[1]);
+  res.set('Cache-Control', 'private, max-age=300');
+  res.send(Buffer.from(m[2], 'base64'));
+});
+
+app.post('/cliente/:id/foto', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  const volver = req.body.volver === 'directorio' ? 'directorio' : '';
+  const destino = volver ? `/cliente/${c.id}/editar?volver=directorio` : `/cliente/${c.id}/editar`;
+  if (req.body.quitar) {
+    db.prepare('UPDATE clients SET foto = NULL WHERE id = ?').run(c.id);
+    return res.redirect(back(destino, { msg: 'Foto eliminada.' }));
+  }
+  const data = String(req.body.foto_data || '');
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 900000) {
+    return res.redirect(back(destino, { err: 'No se pudo guardar la foto. Elige una imagen válida.' }));
+  }
+  db.prepare('UPDATE clients SET foto = ? WHERE id = ?').run(data, c.id);
+  res.redirect(back(destino, { msg: 'Foto guardada.' }));
+});
+
 app.post('/cliente/:id/eliminar', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
+  // Eliminar un cliente borra su crédito y su historial: solo la cuenta maestra.
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
   db.prepare('DELETE FROM clients WHERE id = ?').run(c.id);
   const destino = req.body.volver === 'directorio' ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
   res.redirect(back(destino, { msg: 'Cliente eliminado.' }));
@@ -493,6 +635,10 @@ app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
   const day = todayKey();
+  // La marca «Desembolsó de nuevo» implica un crédito nuevo: solo la maestra.
+  if (req.user.role !== 'admin' && req.body.reason === 'nuevo_desembolso') {
+    return res.status(403).send(auth.forbiddenPage());
+  }
   const reason = req.body.reason === 'nuevo_desembolso' ? 'nuevo_desembolso' : 'sin_pago';
   db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, ?)
               ON CONFLICT(client_id, day_key) DO UPDATE SET reason = excluded.reason`)
@@ -509,6 +655,8 @@ app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
 app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
+  // Registrar un nuevo crédito por redesembolso: solo la cuenta maestra.
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
   const day = todayKey();
   const monto = parsePesosToCents(req.body.monto);
   if (!monto) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: 'Escribe el monto otorgado del nuevo crédito.' }));
@@ -664,7 +812,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
       ? `${c.referencia_nombre ? esc(c.referencia_nombre) : ''}${c.referencia_nombre && c.referencia_telefono ? '<br>' : ''}${c.referencia_telefono ? esc(c.referencia_telefono) : ''}`
       : sinDato;
     return `<tr>
-      <td><b>${esc(c.name)}</b>${c.termino_day_key ? ' <span class="chip neutral">Ya terminó</span>' : ''}</td>
+      <td>${c.foto ? `<img class="dir-foto" src="/cliente/${c.id}/foto" alt="" loading="lazy">` : ''}<b>${esc(c.name)}</b>${c.termino_day_key ? ' <span class="chip neutral">Ya terminó</span>' : ''}</td>
       <td>${c.direccion ? esc(c.direccion) : sinDato}</td>
       <td>${c.phone ? `${esc(c.phone)}<br><a class="btn small" target="_blank" rel="noopener" href="${wa}">Abrir WhatsApp</a><br><a class="btn small" target="_blank" rel="noopener" href="${waMsg}">Enviar mensaje por WhatsApp</a>` : sinDato}</td>
       <td>${referencia}</td>

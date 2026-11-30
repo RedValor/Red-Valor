@@ -124,6 +124,14 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_portfolio ON weekly_snapshots (portfoli
   if (!cols.includes('referencia_telefono')) db.exec('ALTER TABLE clients ADD COLUMN referencia_telefono TEXT');
 }
 
+// Migración: foto del cliente, para identificarlo en su tarjeta y en el
+// Directorio. Se guarda como data URI (JPEG reducido desde el navegador
+// antes de subir); queda NULL en los clientes que aún no tienen foto.
+{
+  const cols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
+  if (!cols.includes('foto')) db.exec('ALTER TABLE clients ADD COLUMN foto TEXT');
+}
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

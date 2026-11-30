@@ -171,6 +171,66 @@
     setTimeout(lanzarConfeti, 350);
   }
 
+  // ---------- Buscador y filtros de estado en la lista de clientes ----------
+  // La define la sección de tarjetas si está en la página; el registro de pago
+  // por AJAX la llama tras reemplazar una tarjeta para refrescar conteos.
+  var refrescarListaClientes = function () {};
+  (function () {
+    // Altura real de la barra superior, para que el buscador fijo no la tape.
+    var topbar = document.querySelector('.topbar');
+    function fijarAlturaTopbar() {
+      if (topbar) document.documentElement.style.setProperty('--topbar-h', topbar.offsetHeight + 'px');
+    }
+    fijarAlturaTopbar();
+    window.addEventListener('resize', fijarAlturaTopbar);
+
+    var lista = document.getElementById('lista-clientes');
+    if (!lista) return;
+    var inputBuscar = document.getElementById('buscar-cliente');
+    var chipsRow = document.getElementById('chips-filtro');
+    var sinResultados = document.getElementById('sin-resultados');
+    var filtroActivo = 'todos';
+    function normalizar(t) {
+      return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function aplicarFiltro() {
+      var q = normalizar(inputBuscar ? inputBuscar.value : '');
+      var visibles = 0;
+      lista.querySelectorAll('.client-card').forEach(function (card) {
+        var okEstado = filtroActivo === 'todos' || card.getAttribute('data-status') === filtroActivo;
+        var okTexto = !q || normalizar(card.getAttribute('data-name')).indexOf(q) !== -1;
+        var show = okEstado && okTexto;
+        card.style.display = show ? '' : 'none';
+        if (show) visibles++;
+      });
+      if (sinResultados) sinResultados.hidden = visibles > 0;
+    }
+    function contarChips() {
+      if (!chipsRow) return;
+      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0 };
+      lista.querySelectorAll('.client-card').forEach(function (card) {
+        conteos.todos++;
+        var st = card.getAttribute('data-status');
+        if (Object.prototype.hasOwnProperty.call(conteos, st)) conteos[st]++;
+      });
+      chipsRow.querySelectorAll('[data-count]').forEach(function (el) {
+        var k = el.getAttribute('data-count');
+        if (k in conteos) el.textContent = conteos[k];
+      });
+    }
+    refrescarListaClientes = function () { contarChips(); aplicarFiltro(); };
+    if (inputBuscar) inputBuscar.addEventListener('input', aplicarFiltro);
+    if (chipsRow) chipsRow.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      filtroActivo = btn.getAttribute('data-filter');
+      chipsRow.querySelectorAll('.fchip').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      aplicarFiltro();
+    });
+    contarChips();
+    aplicarFiltro();
+  })();
+
   // ---------- Registrar pago sin recargar la página ----------
   function actualizarTotales(st) {
     var mapa = { recaudado: st.recaudado, esperado: st.esperado, desembolsado: st.desembolsado, saldo: st.saldoPorRecaudar };
@@ -238,6 +298,7 @@
           var nueva = tmp.firstElementChild;
           nueva.classList.add('flash-once');
           card.replaceWith(nueva);
+          refrescarListaClientes();
         }
         if (data.stats) actualizarTotales(data.stats);
         toast('✔ ' + (data.msg || '¡Pago registrado!'));
@@ -246,5 +307,37 @@
         toast('Sin conexión: no se pudo registrar el pago.', true);
         botones.forEach(function (b) { b.disabled = false; });
       });
+  });
+
+  // ---------- Foto del cliente: reducir la imagen antes de subirla ----------
+  // La foto viaja como data URI (JPEG de máximo 480px) en un campo oculto,
+  // para no subir el archivo original completo desde el celular.
+  document.querySelectorAll('.foto-form').forEach(function (form) {
+    var input = form.querySelector('.foto-input');
+    var dataField = form.querySelector('.foto-data');
+    var preview = form.querySelector('.foto-preview');
+    var btn = form.querySelector('.foto-guardar');
+    if (!input || !dataField) return;
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var max = 480;
+        var escala = Math.min(1, max / Math.max(img.width, img.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * escala));
+        canvas.height = Math.max(1, Math.round(img.height * escala));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        var data = canvas.toDataURL('image/jpeg', 0.82);
+        dataField.value = data;
+        if (preview) { preview.src = data; preview.hidden = false; }
+        if (btn) btn.disabled = false;
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); };
+      img.src = url;
+    });
   });
 })();

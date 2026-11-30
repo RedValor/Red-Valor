@@ -307,6 +307,18 @@ details.card summary { cursor: pointer; }
 .desembolso-total { margin: 10px 0 0; text-align: right; }
 .fchip.nuevo { color: var(--ok); }
 .fchip.nuevo.active { background: var(--ok); border-color: var(--ok); color: #fff; }
+/* Movimientos de caja: renglones de ingresos (+) y egresos (−) con el
+   saldo acumulado a la derecha. */
+.mov-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border, #dde4ec); }
+.mov-row:last-child { border-bottom: 0; }
+.mov-signo { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 1.05rem; }
+.mov-signo.ingreso { background: var(--ok); }
+.mov-signo.egreso { background: var(--bad); }
+.mov-main { flex: 1; min-width: 0; }
+.mov-monto { font-weight: 800; white-space: nowrap; }
+.mov-monto.ingreso { color: var(--ok); }
+.mov-monto.egreso { color: var(--bad); }
+.mov-saldo { color: var(--muted, #5a6b7f); font-size: .85rem; white-space: nowrap; padding-top: 3px; }
 @media (max-width: 520px) {
   .cc-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
   .cc-amount { font-size: 1.22rem; }

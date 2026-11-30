@@ -78,6 +78,21 @@ CREATE TABLE IF NOT EXISTS day_closes (
   closed_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (portfolio_id, day_key)
 );
+-- Movimientos de caja capturados a mano (ingresos y egresos con su
+-- descripción) para cuadrar cada cartera. Los pagos y desembolsos del día
+-- ya son movimientos automáticos; esta tabla guarda solo los demás
+-- (entregas de oficina, gastos, etc.). Cada día abre en $0.
+CREATE TABLE IF NOT EXISTS movimientos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  monto_cents INTEGER NOT NULL,
+  descripcion TEXT NOT NULL,
+  user_id INTEGER,
+  username TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS weekly_snapshots (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
@@ -140,6 +155,8 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_portfolio ON weekly_snapshots (portfoli
   const pcols = db.prepare('PRAGMA table_info(payments)').all().map(r => r.name);
   if (!pcols.includes('lat')) db.exec('ALTER TABLE payments ADD COLUMN lat REAL');
   if (!pcols.includes('lng')) db.exec('ALTER TABLE payments ADD COLUMN lng REAL');
+  const dcols = db.prepare('PRAGMA table_info(disbursements)').all().map(r => r.name);
+  if (!dcols.includes('created_at')) db.exec('ALTER TABLE disbursements ADD COLUMN created_at TEXT');
   const ccols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
   if (!ccols.includes('lat')) db.exec('ALTER TABLE clients ADD COLUMN lat REAL');
   if (!ccols.includes('lng')) db.exec('ALTER TABLE clients ADD COLUMN lng REAL');

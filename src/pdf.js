@@ -114,12 +114,24 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   }
   if (stats.desembolsos.length) fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
 
+  if (stats.cuadre && stats.cuadre.manuales.length) {
+    seccion(doc, `Movimientos adicionales (${stats.cuadre.manuales.length})`);
+    for (const m of stats.cuadre.manuales) {
+      fila(doc, `${m.tipo === 'ingreso' ? 'Ingreso' : 'Egreso'}: ${m.descripcion}`, fmtMoney(m.monto_cents));
+    }
+  }
+
   seccion(doc, 'Totales del día');
   fila(doc, 'Total recaudado', fmtMoney(stats.recaudado));
   fila(doc, 'En efectivo', fmtMoney(stats.recaudadoEfectivo || 0));
   fila(doc, 'Por transferencia', fmtMoney(stats.recaudadoTransferencia || 0));
   fila(doc, 'Efectivo en mano (efectivo − desembolsos)', fmtMoney((stats.recaudadoEfectivo || 0) - stats.desembolsado));
   fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
+  if (stats.cuadre) {
+    fila(doc, 'Ingresos totales (pagos + otros ingresos)', fmtMoney(stats.cuadre.ingresos));
+    fila(doc, 'Egresos totales (desembolsos + otros egresos)', fmtMoney(stats.cuadre.egresos));
+    fila(doc, 'Saldo de caja del día', fmtMoney(stats.cuadre.saldo));
+  }
   doc.moveDown(0.3);
   doc.font('Helvetica-Bold').fontSize(11.5).fillColor(NAVY)
     .text(`Sin registrar (${stats.sinRegistrar.length})`);

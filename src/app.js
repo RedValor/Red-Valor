@@ -544,6 +544,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <a class="btn" href="/cartera/${portfolio.id}/semana">Clientes por semana</a>
       <a class="btn" href="/cartera/${portfolio.id}/directorio">Directorio de clientes</a>
       <a class="btn" href="/cartera/${portfolio.id}/mapa">Ruta en mapa</a>
+      <a class="btn" href="/cartera/${portfolio.id}/movimientos">Movimientos</a>
       <form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día de ${esc(portfolio.name)}? Se aplicarán los pagos registrados a los saldos.')">
         ${csrfField(req)}<button class="btn primary" type="submit">Cerrar el día</button>
       </form>
@@ -614,8 +615,8 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   // trae monto otorgado (es una carga de datos, no un desembolso) y no
   // genera registro.
   if (data.monto) {
-    db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`)
+    db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, datetime('now'))`)
       .run(Number(infoAlta.lastInsertRowid), portfolio.id, data.fecha, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
   }
   logActividad(req.user, 'Agregó un cliente', `${String(name).trim()} (${portfolio.name})`, { portfolioId: portfolio.id });
@@ -981,8 +982,8 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
   const nc = creditoDesdeMonto(monto);
   const fecha = req.body.fecha || day;
   db.tx(() => {
-    db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
       .run(c.id, c.portfolio_id, day, monto, nc.saldoCents, nc.cuotaCents, nc.cuotas, fecha, c.cuota_cents, c.saldo_cents);
     db.prepare(`UPDATE clients SET saldo_cents = ?, cuota_cents = ?, cuotas_restantes = ?, fecha_desembolso = ?, monto_otorgado_cents = ?, termino_day_key = NULL WHERE id = ?`)
       .run(nc.saldoCents, nc.cuotaCents, nc.cuotas, fecha, monto, c.id);
@@ -1020,6 +1021,113 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   res.redirect(back(`/cartera/${portfolio.id}/corte`, { msg: `Día cerrado: se aplicaron ${pendientes.length} pagos.` }));
 });
 
+// ================= Movimientos de caja (cuadre por cartera) =================
+// Apartado para cuadrar cada cartera: junta los movimientos automáticos
+// del día (pagos = ingresos, desembolsos = egresos) con los movimientos
+// capturados a mano, cada uno con su descripción de qué ingreso o egreso
+// es. La caja de cada día abre en $0: al cerrar el día el saldo se entrega
+// y el siguiente día de corte empieza de cero.
+function movimientosDelDia(portfolioId, dayKey) {
+  return db.prepare('SELECT * FROM movimientos WHERE portfolio_id = ? AND day_key = ? ORDER BY id ASC').all(portfolioId, dayKey);
+}
+function cuadreCaja(portfolioId, dayKey, s) {
+  const manuales = movimientosDelDia(portfolioId, dayKey);
+  const ingMan = manuales.filter(m => m.tipo === 'ingreso').reduce((t, m) => t + m.monto_cents, 0);
+  const egrMan = manuales.filter(m => m.tipo === 'egreso').reduce((t, m) => t + m.monto_cents, 0);
+  const ingresos = s.recaudado + ingMan;
+  const egresos = s.desembolsado + egrMan;
+  return { manuales, ingMan, egrMan, ingresos, egresos, saldo: ingresos - egresos };
+}
+function diaCerradoDb(portfolioId, dayKey) {
+  return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
+}
+
+app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const day = validDay(req);
+  const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
+  const cuadre = cuadreCaja(portfolio.id, day, s);
+  const editable = day === todayKey() && !s.cerrado;
+  const items = [];
+  for (const p of s.pagos) items.push({ ts: p.created_at || '', tipo: 'ingreso', desc: `Pago de ${p.client_name}`, detalle: metodoPagoLabel(p.metodo), monto: p.amount_cents });
+  for (const d of s.desembolsos) items.push({ ts: d.created_at || '', tipo: 'egreso', desc: `Desembolso a ${d.client_name}`, detalle: d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo', monto: d.monto_cents });
+  for (const m of cuadre.manuales) items.push({ ts: m.created_at || '', tipo: m.tipo, desc: m.descripcion, detalle: `Registrado por ${m.username || '—'}`, monto: m.monto_cents, manualId: m.id });
+  items.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+  let acumulado = 0;
+  const filas = items.map(it => {
+    acumulado += it.tipo === 'ingreso' ? it.monto : -it.monto;
+    return `<div class="mov-row">
+      <div class="mov-signo ${it.tipo}">${it.tipo === 'ingreso' ? '+' : '−'}</div>
+      <div class="mov-main"><b>${esc(it.desc)}</b><div class="muted">${esc(it.detalle)}${it.ts ? ` · ${fmtHora(it.ts)}` : ''}</div></div>
+      <div class="mov-monto ${it.tipo}">${it.tipo === 'ingreso' ? '+' : '−'} ${fmtMoney(it.monto)}</div>
+      <div class="mov-saldo">${fmtMoney(acumulado)}</div>
+      ${it.manualId && editable ? `<form method="post" action="/movimiento/${it.manualId}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este movimiento?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar</button></form>` : ''}
+    </div>`;
+  }).join('');
+  res.send(layout(req, 'Movimientos', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    <h1>Movimientos — ${esc(portfolio.name)}</h1>
+    <p class="muted">${esc(fmtFechaLarga(day))} · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
+    <div class="grid stats-grid">
+      <div class="card stat"><span>Ingresos del día</span><b>${fmtMoney(cuadre.ingresos)}</b><small>pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ${fmtMoney(cuadre.ingMan)}` : ''}</small></div>
+      <div class="card stat"><span>Egresos del día</span><b>${fmtMoney(cuadre.egresos)}</b><small>desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros ${fmtMoney(cuadre.egrMan)}` : ''}</small></div>
+      <div class="card stat"><span>Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b><small>la caja abre en $0 cada día</small></div>
+    </div>
+    ${editable ? `<div class="card">
+      <h2>Registrar un movimiento</h2>
+      <form method="post" action="/cartera/${portfolio.id}/movimientos">
+        ${csrfField(req)}
+        <label>Tipo
+          <select name="tipo">
+            <option value="ingreso">Ingreso (entra dinero)</option>
+            <option value="egreso">Egreso (sale dinero)</option>
+          </select>
+        </label>
+        <label>Monto $<input type="number" name="monto" step="0.01" min="0" inputmode="decimal" required></label>
+        <label>Descripción (qué ingreso o egreso es)<input name="descripcion" required placeholder="Ej. Entrega de oficina, gasolina, viáticos…"></label>
+        <button class="btn primary" type="submit">Agregar movimiento</button>
+      </form>
+    </div>` : '<div class="card"><p class="muted">Este día ya está cerrado o no es el día actual: los movimientos quedan solo de consulta. La caja del siguiente día de corte abre en $0.</p></div>'}
+    <div class="card">
+      <h2>Movimientos del día (${items.length})</h2>
+      ${items.length ? filas : '<p class="muted">Sin movimientos todavía. La caja de hoy empieza en $0.</p>'}
+    </div>
+  `));
+});
+
+app.post('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const day = todayKey();
+  const destino = `/cartera/${portfolio.id}/movimientos`;
+  if (diaCerradoDb(portfolio.id, day)) return res.redirect(back(destino, { err: 'El día ya está cerrado; no se pueden agregar movimientos.' }));
+  const tipo = req.body.tipo === 'egreso' ? 'egreso' : 'ingreso';
+  const monto = parsePesosToCents(req.body.monto);
+  const descripcion = String(req.body.descripcion || '').trim();
+  if (!monto) return res.redirect(back(destino, { err: 'Escribe el monto del movimiento.' }));
+  if (!descripcion) return res.redirect(back(destino, { err: 'Escribe la descripción: qué ingreso o egreso es.' }));
+  db.prepare('INSERT INTO movimientos (portfolio_id, day_key, tipo, monto_cents, descripcion, user_id, username) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(portfolio.id, day, tipo, monto, descripcion, req.user.id, req.user.username);
+  logActividad(req.user, tipo === 'ingreso' ? 'Registró un ingreso' : 'Registró un egreso', `${descripcion}: ${fmtMoney(monto)} (${portfolio.name})`, { portfolioId: portfolio.id });
+  res.redirect(back(destino, { msg: 'Movimiento agregado.' }));
+});
+
+app.post('/movimiento/:id/eliminar', auth.requireLogin, (req, res) => {
+  const m = db.prepare('SELECT * FROM movimientos WHERE id = ?').get(req.params.id);
+  if (!m) return res.redirect(back('/', { err: 'Movimiento no encontrado.' }));
+  const portfolio = getPortfolio(req, res, m.portfolio_id);
+  if (!portfolio) return;
+  const destino = `/cartera/${portfolio.id}/movimientos`;
+  if (m.day_key !== todayKey() || diaCerradoDb(portfolio.id, m.day_key)) {
+    return res.redirect(back(destino, { err: 'Solo se pueden quitar movimientos del día actual mientras está abierto.' }));
+  }
+  db.prepare('DELETE FROM movimientos WHERE id = ?').run(m.id);
+  logActividad(req.user, 'Quitó un movimiento', `${m.descripcion}: ${fmtMoney(m.monto_cents)} (${portfolio.name})`, { portfolioId: portfolio.id });
+  res.redirect(back(destino, { msg: 'Movimiento quitado.' }));
+});
+
 // ================= Corte del día (panel) =================
 function listaNombres(items, render) {
   if (!items.length) return '<p class="muted">Ninguno.</p>';
@@ -1030,6 +1138,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   const day = validDay(req);
   const s = stats.statsCartera(portfolio, day);
+  const cuadre = cuadreCaja(portfolio.id, day, s);
   req.drawerData = { portfolio, s };
   res.send(layout(req, 'Corte del día', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
@@ -1051,6 +1160,13 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <h2>Desembolsos (${s.desembolsos.length})</h2>
       ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — desembolso <b>${fmtMoney(d.monto_cents)}</b> · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}</li>`)}
       <p><b>Total desembolsado: ${fmtMoney(s.desembolsado)}</b></p>
+    </div>
+    <div class="card">
+      <h2>Cuadre de caja</h2>
+      <p>Ingresos: pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ingresos ${fmtMoney(cuadre.ingMan)}` : ''} = <b>${fmtMoney(cuadre.ingresos)}</b><br>
+      Egresos: desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros egresos ${fmtMoney(cuadre.egrMan)}` : ''} = <b>${fmtMoney(cuadre.egresos)}</b></p>
+      <p><b>Saldo de caja del día: ${fmtMoney(cuadre.saldo)}</b></p>
+      <p class="muted">Al cerrar el día, la caja queda en $0 y el siguiente día de corte abre en $0. El detalle, movimiento por movimiento, está en <a href="/cartera/${portfolio.id}/movimientos?day=${day}">Movimientos</a>.</p>
     </div>
     <div class="card">
       <h2>Sin registrar (${s.sinRegistrar.length})</h2>
@@ -1181,6 +1297,12 @@ function resumenTexto(portfolio, day, s) {
   L.push('');
   L.push(`DESEMBOLSARON HOY (${s.desembolsos.length}):`);
   for (const d of s.desembolsos) L.push(`- ${d.client_name}: ${fmtMoney(d.monto_cents)}`);
+  const cuadre = cuadreCaja(portfolio.id, day, s);
+  L.push('');
+  L.push('CUADRE DE CAJA:');
+  L.push(`Ingresos: ${fmtMoney(cuadre.ingresos)}`);
+  L.push(`Egresos: ${fmtMoney(cuadre.egresos)}`);
+  L.push(`Saldo de caja: ${fmtMoney(cuadre.saldo)}`);
   return L.join('\n');
 }
 // ---------- Ruta en mapa (clientes con ubicación GPS guardada) ----------
@@ -1532,6 +1654,7 @@ app.get('/cartera/:id/corte.pdf', auth.requireLogin, async (req, res) => {
   if (!portfolio) return;
   const day = validDay(req);
   const s = stats.statsCartera(portfolio, day);
+  s.cuadre = cuadreCaja(portfolio.id, day, s);
   const buf = await pdfs.cortePDF({ portfolioName: portfolio.name, dayKey: day, stats: s });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="corte-${portfolio.id}-${day}.pdf"`);

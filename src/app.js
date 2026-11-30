@@ -78,10 +78,6 @@ function drawerHtml(req) {
       </div>
       <div class="progress mini drawer-progress"><div class="fill" style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
       <p class="muted">Avance del día: <b>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>
-      <div class="drawer-btns">
-        <a class="btn small" href="/cartera/${d.portfolio.id}/resumen">Ver resumen del día</a>
-        <a class="btn small" href="/cartera/${d.portfolio.id}/corte">Corte del día</a>
-      </div>
     </div>`;
   } else if (carteras.length) {
     seccion = `
@@ -102,7 +98,15 @@ function drawerHtml(req) {
     ${seccion}
     <nav class="drawer-nav">
       <a href="/">Carteras</a>
-      ${d ? `<a href="/cartera/${d.portfolio.id}">Tablero de la cartera</a><a href="/cartera/${d.portfolio.id}/directorio">Directorio de clientes</a><a href="/cartera/${d.portfolio.id}/semana">Clientes por semana</a><a href="/cartera/${d.portfolio.id}/mapa">Ruta en mapa</a>` : ''}
+      ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
+      <a href="/cartera/${d.portfolio.id}">🏠 Tablero de la cartera</a>
+      <a href="/cartera/${d.portfolio.id}/resumen">📋 Resumen del día</a>
+      <a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>
+      <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
+      <a href="/cartera/${d.portfolio.id}/directorio">📒 Directorio de clientes</a>
+      <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
+      <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>
+      ${!d.s.cerrado ? `<form method="post" action="/cartera/${d.portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar el día de ${esc(d.portfolio.name)}? Se aplicarán los pagos registrados a los saldos.')">${csrfField(req)}<button class="drawer-linkbtn cerrar" type="submit">🔒 Cerrar el día</button></form>` : ''}` : ''}
       ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
@@ -541,13 +545,6 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
-      <a class="btn" href="/cartera/${portfolio.id}/semana">Clientes por semana</a>
-      <a class="btn" href="/cartera/${portfolio.id}/directorio">Directorio de clientes</a>
-      <a class="btn" href="/cartera/${portfolio.id}/mapa">Ruta en mapa</a>
-      <a class="btn" href="/cartera/${portfolio.id}/movimientos">Movimientos</a>
-      <form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día de ${esc(portfolio.name)}? Se aplicarán los pagos registrados a los saldos.')">
-        ${csrfField(req)}<button class="btn primary" type="submit">Cerrar el día</button>
-      </form>
     </div>
 
 ${agregarClienteHtml}

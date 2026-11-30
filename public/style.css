@@ -358,6 +358,8 @@ body.drawer-open { overflow: hidden; }
 .drawer-nav a:active { color: var(--navy); }
 .drawer-linkbtn { background: none; border: 0; padding: 11px 4px; font: inherit; font-weight: 600; color: var(--bad); text-align: left; cursor: pointer; width: 100%; }
 .drawer-linkbtn.instalar { color: var(--navy); }
+.drawer-sep { padding: 12px 4px 2px; }
+.drawer-linkbtn.cerrar { color: var(--navy); border-bottom: 1px solid #eef2f7; }
 
 /* ---------- Semáforo de clientes (faltas de los últimos 30 días) ---------- */
 .cc-badge.critico { background: #fde8e8; color: #a02c22; }

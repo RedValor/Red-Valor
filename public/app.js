@@ -577,6 +577,11 @@
     el.style.animationDelay = Math.min(i * 45, 500) + 'ms';
   });
 
+  // Botón superior de la vista actual, resaltado en blanco.
+  document.querySelectorAll('.topnav .nav-pill[href]').forEach(function (a) {
+    if (a.getAttribute('href') === window.location.pathname) a.classList.add('activa');
+  });
+
   // Las marcas «No dio pago» y «Quitar marca» también se guardan sin conexión.
   document.addEventListener('submit', function (e) {
     var form = e.target;

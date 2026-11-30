@@ -21,12 +21,22 @@ h3 { font-size: 1.02rem; margin: 12px 0 6px; }
 .center { text-align: center; }
 
 /* Barra superior */
-.topbar { background: var(--navy); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; position: sticky; top: 0; z-index: 10; }
+.topbar { background: var(--navy); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 12px rgba(13, 43, 82, .28); }
 .brand { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.1rem; }
 .brand-logo { height: 34px; width: auto; background: #fff; border-radius: 4px; padding: 2px; }
-.topnav { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-left: auto; }
-.topnav a { color: #dbe7f7; text-decoration: none; font-size: .95rem; }
-.linkbtn { background: none; border: none; color: #dbe7f7; cursor: pointer; font-size: .95rem; padding: 0; }
+/* Botones superiores: píldoras con ícono sobre el azul marino. En el celular
+   forman una fila que se desliza de lado en vez de amontonarse en dos
+   renglones de texto. */
+.topnav { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; margin-left: auto; overflow-x: auto; max-width: 100%; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.topnav::-webkit-scrollbar { display: none; }
+.topnav form.inline { display: contents; }
+.topnav .nav-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .28); color: #fff; font-weight: 600; font-size: .92rem; font-family: inherit; white-space: nowrap; text-decoration: none; cursor: pointer; transition: transform .08s ease, background .15s ease; }
+.topnav .nav-pill:active { transform: scale(.96); background: rgba(255, 255, 255, .25); }
+.topnav .nav-pill.activa { background: #fff; color: var(--navy); border-color: #fff; }
+.topnav .nav-pill.salir { background: rgba(179, 38, 30, .5); border-color: rgba(255, 255, 255, .3); }
+@media (max-width: 720px) {
+  .topnav { order: 3; flex-basis: 100%; margin-left: 0; }
+}
 .inline { display: inline; }
 
 /* Tarjetas y botones */
@@ -153,6 +163,8 @@ details.card summary { cursor: pointer; }
 
 /* ===== Lista de clientes en tarjetas (diseño tipo referencia, azul marino y blanco) ===== */
 .sticky-tools { position: sticky; top: var(--topbar-h, 57px); background: var(--bg); z-index: 6; padding: 10px 0 8px; margin: 4px 0 2px; }
+/* En el celular el encabezado lleva la fila de botones píldora: es más alto. */
+@media (max-width: 720px) { .sticky-tools { top: 104px; } }
 .cc-search input { width: 100%; padding: 11px 14px; border-radius: 999px; border: 1px solid var(--border); font-size: 1rem; background: #fff; margin-top: 0; box-shadow: 0 1px 3px rgba(13,43,82,.06); }
 .chips-row { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .chips-row::-webkit-scrollbar { display: none; }

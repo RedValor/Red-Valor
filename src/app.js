@@ -117,10 +117,10 @@ function layout(req, title, body, extra = '') {
     <header class="topbar">
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
-        <a href="/">Carteras</a>
-        ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
-        <a href="/cambiar-clave">Mi contraseña</a>
-        <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="linkbtn" type="submit">Salir (${esc(user.display_name)})</button></form>
+        <a class="nav-pill" href="/">🗂️ Carteras</a>
+        ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-general">📊 Resumen general</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
+        <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
+        <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="nav-pill salir" type="submit">🚪 Salir (${esc(user.display_name)})</button></form>
       </nav>
     </header>
     ${drawerHtml(req)}` : '';

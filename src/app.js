@@ -1252,9 +1252,14 @@ function estadoDatos(clientId) {
   const c = db.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
   const portfolio = db.prepare('SELECT * FROM portfolios WHERE id = ?').get(c.portfolio_id);
   const pagos = db.prepare('SELECT * FROM payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
+  const marcas = db.prepare('SELECT * FROM no_payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const desembolsos = db.prepare('SELECT * FROM disbursements WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const totalPagado = pagos.reduce((s, p) => s + p.amount_cents, 0);
-  return { c, portfolio, pagos, desembolsos, totalPagado };
+  // Faltas de los últimos 30 días: la base del semáforo del estado de cuenta,
+  // la misma regla que el semáforo de las tarjetas.
+  const faltas30 = db.prepare("SELECT COUNT(*) AS n FROM no_payments WHERE client_id = ? AND reason = 'sin_pago' AND day_key >= ?")
+    .get(clientId, addDaysKey(todayKey(), -30)).n;
+  return { c, portfolio, pagos, marcas, desembolsos, totalPagado, faltas30 };
 }
 function estadoTexto(clientId) {
   const { c, portfolio, pagos, desembolsos, totalPagado } = estadoDatos(clientId);
@@ -1282,7 +1287,8 @@ function estadoTexto(clientId) {
 app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  const { portfolio, pagos, desembolsos, totalPagado } = estadoDatos(c.id);
+  const { portfolio, pagos, marcas, desembolsos, totalPagado } = estadoDatos(c.id);
+  const sinPago = marcas.filter(m => m.reason === 'sin_pago');
   res.send(layout(req, 'Estado de cuenta', `
     <p><a href="/cartera/${c.portfolio_id}">← Volver a la cartera</a></p>
     <div class="card statement">
@@ -1298,12 +1304,24 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       <h2>Historial de pagos</h2>
       ${pagos.length ? '<ul class="plain-list">' + pagos.map(p => `<li>${fmtFechaCorta(p.day_key)} — <b>${fmtMoney(p.amount_cents)}</b>${pagoExtraHtml(p)}</li>`).join('') + '</ul>' : '<p class="muted">Sin pagos registrados en la aplicación.</p>'}
       <p><b>Total pagado: ${fmtMoney(totalPagado)}</b></p>
+      ${sinPago.length ? `<h2>Días sin pago</h2><ul class="plain-list">${sinPago.map(m => `<li>${fmtFechaCorta(m.day_key)} — No dio pago</li>`).join('')}</ul>` : ''}
       ${desembolsos.length ? `<h2>Desembolsos</h2><ul class="plain-list">${desembolsos.map(d => `<li>${fmtFechaCorta(d.fecha_desembolso)} — monto entregado <b>${fmtMoney(d.monto_cents)}</b> · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)}</li>`).join('')}</ul>` : ''}
       <div class="actions-row">
-        <a class="btn primary" target="_blank" rel="noopener" href="${waLink(c.phone, estadoTexto(c.id))}">Enviar por WhatsApp</a>
+        <a class="btn primary" href="/cliente/${c.id}/estado.pdf">Descargar estado PDF</a>
+        <button class="btn" type="button" data-share-pdf="/cliente/${c.id}/estado.pdf" data-share-title="Estado de cuenta — ${esc(c.name)}">Enviar PDF por WhatsApp</button>
+        <a class="btn" target="_blank" rel="noopener" href="${waLink(c.phone, estadoTexto(c.id))}">Enviar en texto por WhatsApp</a>
       </div>
     </div>
   `));
+});
+app.get('/cliente/:id/estado.pdf', auth.requireLogin, async (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  const datos = estadoDatos(c.id);
+  const buf = await pdfs.estadoPDF({ ...datos, fechaEmision: todayKey() });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="estado-cuenta-${c.id}.pdf"`);
+  res.send(buf);
 });
 
 // ================= Recibo de pago =================

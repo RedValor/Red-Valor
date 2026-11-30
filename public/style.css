@@ -241,6 +241,32 @@ details.card summary { cursor: pointer; }
 .tl-sub { color: var(--muted, #5a6572); margin-top: 3px; font-size: .95rem; }
 .tl-div { border-top: 1px solid #eef1f5; margin: 10px 0; }
 .tl-nopago-txt { color: #c62828; }
+/* Animación de confirmación al registrar: palomita verde (pago), equis roja
+   (no dio pago) o reloj ámbar (guardado sin conexión). El trazo se dibuja
+   solo en el centro de la pantalla y se desvanece. */
+.anim-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; pointer-events: none; background: rgba(13, 43, 82, .16); transition: opacity .3s ease; }
+.anim-overlay.saliendo { opacity: 0; }
+.anim-svg { width: 118px; height: 118px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.25)); }
+.anim-fondo { fill: #fff; transform-box: fill-box; transform-origin: center; animation: animZoom .35s cubic-bezier(.2,1.4,.4,1) both; }
+.anim-circ { fill: none; stroke-width: 3; stroke-dasharray: 151; stroke-dashoffset: 151; animation: animTrazo .5s .1s ease forwards; }
+.anim-marca { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: animTrazo .35s .5s ease forwards; }
+.anim-overlay.pago .anim-circ, .anim-overlay.pago .anim-marca { stroke: var(--ok); }
+.anim-overlay.nopago .anim-circ, .anim-overlay.nopago .anim-marca { stroke: var(--bad); }
+.anim-overlay.guardado .anim-circ, .anim-overlay.guardado .anim-marca { stroke: #d9a400; }
+.anim-overlay.nopago .anim-marca.m2 { animation-delay: .68s; }
+@keyframes animTrazo { to { stroke-dashoffset: 0; } }
+@keyframes animZoom { from { transform: scale(0); } to { transform: scale(1); } }
+/* Entrada con movimiento de las vistas: las tarjetas suben con un fundido y
+   la barra de avance del estado de cuenta se llena al abrir. */
+@keyframes fundidoSubir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.entra { animation: fundidoSubir .45s ease both; }
+.venta-card, .portfolio-card, .stat, .day-progress { animation: fundidoSubir .45s ease both; }
+.venta-progress .fill { transform-origin: left center; animation: llenarBarra 1s .15s ease-out both; }
+@keyframes llenarBarra { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .entra, .venta-card, .portfolio-card, .stat, .day-progress, .venta-progress .fill, .anim-fondo { animation: none !important; }
+  .anim-circ, .anim-marca { animation: none !important; stroke-dashoffset: 0; }
+}
 @media (max-width: 520px) {
   .cc-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
   .cc-amount { font-size: 1.22rem; }

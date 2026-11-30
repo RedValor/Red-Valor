@@ -393,6 +393,7 @@
         }
         if (data.stats) actualizarTotales(data.stats);
         toast('✔ ' + (data.msg || '¡Pago registrado!'));
+        mostrarAnimacion('pago');
         intentarSync(); // Por si quedaron registros guardados sin conexión.
       })
       .catch(function () {
@@ -402,6 +403,27 @@
         botones.forEach(function (b) { b.disabled = false; });
       });
   });
+
+  // ---------- Animación de confirmación al registrar ----------
+  // Palomita verde cuando se registra un pago, equis roja cuando se marca
+  // «No dio pago» y reloj ámbar cuando el registro quedó guardado en el
+  // celular por falta de conexión. Se dibuja sola y se desvanece.
+  function mostrarAnimacion(tipo) {
+    var viejo = document.querySelector('.anim-overlay');
+    if (viejo) viejo.remove();
+    var ov = document.createElement('div');
+    ov.className = 'anim-overlay ' + tipo;
+    var base = '<circle class="anim-fondo" cx="26" cy="26" r="24"/><circle class="anim-circ" cx="26" cy="26" r="24"/>';
+    var marca = tipo === 'pago'
+      ? '<path class="anim-marca" d="M14.5 27.5l7.5 7.5L37.5 19"/>'
+      : tipo === 'nopago'
+        ? '<path class="anim-marca m1" d="M17 17l18 18"/><path class="anim-marca m2" d="M35 17L17 35"/>'
+        : '<path class="anim-marca" d="M26 15v11l8 5"/>';
+    ov.innerHTML = '<svg class="anim-svg" viewBox="0 0 52 52" aria-hidden="true">' + base + marca + '</svg>';
+    document.body.appendChild(ov);
+    setTimeout(function () { ov.classList.add('saliendo'); }, 1050);
+    setTimeout(function () { ov.remove(); }, 1400);
+  }
 
   // ---------- Modo sin conexión ----------
   // Sin internet, los pagos y las marcas «No dio pago» se guardan en una cola
@@ -460,6 +482,7 @@
     marcarTarjetaLocal(card, '⏳ Pago guardado en el celular · se enviará al volver el internet', 'pagado');
     cerrarHojaCliente();
     refrescarListaClientes();
+    mostrarAnimacion('guardado');
     toast('📴 Sin conexión: el pago quedó guardado en tu celular y se enviará solo al volver el internet.');
   }
 
@@ -547,6 +570,13 @@
   pintarPillOffline();
   setTimeout(intentarSync, 1200);
 
+  // Entrada con movimiento: las tarjetas de la lista de clientes y el
+  // historial del estado de cuenta aparecen subiendo, una tras otra.
+  document.querySelectorAll('#lista-clientes .client-card, .timeline .tl-item').forEach(function (el, i) {
+    el.classList.add('entra');
+    el.style.animationDelay = Math.min(i * 45, 500) + 'ms';
+  });
+
   // Las marcas «No dio pago» y «Quitar marca» también se guardan sin conexión.
   document.addEventListener('submit', function (e) {
     var form = e.target;
@@ -565,6 +595,7 @@
       else marcarTarjetaLocal(card, '⏳ Marca quitada en el celular · se enviará al volver el internet', 'sin-registrar');
       cerrarHojaCliente();
       refrescarListaClientes();
+      mostrarAnimacion('guardado');
       toast('📴 Sin conexión: quedó guardado en tu celular y se enviará solo al volver el internet.');
     }
     if (!navigator.onLine) { guardar(); return; }
@@ -573,7 +604,11 @@
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(datos).toString(),
     })
-      .then(function (r) { if (!r.ok) throw new Error('http'); window.location.reload(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error('http');
+        mostrarAnimacion(tipo === 'sin_pago' ? 'nopago' : 'pago');
+        setTimeout(function () { window.location.reload(); }, 1000);
+      })
       .catch(guardar);
   });
 

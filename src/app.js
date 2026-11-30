@@ -418,6 +418,24 @@ app.post('/cambiar-clave', auth.requireLogin, (req, res) => {
   res.redirect(back('/', { msg: 'Contraseña actualizada.' }));
 });
 
+// ---------- Círculo de avance (SVG) ----------
+// El arco se llena según el porcentaje y el número va al centro, como en la
+// app de referencia de Víctor. Se usa en el Resumen general y en las
+// tarjetas de cartera del inicio.
+function anillo(pct, color, etiqueta, detalle) {
+  const p = Math.max(0, Math.min(100, pct || 0));
+  const C = 163.4; // Circunferencia del círculo (r = 26).
+  const off = (C * (1 - p / 100)).toFixed(1);
+  return `<div class="anillo-item">
+      <svg class="anillo" viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="anillo-fondo" cx="32" cy="32" r="26"></circle>
+        <circle class="anillo-arco" cx="32" cy="32" r="26" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
+        <text x="32" y="37" text-anchor="middle" class="anillo-pct">${p.toFixed(0)}%</text>
+      </svg>
+      <div class="anillo-info"><b>${etiqueta}</b><span>${detalle}</span></div>
+    </div>`;
+}
+
 // ================= Inicio: carteras =================
 app.get('/', auth.requireLogin, (req, res) => {
   stats.ensureWeeklySnapshots();
@@ -433,6 +451,10 @@ app.get('/', auth.requireLogin, (req, res) => {
       <div data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini"><div class="fill" data-fill style="width:0%"></div></div>
         <div class="muted"><b data-pct>${pct.toFixed(0)}%</b> del esperado de hoy · <span data-motivador></span></div>
+      </div>
+      <div class="card-rings">
+        ${anillo(s.conteos.aVisitar > 0 ? (s.conteos.visitados / s.conteos.aVisitar) * 100 : 0, '#1d9e4b', 'Visitas hoy', `${s.conteos.visitados} de ${s.conteos.aVisitar} clientes`)}
+        ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
       </div>
       ${moraLineaHtml(s)}
       <div class="muted">${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'} · Desembolsado hoy: ${fmtMoney(s.desembolsado)}</div>
@@ -1553,21 +1575,6 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
       <div class="rg-bar-head"><span>${esc(nombre)}</span><b>${pct.toFixed(0)}%</b></div>
       <div class="progress"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div>
       <div class="rg-bar-sub">${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}</div>
-    </div>`;
-  };
-  // Círculo de avance (SVG): el arco se llena según el porcentaje y el número
-  // va al centro, como en la app de referencia de Víctor.
-  const anillo = (pct, color, etiqueta, detalle) => {
-    const p = Math.max(0, Math.min(100, pct || 0));
-    const C = 163.4; // Circunferencia del círculo (r = 26).
-    const off = (C * (1 - p / 100)).toFixed(1);
-    return `<div class="anillo-item">
-      <svg class="anillo" viewBox="0 0 64 64" aria-hidden="true">
-        <circle class="anillo-fondo" cx="32" cy="32" r="26"></circle>
-        <circle class="anillo-arco" cx="32" cy="32" r="26" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
-        <text x="32" y="37" text-anchor="middle" class="anillo-pct">${p.toFixed(0)}%</text>
-      </svg>
-      <div class="anillo-info"><b>${etiqueta}</b><span>${detalle}</span></div>
     </div>`;
   };
   const tarjetaAnillos = s => {

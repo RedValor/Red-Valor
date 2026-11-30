@@ -294,6 +294,11 @@ details.card summary { cursor: pointer; }
 .anillo-pct { font-size: 14px; font-weight: 800; fill: var(--navy); }
 .anillo-info b { display: block; font-size: .98rem; }
 .anillo-info span { color: var(--muted, #5a6b7f); font-size: .88rem; }
+/* Círculos en las tarjetas de cartera del inicio: dos columnas compactas,
+   con el círculo arriba y el texto centrado abajo. */
+.card-rings { display: flex; gap: 10px; margin-top: 12px; }
+.card-rings .anillo-item { flex: 1; flex-direction: column; text-align: center; gap: 6px; min-width: 0; }
+.card-rings .anillo { width: 56px; height: 56px; }
 @media (max-width: 520px) {
   .cc-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
   .cc-amount { font-size: 1.22rem; }

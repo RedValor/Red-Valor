@@ -141,6 +141,8 @@ function statsCartera(portfolio, dayKey) {
     conteos: {
       total: activosAhora.length + terminados.length,
       activos: activosAhora.length,
+      aVisitar: activosInicio.length,
+      visitados: activosInicio.length - sinRegistrar.length,
       terminados: terminados.length,
       terminadosHoy: terminadosHoy.length,
       pagaron: pagos.length,
@@ -159,7 +161,7 @@ function resumenGeneral(dayKey) {
     saldoPorRecaudar: 0, capitalPorRecaudar: 0, interesPorRecaudar: 0,
     seIbaARecuperar: 0, ajusteDesembolsos: 0, esperado: 0, recaudado: 0,
     desembolsado: 0, moraCents: 0, sinRegistrarCents: 0,
-    conteos: { total: 0, activos: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0 },
+    conteos: { total: 0, activos: 0, aVisitar: 0, visitados: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0 },
   };
   for (const s of porCartera) {
     for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents']) {

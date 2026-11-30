@@ -1555,10 +1555,32 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
       <div class="rg-bar-sub">${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}</div>
     </div>`;
   };
+  // Círculo de avance (SVG): el arco se llena según el porcentaje y el número
+  // va al centro, como en la app de referencia de Víctor.
+  const anillo = (pct, color, etiqueta, detalle) => {
+    const p = Math.max(0, Math.min(100, pct || 0));
+    const C = 163.4; // Circunferencia del círculo (r = 26).
+    const off = (C * (1 - p / 100)).toFixed(1);
+    return `<div class="anillo-item">
+      <svg class="anillo" viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="anillo-fondo" cx="32" cy="32" r="26"></circle>
+        <circle class="anillo-arco" cx="32" cy="32" r="26" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"></circle>
+        <text x="32" y="37" text-anchor="middle" class="anillo-pct">${p.toFixed(0)}%</text>
+      </svg>
+      <div class="anillo-info"><b>${etiqueta}</b><span>${detalle}</span></div>
+    </div>`;
+  };
+  const tarjetaAnillos = s => {
+    const pctVisitas = s.conteos.aVisitar > 0 ? (s.conteos.visitados / s.conteos.aVisitar) * 100 : 0;
+    return `<div class="rg-ring-card">
+      <div class="rg-ring-head"><b>${esc(s.portfolio.name)}</b><span class="rg-estado${s.cerrado ? ' cerrado' : ''}">${s.cerrado ? 'Día cerrado' : 'Día abierto'}</span></div>
+      ${anillo(pctVisitas, '#1d9e4b', 'Visitas hoy', `${s.conteos.visitados} de ${s.conteos.aVisitar} clientes`)}
+      ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
+    </div>`;
+  };
   const filaCartera = s => `<tr>
       <td><b>${esc(s.portfolio.name)}</b></td>
-      <td class="num">${s.conteos.activos}</td>
-      <td class="num">${fmtMoney(s.saldoPorRecaudar)}</td>
+      <td class="num">${s.conteos.activos}</td>      <td class="num">${fmtMoney(s.saldoPorRecaudar)}</td>
       <td class="num">${fmtMoney(s.recaudado)}</td>
       <td class="num">${s.pctCobrado.toFixed(0)}%</td>
       <td class="num">${fmtMoney(s.moraCents)}</td>
@@ -1582,6 +1604,12 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
       <div class="card stat"><span>Recaudado hoy</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small></div>
       <div class="card stat"><span>Mora de hoy</span><b>${fmtMoney(global.moraCents)}</b><small>${global.pctMora.toFixed(1)}% · ${global.conteos.noDieronPago} no dieron pago</small></div>
       <div class="card stat"><span>Clientes</span><b>${global.conteos.total}</b><small>${global.conteos.terminados} ya terminaron</small></div>
+    </div>
+    <div class="card">
+      <h2>Visitas y recaudo de hoy por cartera</h2>
+      <div class="rg-rings">
+        ${porCartera.map(tarjetaAnillos).join('')}
+      </div>
     </div>
     <div class="card">
       <h2>Avance de hoy por cartera</h2>
@@ -1618,6 +1646,7 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
       <ul class="plain-list">
         <li><b>Capital e interés por recaudar:</b> el interés de los créditos es fijo del 44%, así que el saldo por recaudar se reparte como capital = saldo ÷ 1.44 e interés = saldo − capital. En los créditos registrados como desembolso se conserva además el monto otorgado real.</li>
         <li><b>Porcentaje cobrado:</b> lo recaudado hoy entre lo esperado hoy.</li>
+        <li><b>Visitas de hoy:</b> clientes ya registrados hoy (pagaron, no dieron pago o desembolsaron de nuevo) entre los clientes por visitar de la cartera. El círculo de recaudo usa el mismo porcentaje cobrado.</li>
         <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
         <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
       </ul>

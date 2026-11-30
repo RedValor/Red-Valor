@@ -278,7 +278,22 @@ details.card summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .entra, .venta-card, .portfolio-card, .stat, .day-progress, .venta-progress .fill, .anim-fondo { animation: none !important; }
   .anim-circ, .anim-marca { animation: none !important; stroke-dashoffset: 0; }
+  .anillo-arco { animation: none !important; }
 }
+/* Resumen general: círculos de visitas y recaudo del día por cartera. */
+.rg-rings { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; }
+.rg-ring-card { border: 1px solid var(--border, #dde4ec); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.rg-ring-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rg-estado { font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #eef3f9; color: var(--navy); white-space: nowrap; }
+.rg-estado.cerrado { background: #e2f2e7; color: var(--ok); }
+.anillo-item { display: flex; align-items: center; gap: 12px; }
+.anillo { width: 62px; height: 62px; flex: none; }
+.anillo-fondo { fill: none; stroke: #e6ecf3; stroke-width: 7; }
+.anillo-arco { fill: none; stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; animation: anilloGiro 1s ease-out both; }
+@keyframes anilloGiro { from { stroke-dashoffset: 163.4; } }
+.anillo-pct { font-size: 14px; font-weight: 800; fill: var(--navy); }
+.anillo-info b { display: block; font-size: .98rem; }
+.anillo-info span { color: var(--muted, #5a6b7f); font-size: .88rem; }
 @media (max-width: 520px) {
   .cc-avatar { width: 54px; height: 54px; font-size: 1.15rem; }
   .cc-amount { font-size: 1.22rem; }

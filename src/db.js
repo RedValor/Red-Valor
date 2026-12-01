@@ -220,6 +220,23 @@ CREATE TABLE IF NOT EXISTS avisos_enviados (
 );
 `);
 
+// Mora semanal por cartera (para el «Resumen de ayer» del asesor): al
+// guardarse el corte de una semana se guarda también su % de mora (regla
+// del semáforo, por saldo) y sus conteos, para poder comparar semanas y
+// dibujar la gráfica de las últimas 5 semanas sin recalcular el pasado.
+db.exec(`
+CREATE TABLE IF NOT EXISTS mora_semanal (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  week_start TEXT NOT NULL,
+  pct_mora REAL NOT NULL,
+  clientes_mora INTEGER NOT NULL,
+  activos INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (portfolio_id, week_start)
+);
+`);
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

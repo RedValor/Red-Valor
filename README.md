@@ -126,7 +126,7 @@ seed.json          Datos migrados del dashboard (2026-11-30)
 src/db.js          Esquema SQLite
 src/auth.js        Contraseñas (scrypt), sesiones y permisos por rol
 src/stats.js       Cálculos del día, corte, conciliación, Resumen general y cortes semanales
-src/pdf.js         PDFs: recibo, corte, desembolsos y resumen del día
+src/pdf.js         PDFs: recibo, corte, desembolsos, resumen del día y lista de cobranza
 src/app.js         Rutas y vistas (HTML servido por Express)
 src/util.js        Dinero, fechas y utilidades
 public/            style.css, app.js y logo.jpg (logo RV)
@@ -228,6 +228,54 @@ cambió: allá la mora cuenta solo la **cuota del día** de quienes no dieron
 pago, contra lo esperado del día. Por eso el mismo día puede dar porcentajes
 diferentes en cada lugar (ej. 2026-11-30: Junior Miércoles 2.9% por saldo en
 su cartera contra 2.7% por cuota en el Resumen general).
+
+## Tu resumen de ayer (aviso y pantalla para el asesor)
+
+Al día siguiente de que una cartera cierra su día, el asesor asignado recibe
+**una** notificación push en la mañana (entre 8:00 y 10:00, hora de
+Chihuahua): «Tu resumen de ayer está listo». La marca en `avisos_enviados`
+(`resumen-ayer-<cartera>-<día>`) evita duplicados, y solo se pone si el
+aviso llegó a por lo menos un celular, igual que el recordatorio de
+cobranza.
+
+Al tocar el aviso se abre la pantalla **«Tu resumen de ayer»** de esa
+cartera (`/cartera/:id/resumen-ayer`, también enlazada en el menú lateral
+del asesor), con los datos del último día cerrado:
+
+- **Clientes en mora**: los del semáforo (1 o más faltas «No dio pago» en
+  los últimos 30 días) al cierre de ese día.
+- **Mora de tu cartera**: el % de mora con la regla del semáforo (saldo
+  completo de los clientes en mora ÷ saldo total por recaudar) y su
+  diferencia en **puntos** contra el cierre de la semana anterior (▲ subió
+  / ▼ bajó).
+- **Clientes activos** y si subieron o bajaron contra la semana anterior.
+- **Gráfica de barras** del % de mora de las últimas 5 semanas. Al guardarse
+  el corte de cada semana se guarda también su % de mora en la tabla
+  `mora_semanal`; las semanas sin corte se calculan al momento.
+
+**Esta pantalla nunca muestra montos en pesos**: ni el saldo total por
+recaudar de la cartera ni la mora en dinero; solo conteos y porcentajes,
+como pidió Víctor para los asesores. La cuenta maestra no la necesita (ve
+el Resumen general) y no se le ofrece en su menú.
+
+## Lista de cobranza imprimible
+
+Cada cartera tiene el apartado **«Lista imprimible»** (menú lateral y botón
+en el tablero): la hoja de la cartera como las listas originales, con los
+clientes activos **al inicio del día de hoy**, ordenados por pagos por
+cobrar, con las columnas #, Cliente, Fecha de desembolso, Pagos por cobrar,
+Saldo por pagar y Cuota semanal. Sirve para arrancar la cobranza con la
+hoja en la mano.
+
+- Botones **«Descargar PDF»** y **«Compartir por WhatsApp»**, como en los
+  demás documentos. El PDF va en **carta horizontal**, con el encabezado de
+  banda azul marino y el título «Lista de cobranza» + cartera + día de
+  cobranza.
+- La **fila de totales** (saldo y cuota de toda la cartera) solo aparece
+  para la **cuenta maestra**, en la página y en el PDF. Para los asesores no
+  va: ellos no ven el saldo total de la cartera. El saldo y la cuota de cada
+  cliente sí van, porque son datos por cliente, como en las hojas
+  originales.
 
 ## Notas de operación
 

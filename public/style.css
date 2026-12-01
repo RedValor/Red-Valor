@@ -413,3 +413,13 @@ body.sheet-open { overflow: hidden; }
 .tabla td.num, .tabla th.num { text-align: right; }
 .tabla tr.total td { border-top: 2px solid var(--navy); }
 details.card summary { cursor: pointer; }
+
+/* ---------- Tu resumen de ayer (asesor): cifras grandes y gráfica de mora ---------- */
+.big-stat b { font-size: 2.1rem; }
+.grafica-mora { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0 6px; }
+.gm-col { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.gm-val { font-weight: 800; color: var(--navy); font-size: .95rem; margin-bottom: 4px; }
+.gm-track { width: 100%; max-width: 64px; height: 140px; display: flex; align-items: flex-end; background: #eef3f9; border-radius: 8px 8px 0 0; overflow: hidden; }
+.gm-barra { width: 100%; background: #7fb0e6; border-radius: 8px 8px 0 0; }
+.gm-barra.cierre { background: var(--navy); }
+.gm-sem { color: var(--muted); font-size: .78rem; text-align: center; margin-top: 5px; line-height: 1.25; }

@@ -337,4 +337,65 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
   return toBuffer(doc);
 }
 
-module.exports = { reciboPDF, cortePDF, desembolsosPDF, resumenPDF, estadoPDF };
+// ---------------- Lista de cobranza imprimible ----------------
+// La hoja de la cartera como las listas originales: una fila por cliente
+// activo al inicio del día, en carta horizontal, ordenada por pagos por
+// cobrar. La fila de TOTALES (saldo y cuota de toda la cartera) solo se
+// incluye cuando la pide la cuenta maestra (esAdmin): los asesores no ven
+// el saldo total de la cartera. El saldo y la cuota de cada cliente sí van.
+function listaPDF({ portfolioName, dayKey, diaCobranza, clientes, esAdmin }) {
+  const doc = new PDFDocument({ size: 'LETTER', layout: 'landscape', margin: 40 });
+  header(doc, 'Lista de cobranza');
+  const X = { n: 40, cliente: 68, fecha: 398, pagos: 498, saldo: 572, cuota: 666 };
+  const W = { cliente: 322, fecha: 92, pagos: 70, saldo: 90, cuota: 86 };
+  const derecha = doc.page.width - 40;
+  function encabezados(y) {
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor(NAVY);
+    doc.text('#', X.n, y, { width: 24 });
+    doc.text('Cliente', X.cliente, y, { width: W.cliente });
+    doc.text('Fecha de desembolso', X.fecha, y, { width: W.fecha });
+    doc.text('Pagos por cobrar', X.pagos, y, { width: W.pagos, align: 'right' });
+    doc.text('Saldo por pagar', X.saldo, y, { width: W.saldo, align: 'right' });
+    doc.text('Cuota semanal', X.cuota, y, { width: W.cuota, align: 'right' });
+    doc.moveTo(40, y + 15).lineTo(derecha, y + 15).strokeColor(NAVY2).lineWidth(1).stroke();
+    doc.fillColor('#111');
+    return y + 21;
+  }
+  doc.font('Helvetica-Bold').fontSize(14).text(`Cartera: ${portfolioName}`);
+  doc.font('Helvetica').fontSize(12).fillColor(GRAY)
+    .text(`Día de cobranza: ${diaCobranza} · ${fmtFechaLarga(dayKey)} · ${clientes.length} clientes`);
+  doc.fillColor('#111');
+  let y = encabezados(doc.y + 8);
+  let totalSaldo = 0;
+  let totalCuota = 0;
+  clientes.forEach((c, i) => {
+    if (y > doc.page.height - 64) {
+      doc.addPage();
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(NAVY)
+        .text(`Lista de cobranza — ${portfolioName} (continuación)`, 40, 40);
+      doc.fillColor('#111');
+      y = encabezados(62);
+    }
+    totalSaldo += c.saldo_cents;
+    totalCuota += c.cuota_cents;
+    doc.font('Helvetica').fontSize(10.5);
+    doc.text(String(i + 1), X.n, y, { width: 24 });
+    doc.text(c.name, X.cliente, y, { width: W.cliente, lineBreak: false, ellipsis: true });
+    doc.text(fmtFechaCorta(c.fecha_desembolso), X.fecha, y, { width: W.fecha });
+    doc.text(fmtCuotas(c.cuotas_restantes), X.pagos, y, { width: W.pagos, align: 'right' });
+    doc.text(fmtMoney(c.saldo_cents), X.saldo, y, { width: W.saldo, align: 'right' });
+    doc.text(fmtMoney(c.cuota_cents), X.cuota, y, { width: W.cuota, align: 'right' });
+    y += 16;
+  });
+  if (!clientes.length) nota(doc, 'Sin clientes activos en esta cartera.');
+  if (esAdmin && clientes.length) {
+    doc.moveTo(40, y + 2).lineTo(derecha, y + 2).strokeColor(NAVY2).lineWidth(1).stroke();
+    doc.font('Helvetica-Bold').fontSize(11);
+    doc.text('TOTAL', X.cliente, y + 8, { width: W.cliente });
+    doc.text(fmtMoney(totalSaldo), X.saldo, y + 8, { width: W.saldo, align: 'right' });
+    doc.text(fmtMoney(totalCuota), X.cuota, y + 8, { width: W.cuota, align: 'right' });
+  }
+  return toBuffer(doc);
+}
+
+module.exports = { reciboPDF, cortePDF, desembolsosPDF, resumenPDF, estadoPDF, listaPDF };

@@ -109,6 +109,8 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/resumen">📋 Resumen del día</a>
       <a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>
       <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
+      <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
+      ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/directorio">📒 Directorio de clientes</a>
       <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>
@@ -552,6 +554,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
+      <a class="btn" href="/cartera/${portfolio.id}/lista">Lista imprimible</a>
     </div>
 
 ${agregarClienteHtml}
@@ -1258,6 +1261,118 @@ app.get('/cartera/:id/semana', auth.requireLogin, (req, res) => {
       <p class="muted">El corte de cada semana se guarda solo al terminar la semana. «Nuevos» son los clientes dados de alta esa semana y «Terminaron» los que acabaron de pagar esa semana.</p>
     </div>
   `));
+});
+
+// ================= Tu resumen de ayer (asesor) =================
+// Pantalla que abre el aviso push del día siguiente al cierre: cómo quedó
+// la cartera de ese asesor tras cerrar el día. Solo conteos y porcentajes
+// (clientes en mora, % de mora y su diferencia en puntos contra la semana
+// anterior, clientes activos y su diferencia, gráfica de barras del % de
+// mora de las últimas 5 semanas). NUNCA muestra saldos: ni el total por
+// recaudar ni la mora en pesos. Por eso tampoco se prepara req.drawerData:
+// el menú lateral de esta pantalla no trae las cifras en dinero del día.
+function difPuntosHtml(d) {
+  if (Math.abs(d) < 0.05) return '<span class="diff same">— igual que la semana anterior</span>';
+  const v = Math.abs(d).toFixed(1);
+  // En la mora, subir es malo (rojo) y bajar es bueno (verde).
+  return d > 0
+    ? `<span class="diff down">▲ subió ${v} puntos vs. la semana anterior</span>`
+    : `<span class="diff up">▼ bajó ${v} puntos vs. la semana anterior</span>`;
+}
+app.get('/cartera/:id/resumen-ayer', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  stats.ensureWeeklySnapshots();
+  const ultimo = db.prepare('SELECT MAX(day_key) AS d FROM day_closes WHERE portfolio_id = ? AND day_key < ?')
+    .get(portfolio.id, todayKey());
+  if (!ultimo || !ultimo.d) {
+    return res.send(layout(req, 'Tu resumen de ayer', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    <h1>Tu resumen de ayer — ${esc(portfolio.name)}</h1>
+    <div class="card"><p class="muted">Todavía no hay un día cerrado de esta cartera para resumir. Cuando cierres el día, al día siguiente te llegará el aviso con tu resumen.</p></div>
+  `));
+  }
+  const r = stats.resumenAsesor(portfolio.id, ultimo.d);
+  const maxPct = Math.max(...r.semanas.map(w => w.pctMora), 1);
+  const barras = r.semanas.map(w => `
+      <div class="gm-col">
+        <div class="gm-val">${w.pctMora.toFixed(1)}%</div>
+        <div class="gm-track"><div class="gm-barra${w.esCierre ? ' cierre' : ''}" style="height:${Math.max(w.pctMora > 0 ? 6 : 0, (w.pctMora / maxPct) * 100).toFixed(0)}%"></div></div>
+        <div class="gm-sem">${fmtFechaCorta(w.weekStart)}${w.esCierre ? '<br><b>esta</b>' : ''}</div>
+      </div>`).join('');
+  res.send(layout(req, 'Tu resumen de ayer', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    <h1>Tu resumen de ayer</h1>
+    <p class="muted">${esc(portfolio.name)} · Cierre del ${esc(fmtFechaLarga(r.cierreDay))}</p>
+    <div class="grid stats-grid resumen-ayer-grid">
+      <div class="card stat big-stat"><span>Clientes en mora</span><b>${r.clientesMora}</b><small>con 1 o más faltas en 30 días</small></div>
+      <div class="card stat big-stat"><span>Mora de tu cartera</span><b>${r.pctMora.toFixed(1)}%</b><small>${difPuntosHtml(r.difPuntos)}</small></div>
+      <div class="card stat big-stat"><span>Clientes activos</span><b>${r.activos}</b><small>${diffSemanaHtml(r.difActivos)} vs. la semana anterior</small></div>
+    </div>
+    <div class="card">
+      <h2>Mora por semana (%)</h2>
+      <div class="grafica-mora">${barras}</div>
+      <p class="muted">El % de mora de tu cartera al cierre de cada semana (lunes a domingo). La última barra es la semana del cierre de ayer.</p>
+    </div>
+  `));
+});
+
+// ================= Lista de cobranza imprimible =================
+// La hoja de la cartera como las listas originales: clientes activos al
+// inicio del día de hoy, ordenados por pagos por cobrar, con su fecha de
+// desembolso, saldo por pagar y cuota semanal, lista para imprimir o
+// guardar en PDF. La fila de totales (saldo y cuota de toda la cartera)
+// solo la ve la cuenta maestra; el asesor no ve el saldo total.
+app.get('/cartera/:id/lista', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const day = todayKey();
+  const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
+  const clientes = stats.clientesActivosAlInicio(portfolio.id, day);
+  const esAdmin = req.user.role === 'admin';
+  const totalSaldo = clientes.reduce((t, c) => t + c.saldo_cents, 0);
+  const totalCuota = clientes.reduce((t, c) => t + c.cuota_cents, 0);
+  const filas = clientes.map((c, i) => `<tr>
+      <td class="num">${i + 1}</td>
+      <td><b>${esc(c.name)}</b></td>
+      <td>${fmtFechaCorta(c.fecha_desembolso)}</td>
+      <td class="num">${fmtCuotas(c.cuotas_restantes)}</td>
+      <td class="num">${fmtMoney(c.saldo_cents)}</td>
+      <td class="num">${fmtMoney(c.cuota_cents)}</td>
+    </tr>`).join('');
+  res.send(layout(req, 'Lista de cobranza', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    <h1>Lista de cobranza — ${esc(portfolio.name)}</h1>
+    <p class="muted">Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${esc(fmtFechaLarga(day))} · ${clientes.length} clientes activos al inicio del día, en el orden de la hoja (por pagos por cobrar).</p>
+    <div class="actions-row">
+      <a class="btn primary" href="/cartera/${portfolio.id}/lista.pdf">Descargar PDF</a>
+      <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/lista.pdf" data-share-title="Lista de cobranza — ${esc(portfolio.name)}">Compartir por WhatsApp</button>
+    </div>
+    <div class="card">
+      ${clientes.length ? `<div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th class="num">#</th><th>Cliente</th><th>Fecha de desembolso</th><th class="num">Pagos por cobrar</th><th class="num">Saldo por pagar</th><th class="num">Cuota semanal</th></tr></thead>
+        <tbody>${filas}
+        ${esAdmin ? `<tr class="total"><td></td><td><b>TOTAL</b></td><td></td><td></td><td class="num"><b>${fmtMoney(totalSaldo)}</b></td><td class="num"><b>${fmtMoney(totalCuota)}</b></td></tr>` : ''}
+        </tbody>
+      </table></div>` : '<p class="muted">Sin clientes activos en esta cartera.</p>'}
+      ${esAdmin ? '' : '<p class="muted">La hoja en PDF trae los mismos datos, sin fila de totales.</p>'}
+    </div>
+  `));
+});
+app.get('/cartera/:id/lista.pdf', auth.requireLogin, async (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const day = todayKey();
+  const clientes = stats.clientesActivosAlInicio(portfolio.id, day);
+  const buf = await pdfs.listaPDF({
+    portfolioName: portfolio.name, dayKey: day,
+    diaCobranza: diaCobranzaNombre(portfolio),
+    clientes, esAdmin: req.user.role === 'admin',
+  });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="lista-cobranza-${portfolio.id}-${day}.pdf"`);
+  res.send(buf);
 });
 
 // ================= Directorio de clientes =================

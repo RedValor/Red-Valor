@@ -10,7 +10,7 @@
 const webpush = require('web-push');
 const db = require('./db');
 const stats = require('./stats');
-const { fmtMoney, todayKey } = require('./util');
+const { fmtMoney, todayKey, addDaysKey } = require('./util');
 
 const SUJETO = 'mailto:victorpinedafu@gmail.com';
 let claves = null;
@@ -119,9 +119,49 @@ async function revisarRecordatorios() {
   }
 }
 
+// ---------- Resumen de ayer para el asesor ----------
+// Al día siguiente de que una cartera cierra su día, el asesor asignado
+// recibe UN aviso: «Tu resumen de ayer está listo», que abre la pantalla
+// /cartera/:id/resumen-ayer (clientes en mora, % de mora y su gráfica, sin
+// ningún saldo de la cartera). Se manda en la mañana (8:00–10:00, hora de
+// Chihuahua) y la marca en avisos_enviados evita duplicados; como en el
+// recordatorio, la marca solo se pone si llegó a por lo menos un celular.
+async function enviarResumenesAyer(ayer) {
+  const cierres = db.prepare('SELECT * FROM day_closes WHERE day_key = ?').all(ayer);
+  for (const cierre of cierres) {
+    const clave = `resumen-ayer-${cierre.portfolio_id}-${ayer}`;
+    if (db.prepare('SELECT 1 FROM avisos_enviados WHERE clave = ?').get(clave)) continue;
+    const portfolio = db.prepare('SELECT * FROM portfolios WHERE id = ?').get(cierre.portfolio_id);
+    if (!portfolio) continue;
+    const asesores = db.prepare(`SELECT up.user_id AS id FROM user_portfolios up
+      JOIN users u ON u.id = up.user_id WHERE up.portfolio_id = ? AND u.role != 'admin'`)
+      .all(portfolio.id).map(r => r.id);
+    if (!asesores.length) continue;
+    const enviados = await enviarAUsuarios(asesores, {
+      title: 'Tu resumen de ayer está listo',
+      body: `Mira cómo quedó ${portfolio.name}: tus clientes en mora, tu % de mora y la gráfica de las últimas semanas.`,
+      url: `/cartera/${portfolio.id}/resumen-ayer`,
+    });
+    if (enviados > 0) {
+      db.prepare('INSERT OR IGNORE INTO avisos_enviados (clave) VALUES (?)').run(clave);
+      console.log(`push: resumen de ayer de ${portfolio.name} enviado a ${enviados} celular(es)`);
+    }
+  }
+}
+
+async function revisarResumenesAyer() {
+  const ahora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chihuahua' }));
+  const hora = ahora.getHours();
+  if (hora < 8 || hora >= 10) return;
+  await enviarResumenesAyer(addDaysKey(todayKey(), -1));
+}
+
 function iniciarRecordatorios() {
   asegurarClaves();
-  const revisar = () => { revisarRecordatorios().catch(e => console.error('push: recordatorios:', e.message)); };
+  const revisar = () => {
+    revisarRecordatorios().catch(e => console.error('push: recordatorios:', e.message));
+    revisarResumenesAyer().catch(e => console.error('push: resumen de ayer:', e.message));
+  };
   setTimeout(revisar, 30 * 1000);
   setInterval(revisar, 10 * 60 * 1000);
   console.log('push: recordatorios de cobranza activos (revisión cada 10 min, 8:00–12:00)');
@@ -130,4 +170,5 @@ function iniciarRecordatorios() {
 module.exports = {
   clavePublica, guardarSuscripcion, quitarSuscripcion,
   enviarAUsuarios, enviarASuscripcion, avisarCierreDia, iniciarRecordatorios,
+  enviarResumenesAyer, revisarResumenesAyer,
 };

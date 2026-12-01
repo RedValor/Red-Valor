@@ -210,6 +210,7 @@ function guardarCorteSemanal(portfolioId, weekStart) {
   db.prepare(`INSERT OR IGNORE INTO weekly_snapshots (portfolio_id, week_start, activos, nuevos, terminados, es_inicial)
               VALUES (?, ?, ?, ?, ?, ?)`)
     .run(portfolioId, weekStart, c.activos, c.nuevos, c.terminados, previos === 0 ? 1 : 0);
+  guardarCorteMora(portfolioId, weekStart);
   return c;
 }
 
@@ -278,9 +279,85 @@ function historialSemanas(portfolioId) {
   });
 }
 
+// ============ Mora a una fecha (para el «Resumen de ayer» del asesor) ============
+// Mora con la regla del semáforo, calculada como quedó al cierre de un día:
+// clientes en mora = activos a ese día con 1 o más faltas («No dio pago») en
+// los 30 días anteriores a ese día; % de mora = saldo completo de esos
+// clientes ÷ saldo total por recaudar de la cartera a ese día. Los saldos
+// son los actuales (la pantalla se abre al día siguiente del cierre, cuando
+// aún no cambian); para semanas ya cortadas se usa el corte guardado en
+// mora_semanal. Devuelve SOLO conteos y porcentaje: ningún monto en pesos,
+// porque esta vista es para el asesor.
+function moraAlDia(portfolioId, dayKey) {
+  const activos = db.prepare(
+    `SELECT * FROM clients WHERE portfolio_id = ?
+       AND COALESCE(NULLIF(created_at, ''), '0000-00-00') <= ?
+       AND (termino_day_key IS NULL OR termino_day_key > ?)`
+  ).all(portfolioId, dayKey, dayKey);
+  const faltas = {};
+  for (const r of db.prepare(
+    `SELECT client_id, COUNT(*) AS n FROM no_payments
+     WHERE portfolio_id = ? AND reason = 'sin_pago' AND day_key >= ? AND day_key <= ?
+     GROUP BY client_id`
+  ).all(portfolioId, addDaysKey(dayKey, -30), dayKey)) {
+    faltas[r.client_id] = r.n;
+  }
+  const enMora = activos.filter(c => (faltas[c.id] || 0) >= 1);
+  const moraSaldo = enMora.reduce((s, c) => s + c.saldo_cents, 0);
+  const saldoTotal = activos.reduce((s, c) => s + c.saldo_cents, 0);
+  return {
+    activos: activos.length,
+    clientesMora: enMora.length,
+    pctMora: saldoTotal > 0 ? (moraSaldo / saldoTotal) * 100 : 0,
+  };
+}
+
+function guardarCorteMora(portfolioId, weekStart) {
+  const m = moraAlDia(portfolioId, addDaysKey(weekStart, 6));
+  db.prepare(`INSERT OR IGNORE INTO mora_semanal (portfolio_id, week_start, pct_mora, clientes_mora, activos)
+              VALUES (?, ?, ?, ?, ?)`)
+    .run(portfolioId, weekStart, m.pctMora, m.clientesMora, m.activos);
+  return m;
+}
+
+// Mora de una semana (lunes a domingo): el corte guardado si existe; si no,
+// se calcula al cierre del domingo de esa semana.
+function moraSemana(portfolioId, weekStart) {
+  const row = db.prepare('SELECT * FROM mora_semanal WHERE portfolio_id = ? AND week_start = ?').get(portfolioId, weekStart);
+  if (row) return { weekStart, pctMora: row.pct_mora, clientesMora: row.clientes_mora, activos: row.activos };
+  return { weekStart, ...moraAlDia(portfolioId, addDaysKey(weekStart, 6)) };
+}
+
+// Datos de la pantalla «Tu resumen de ayer» del asesor para el día que se
+// cerró (cierreDay): clientes en mora y % de mora al cierre, su diferencia
+// en puntos contra el cierre de la semana anterior, clientes activos y su
+// diferencia, y el % de mora de las últimas 5 semanas (la del cierre es la
+// última) para la gráfica de barras. Sin ningún monto en pesos.
+function resumenAsesor(portfolioId, cierreDay) {
+  const actual = moraAlDia(portfolioId, cierreDay);
+  const semanaCierre = weekStartKey(cierreDay);
+  const previa = moraSemana(portfolioId, addDaysKey(semanaCierre, -7));
+  const semanas = [];
+  for (let i = 4; i >= 0; i--) {
+    const ws = addDaysKey(semanaCierre, -7 * i);
+    if (ws === semanaCierre) semanas.push({ weekStart: ws, pctMora: actual.pctMora, esCierre: true });
+    else semanas.push({ weekStart: ws, pctMora: moraSemana(portfolioId, ws).pctMora, esCierre: false });
+  }
+  return {
+    cierreDay,
+    clientesMora: actual.clientesMora,
+    pctMora: actual.pctMora,
+    difPuntos: actual.pctMora - previa.pctMora,
+    activos: actual.activos,
+    difActivos: actual.activos - previa.activos,
+    semanas,
+  };
+}
+
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, diaCerrado,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
+  moraAlDia, moraSemana, resumenAsesor,
 };

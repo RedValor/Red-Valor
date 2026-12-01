@@ -4,6 +4,9 @@ const PDFDocument = require('pdfkit');
 const { fmtMoney, fmtCuotas, fmtFechaCorta, fmtFechaLarga } = require('./util');
 
 const LOGO = path.join(__dirname, '..', 'public', 'logo.jpg');
+// Logo en blanco y sin fondo, para la banda azul marino del encabezado:
+// el logo.jpg normal se veía como un cuadro claro sobre el azul.
+const LOGO_BLANCO = path.join(__dirname, '..', 'public', 'logo-blanco.png');
 const NAVY = '#0d2b52';
 const NAVY2 = '#17457e';
 const GRAY = '#5a6572';
@@ -28,7 +31,12 @@ function header(doc, titulo) {
     .text('RED VALOR S.A. DE C.V.', 48, 22, { width: w - 220 });
   doc.font('Helvetica').fontSize(11).fillColor('#cfe0f4')
     .text(titulo, 48, 48, { width: w - 220 });
-  try { doc.image(LOGO, w - 150, 10, { height: 66 }); } catch { /* sin logo */ }
+  // Logo blanco sin fondo, alineado a la derecha (proporción 1.309 del PNG).
+  try {
+    const altoLogo = 66;
+    const anchoLogo = Math.round(altoLogo * 1.309);
+    doc.image(LOGO_BLANCO, w - 48 - anchoLogo, 10, { height: altoLogo });
+  } catch { try { doc.image(LOGO, w - 150, 10, { height: 66 }); } catch { /* sin logo */ } }
   doc.restore();
   doc.y = 108;
   doc.fillColor('#111');

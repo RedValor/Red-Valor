@@ -712,3 +712,62 @@
     });
   });
 })();
+
+// ---------- Notificaciones push ----------
+// Botón «Activar notificaciones» del menú lateral: pide el permiso, suscribe
+// el celular en el servidor y el servidor manda un aviso de prueba. Si el
+// permiso ya estaba dado, la suscripción se refresca sola en cada visita
+// porque el endpoint del celular puede cambiar con el tiempo.
+(function () {
+  var btn = document.getElementById('btn-notificaciones');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+  function tokenCsrf() {
+    var t = document.querySelector('input[name="_csrf"]');
+    return t ? t.value : '';
+  }
+  function claveABytes(base64) {
+    var relleno = '='.repeat((4 - (base64.length % 4)) % 4);
+    var b64 = (base64 + relleno).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(b64);
+    var arr = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+  async function suscribir() {
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      var r = await fetch('/push/clave');
+      var datos = await r.json();
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(datos.key) });
+    }
+    await fetch('/push/suscribir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ _csrf: tokenCsrf(), subscription: sub.toJSON() }),
+    });
+    return sub;
+  }
+  function pintar() {
+    if (!btn) return;
+    btn.hidden = false;
+    btn.textContent = Notification.permission === 'granted' ? '🔔 Notificaciones activadas ✔' : '🔔 Activar notificaciones';
+  }
+  pintar();
+  if (Notification.permission === 'granted') suscribir().catch(function () {});
+  if (btn) btn.addEventListener('click', async function () {
+    try {
+      if (Notification.permission === 'denied') {
+        toast('Las notificaciones están bloqueadas. Actívalas en los ajustes del teléfono para Red Valor.', true);
+        return;
+      }
+      var permiso = await Notification.requestPermission();
+      if (permiso !== 'granted') { toast('Sin tu permiso no puedo enviarte avisos.', true); return; }
+      await suscribir();
+      pintar();
+      toast('✔ Notificaciones activadas. Te debe llegar un aviso de prueba.');
+    } catch (e) {
+      toast('No se pudieron activar las notificaciones en este celular.', true);
+    }
+  });
+})();

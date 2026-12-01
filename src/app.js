@@ -6,6 +6,7 @@ const db = require('./db');
 const auth = require('./auth');
 const stats = require('./stats');
 const pdfs = require('./pdf');
+const push = require('./push');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
   fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel,
@@ -115,6 +116,7 @@ function drawerHtml(req) {
       ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
+      <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
       <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
     </nav>
   </aside>`;
@@ -903,6 +905,32 @@ app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
 // que se registró en campo (op.ts), no los de la sincronización. Si ese día
 // ya se cerró, la operación se rechaza con el motivo para que se resuelva a
 // mano, nunca se aplica en silencio sobre un corte cerrado.
+// ---------- Notificaciones push ----------
+// El celular pide la clave pública, se suscribe con el navegador y manda su
+// suscripción aquí; al guardarla se le envía un aviso de prueba a ese mismo
+// celular para confirmar que los avisos sí llegan.
+app.get('/push/clave', auth.requireLogin, (req, res) => {
+  res.json({ key: push.clavePublica() });
+});
+
+app.post('/push/suscribir', auth.requireLogin, async (req, res) => {
+  const sub = req.body && req.body.subscription;
+  if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+    return res.status(400).json({ ok: false, error: 'Suscripción incompleta' });
+  }
+  push.guardarSuscripcion(req.user.id, sub);
+  const llego = await push.enviarASuscripcion(
+    { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+    { title: '🔔 Notificaciones activadas', body: 'Así te llegarán los avisos de Red Valor.', url: '/' }
+  );
+  res.json({ ok: true, prueba: llego });
+});
+
+app.post('/push/desuscribir', auth.requireLogin, (req, res) => {
+  if (req.body && req.body.endpoint) push.quitarSuscripcion(req.body.endpoint);
+  res.json({ ok: true });
+});
+
 app.post('/sync-offline', auth.requireLogin, (req, res) => {
   const ops = Array.isArray(req.body.ops) ? req.body.ops.slice(0, 200) : [];
   const resultados = [];
@@ -1002,6 +1030,7 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
   const day = todayKey();
+  const s = stats.statsCartera(portfolio, day); // cifras del día, para el aviso push del cierre
   const pendientes = db.prepare('SELECT * FROM payments WHERE portfolio_id = ? AND day_key = ? AND applied = 0 ORDER BY id ASC').all(portfolio.id, day);
   db.tx(() => {
     for (const p of pendientes) {
@@ -1020,6 +1049,8 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   });
   stats.ensureWeeklySnapshots(true);
   logActividad(req.user, 'Cerró el día', `${portfolio.name}: se aplicaron ${pendientes.length} pagos`, { portfolioId: portfolio.id });
+  // Aviso push a la cuenta maestra (sin bloquear la respuesta).
+  push.avisarCierreDia({ portfolio, s, usuarioQueCerro: req.user }).catch(() => {});
   res.redirect(back(`/cartera/${portfolio.id}/corte`, { msg: `Día cerrado: se aplicaron ${pendientes.length} pagos.` }));
 });
 

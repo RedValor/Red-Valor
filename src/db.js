@@ -197,6 +197,29 @@ CREATE TABLE IF NOT EXISTS sync_ops (
   if (!pcols.includes('metodo')) db.exec('ALTER TABLE payments ADD COLUMN metodo TEXT');
 }
 
+// Notificaciones push: las claves VAPID del servidor (se generan una sola
+// vez y quedan en config), los celulares suscritos de cada usuario y la
+// marca de los avisos programados ya enviados, para no repetirlos si el
+// servidor se reinicia.
+db.exec(`
+CREATE TABLE IF NOT EXISTS config (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS avisos_enviados (
+  clave TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

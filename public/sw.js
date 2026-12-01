@@ -7,8 +7,10 @@
 //   conexión se guardan en el celular y se envían solos al volver el
 //   internet (ver «Modo sin conexión» en app.js); nada se aplica en el
 //   servidor hasta que llega la sincronización.
-const CACHE = 'redvalor-estaticos-v2';
-const PAGINAS = 'redvalor-paginas-v2';
+// - Notificaciones push: muestra los avisos que manda el servidor (cierre
+//   del día y recordatorio de cobranza) y al tocarlos abre la página.
+const CACHE = 'redvalor-estaticos-v3';
+const PAGINAS = 'redvalor-paginas-v3';
 const ESTATICOS = [
   '/style.css',
   '/app.js',
@@ -68,6 +70,34 @@ self.addEventListener('fetch', (event) => {
         .then((res) => { if (res.ok) cache.put(event.request, res.clone()); return res; })
         .catch(() => cached);
       return cached || network;
+    })
+  );
+});
+
+// ---------- Notificaciones push ----------
+self.addEventListener('push', (event) => {
+  let datos = { title: 'Red Valor', body: '', url: '/' };
+  if (event.data) {
+    try { datos = Object.assign(datos, event.data.json()); }
+    catch (e) { datos.body = event.data.text(); }
+  }
+  event.waitUntil(self.registration.showNotification(datos.title, {
+    body: datos.body,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { url: datos.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const destino = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      for (const v of ventanas) {
+        if ('focus' in v) { if ('navigate' in v) v.navigate(destino); return v.focus(); }
+      }
+      return self.clients.openWindow(destino);
     })
   );
 });

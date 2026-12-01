@@ -1,0 +1,133 @@
+'use strict';
+// Notificaciones push (Web Push) de Red Valor:
+//  · Aviso a la cuenta maestra cuando un asesor cierra el día de su cartera.
+//  · Recordatorio la mañana del día de cobranza a los asesores de la cartera.
+// Las claves VAPID se generan una sola vez y quedan guardadas en la tabla
+// config; la clave privada nunca sale del servidor. Cada celular se suscribe
+// desde el menú lateral («Activar notificaciones») y su suscripción queda en
+// push_subs. En iPhone el aviso solo llega si la app está instalada en la
+// pantalla de inicio (iOS 16.4 o más nuevo).
+const webpush = require('web-push');
+const db = require('./db');
+const stats = require('./stats');
+const { fmtMoney, todayKey } = require('./util');
+
+const SUJETO = 'mailto:victorpinedafu@gmail.com';
+let claves = null;
+
+function asegurarClaves() {
+  if (claves) return claves;
+  const fila = db.prepare("SELECT value FROM config WHERE key = 'vapid'").get();
+  if (fila) {
+    claves = JSON.parse(fila.value);
+  } else {
+    claves = webpush.generateVAPIDKeys();
+    db.prepare("INSERT INTO config (key, value) VALUES ('vapid', ?)").run(JSON.stringify(claves));
+  }
+  webpush.setVapidDetails(SUJETO, claves.publicKey, claves.privateKey);
+  return claves;
+}
+
+function clavePublica() { return asegurarClaves().publicKey; }
+
+function guardarSuscripcion(userId, sub) {
+  db.prepare(`INSERT INTO push_subs (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`)
+    .run(userId, sub.endpoint, sub.keys.p256dh, sub.keys.auth);
+}
+
+function quitarSuscripcion(endpoint) {
+  db.prepare('DELETE FROM push_subs WHERE endpoint = ?').run(endpoint);
+}
+
+async function enviarASuscripcion(sub, payload) {
+  asegurarClaves();
+  try {
+    await webpush.sendNotification(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      JSON.stringify(payload)
+    );
+    return true;
+  } catch (e) {
+    // 404/410: ese celular ya no acepta avisos (app borrada o permiso quitado).
+    if (e.statusCode === 404 || e.statusCode === 410) quitarSuscripcion(sub.endpoint);
+    else console.error('push: no se pudo enviar (' + (e.statusCode || e.message) + ')');
+    return false;
+  }
+}
+
+// Envía el aviso a todos los celulares de los usuarios dados y devuelve a
+// cuántos llegó.
+async function enviarAUsuarios(userIds, payload) {
+  if (!userIds.length) return 0;
+  const marcas = userIds.map(() => '?').join(',');
+  const subs = db.prepare(`SELECT * FROM push_subs WHERE user_id IN (${marcas})`).all(...userIds);
+  let enviados = 0;
+  for (const sub of subs) { if (await enviarASuscripcion(sub, payload)) enviados++; }
+  return enviados;
+}
+
+// Aviso al cerrar el día. Lo llama la ruta de cierre con las cifras del día
+// ya calculadas. No se avisa a quien cerró: si Víctor cierra él mismo una
+// cartera, no se manda un aviso a sí mismo.
+function avisarCierreDia({ portfolio, s, usuarioQueCerro }) {
+  const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND id != ?")
+    .all(usuarioQueCerro.id).map(r => r.id);
+  if (!admins.length) return Promise.resolve(0);
+  return enviarAUsuarios(admins, {
+    title: `Día cerrado — ${portfolio.name}`,
+    body: `${usuarioQueCerro.display_name} cerró el día · Recaudó ${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`,
+    url: `/cartera/${portfolio.id}/corte`,
+  });
+}
+
+// ---------- Recordatorio del día de cobranza ----------
+// Cada cartera cobra un día: Junior Miércoles los miércoles y las demás los
+// sábados. Entre las 8:00 y las 12:00 (hora de Chihuahua) se revisa cada 10
+// minutos y se avisa una sola vez por cartera a sus asesores. La marca en
+// avisos_enviados evita duplicados, y solo se pone si el aviso llegó a por
+// lo menos un celular: si el asesor activa las notificaciones a media
+// mañana, todavía alcanza a recibirlo.
+async function revisarRecordatorios() {
+  const ahora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chihuahua' }));
+  const hora = ahora.getHours();
+  if (hora < 8 || hora >= 12) return;
+  const diaSemana = ahora.getDay(); // 3 = miércoles, 6 = sábado
+  if (diaSemana !== 3 && diaSemana !== 6) return;
+  const hoy = todayKey();
+  const carteras = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  for (const p of carteras) {
+    const suDia = /miércoles/i.test(p.name) ? 3 : 6;
+    if (suDia !== diaSemana) continue;
+    const clave = `recordatorio-${p.id}-${hoy}`;
+    if (db.prepare('SELECT 1 FROM avisos_enviados WHERE clave = ?').get(clave)) continue;
+    const asesores = db.prepare(`SELECT up.user_id AS id FROM user_portfolios up
+      JOIN users u ON u.id = up.user_id WHERE up.portfolio_id = ? AND u.role != 'admin'`)
+      .all(p.id).map(r => r.id);
+    if (!asesores.length) continue;
+    const s = stats.statsCartera(p, hoy);
+    if (!s.conteos.activos) continue;
+    const enviados = await enviarAUsuarios(asesores, {
+      title: `Hoy es día de cobranza — ${p.name}`,
+      body: `Tienes ${s.conteos.activos} clientes por visitar hoy. ¡Buen día de cobranza!`,
+      url: `/cartera/${p.id}`,
+    });
+    if (enviados > 0) {
+      db.prepare('INSERT OR IGNORE INTO avisos_enviados (clave) VALUES (?)').run(clave);
+      console.log(`push: recordatorio de ${p.name} enviado a ${enviados} celular(es)`);
+    }
+  }
+}
+
+function iniciarRecordatorios() {
+  asegurarClaves();
+  const revisar = () => { revisarRecordatorios().catch(e => console.error('push: recordatorios:', e.message)); };
+  setTimeout(revisar, 30 * 1000);
+  setInterval(revisar, 10 * 60 * 1000);
+  console.log('push: recordatorios de cobranza activos (revisión cada 10 min, 8:00–12:00)');
+}
+
+module.exports = {
+  clavePublica, guardarSuscripcion, quitarSuscripcion,
+  enviarAUsuarios, enviarASuscripcion, avisarCierreDia, iniciarRecordatorios,
+};

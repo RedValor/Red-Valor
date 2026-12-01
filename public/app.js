@@ -741,12 +741,14 @@
       var datos = await r.json();
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(datos.key) });
     }
-    await fetch('/push/suscribir', {
+    var resp = await fetch('/push/suscribir', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ _csrf: tokenCsrf(), subscription: sub.toJSON() }),
     });
-    return sub;
+    var datos = {};
+    try { datos = await resp.json(); } catch (e) { /* sin respuesta usable */ }
+    return datos;
   }
   function pintar() {
     if (!btn) return;
@@ -763,9 +765,9 @@
       }
       var permiso = await Notification.requestPermission();
       if (permiso !== 'granted') { toast('Sin tu permiso no puedo enviarte avisos.', true); return; }
-      await suscribir();
+      var resSus = await suscribir();
       pintar();
-      toast('✔ Notificaciones activadas. Te debe llegar un aviso de prueba.');
+      toast(resSus && resSus.yaActiva ? '✔ Las notificaciones ya están activas.' : '✔ Notificaciones activadas. Te debe llegar un aviso de prueba.');
     } catch (e) {
       toast('No se pudieron activar las notificaciones en este celular.', true);
     }

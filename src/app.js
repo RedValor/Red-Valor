@@ -910,8 +910,10 @@ app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
 // mano, nunca se aplica en silencio sobre un corte cerrado.
 // ---------- Notificaciones push ----------
 // El celular pide la clave pública, se suscribe con el navegador y manda su
-// suscripción aquí; al guardarla se le envía un aviso de prueba a ese mismo
-// celular para confirmar que los avisos sí llegan.
+// suscripción aquí; SOLO la primera vez (suscripción nueva) se le envía un
+// aviso de prueba a ese celular. Si la suscripción ya existía (refresco en
+// cada visita o segundo toque del botón), no se manda otra prueba: Víctor
+// recibió tres idénticas el 2026-12-01 y pidió que no lleguen siempre así.
 app.get('/push/clave', auth.requireLogin, (req, res) => {
   res.json({ key: push.clavePublica() });
 });
@@ -921,12 +923,14 @@ app.post('/push/suscribir', auth.requireLogin, async (req, res) => {
   if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
     return res.status(400).json({ ok: false, error: 'Suscripción incompleta' });
   }
+  const yaExistia = !!db.prepare('SELECT 1 FROM push_subs WHERE endpoint = ?').get(sub.endpoint);
   push.guardarSuscripcion(req.user.id, sub);
+  if (yaExistia) return res.json({ ok: true, prueba: false, yaActiva: true });
   const llego = await push.enviarASuscripcion(
     { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
     { title: '🔔 Notificaciones activadas', body: 'Así te llegarán los avisos de Red Valor.', url: '/' }
   );
-  res.json({ ok: true, prueba: llego });
+  res.json({ ok: true, prueba: llego, yaActiva: false });
 });
 
 app.post('/push/desuscribir', auth.requireLogin, (req, res) => {

@@ -59,6 +59,9 @@ function drawerHtml(req) {
   let seccion = '';
   if (d) {
     const s = d.s;
+    // El total del menú es el saldo de caja del cuadre: incluye los
+    // movimientos capturados a mano, igual que la página de Movimientos.
+    const cuadre = cuadreCaja(d.portfolio.id, s.dayKey, s);
     seccion = `
     <div class="drawer-sec">
       <label class="drawer-label">CARTERA
@@ -73,8 +76,10 @@ function drawerHtml(req) {
         <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
         <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
         <div class="drow out"><span>− Desembolsado hoy</span><b>${fmtMoney(s.desembolsado)}</b></div>
+        ${cuadre.ingMan ? `<div class="drow ok"><span>+ Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
+        ${cuadre.egrMan ? `<div class="drow out"><span>− Otros egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
         <div class="drow mora"><span>Mora de la cartera</span><b>${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)}</b></div>
-        <div class="drow total"><span>Total en mano</span><b>${fmtMoney(s.recaudado - s.desembolsado)}</b></div>
+        <div class="drow total"><span>Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>
       <div class="progress mini drawer-progress"><div class="fill" style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
       <p class="muted">Avance del día: <b>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>

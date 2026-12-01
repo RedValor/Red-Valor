@@ -167,8 +167,37 @@ function iniciarRecordatorios() {
   console.log('push: recordatorios de cobranza activos (revisión cada 10 min, 8:00–12:00)');
 }
 
+// Aviso de pago en vivo: cada pago que un asesor registra le llega a la
+// cuenta maestra con el asesor, el cliente, el monto y la forma de pago.
+// Si el pago lo registra la propia cuenta maestra, no se avisa a sí misma.
+function avisarPago({ portfolioId, portfolioNombre, clienteNombre, monto, metodo, usuarioQuePago }) {
+  const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND id != ?")
+    .all(usuarioQuePago.id).map(r => r.id);
+  if (!admins.length) return Promise.resolve(0);
+  return enviarAUsuarios(admins, {
+    title: `Pago registrado — ${portfolioNombre}`,
+    body: `${usuarioQuePago.display_name} · ${clienteNombre} · ${fmtMoney(monto)} · ${metodo === 'transferencia' ? 'Transferencia' : 'Efectivo'}`,
+    url: `/cartera/${portfolioId}`,
+  });
+}
+
+// Los pagos que el asesor guardó sin conexión llegan en lote al sincronizar:
+// se avisa UNA sola vez por cartera, con el conteo y el total, para no
+// mandar un aviso por cada pago del lote.
+function avisarPagosSincronizados({ portfolioId, portfolioNombre, cantidad, total, usuario }) {
+  const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND id != ?")
+    .all(usuario.id).map(r => r.id);
+  if (!admins.length || !cantidad) return Promise.resolve(0);
+  return enviarAUsuarios(admins, {
+    title: `Pagos sincronizados — ${portfolioNombre}`,
+    body: `${usuario.display_name} tenía ${cantidad} pago${cantidad === 1 ? '' : 's'} sin conexión por ${fmtMoney(total)}; ya se aplicaron`,
+    url: `/cartera/${portfolioId}`,
+  });
+}
+
 module.exports = {
   clavePublica, guardarSuscripcion, quitarSuscripcion,
   enviarAUsuarios, enviarASuscripcion, avisarCierreDia, iniciarRecordatorios,
   enviarResumenesAyer, revisarResumenesAyer,
+  avisarPago, avisarPagosSincronizados,
 };

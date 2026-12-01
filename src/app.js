@@ -840,6 +840,10 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   const info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo) VALUES (?, ?, ?, ?, 0, ?, ?, ?)')
     .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo);
   logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+  // Aviso push a la cuenta maestra: Víctor sigue en vivo los pagos que
+  // registran los asesores (sin bloquear la respuesta).
+  const carteraPago = db.prepare('SELECT name FROM portfolios WHERE id = ?').get(c.portfolio_id);
+  push.avisarPago({ portfolioId: c.portfolio_id, portfolioNombre: carteraPago ? carteraPago.name : 'Cartera', clienteNombre: c.name, monto: amount, metodo, usuarioQuePago: req.user }).catch(() => {});
   // Registrar un pago quita la marca de no pago de ese día
   db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, day);
   if (wantsJson) {
@@ -941,6 +945,7 @@ app.post('/push/desuscribir', auth.requireLogin, (req, res) => {
 app.post('/sync-offline', auth.requireLogin, (req, res) => {
   const ops = Array.isArray(req.body.ops) ? req.body.ops.slice(0, 200) : [];
   const resultados = [];
+  const pagosSync = new Map(); // pagos aplicados por cartera, para el aviso push resumido
   for (const op of ops) {
     const opId = String((op && op.opId) || '');
     const r = { opId, status: 'rechazado', error: 'Operación no válida.' };
@@ -978,6 +983,9 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
           marcarAplicada();
         });
         logActividad(req.user, 'Pago registrado (sin conexión)', `${c.name}: ${fmtMoney(amount)}${metodoSync === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+        const accSync = pagosSync.get(c.portfolio_id) || { cantidad: 0, total: 0 };
+        accSync.cantidad++; accSync.total += amount;
+        pagosSync.set(c.portfolio_id, accSync);
       } else if (op.tipo === 'sin_pago') {
         const pago = db.prepare('SELECT 1 FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, dayKey);
         if (pago) throw new Error('Ese cliente ya tiene un pago ese día.');
@@ -1002,6 +1010,12 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
       r.status = 'rechazado';
       r.error = (e && e.message) || 'No se pudo aplicar.';
     }
+  }
+  // Aviso push a la cuenta maestra: un solo resumen por cartera con los
+  // pagos que llegaron de la sincronización sin conexión.
+  for (const [portfolioId, accSync] of pagosSync) {
+    const pSync = db.prepare('SELECT name FROM portfolios WHERE id = ?').get(portfolioId);
+    push.avisarPagosSincronizados({ portfolioId, portfolioNombre: pSync ? pSync.name : 'Cartera', cantidad: accSync.cantidad, total: accSync.total, usuario: req.user }).catch(() => {});
   }
   res.json({ ok: true, resultados });
 });

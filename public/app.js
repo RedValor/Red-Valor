@@ -479,6 +479,7 @@
       modo: datos.get('modo') === 'monto' ? 'monto' : 'cuota',
       montoCents: Math.round(parseFloat(datos.get('monto') || '0') * 100) || null,
       metodo: datos.get('metodo') === 'transferencia' ? 'transferencia' : 'efectivo',
+      descripcion: (datos.get('descripcion') || '').trim().slice(0, 200) || null,
       lat: parseFloat(datos.get('lat')) || null,
       lng: parseFloat(datos.get('lng')) || null,
     });

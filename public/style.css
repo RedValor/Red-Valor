@@ -209,6 +209,11 @@ details.card summary { cursor: pointer; }
 .sheet-metodo label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 1.5px solid var(--border, #ccd4dd); border-radius: 10px; font-weight: 600; cursor: pointer; background: var(--card, #fff); }
 .sheet-metodo label:has(input:checked) { border-color: var(--navy); background: #eaf1f9; }
 .sheet-metodo input { accent-color: var(--navy); }
+/* Campo de descripción opcional del pago en la hoja del cliente. */
+.sheet-desc { margin-top: 8px; }
+.sheet-desc input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--border, #ccd4dd); border-radius: 10px; font-size: 1rem; background: var(--card, #fff); color: var(--text, #111); }
+/* Nota con la descripción del pago en las listas del Corte y el Resumen. */
+.pago-desc { font-size: .88rem; color: var(--muted, #5a6572); margin-top: 2px; }
 /* Tira de desglose por forma de pago en el tablero de la cartera. */
 .formas-strip { background: var(--card, #fff); border: 1px solid var(--border, #e0e5ec); border-radius: 12px; padding: 10px 14px; margin: 12px 0; font-size: .98rem; }
 .formas-sep { color: var(--muted, #5a6572); margin: 0 4px; }

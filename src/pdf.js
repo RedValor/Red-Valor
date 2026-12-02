@@ -302,7 +302,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
   doc.x = 48;
   seccion(doc, 'Historial de pagos y no pagos');
   const eventos = [];
-  for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: `Pago · ${p.metodo === 'transferencia' ? 'Transferencia' : 'Efectivo'}`, monto: p.amount_cents, orden: 0 });
+  for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: `Pago · ${p.metodo === 'transferencia' ? 'Transferencia' : 'Efectivo'}`, monto: p.amount_cents, orden: 0, descripcion: p.descripcion || null });
   for (const m of marcas) {
     eventos.push({ fecha: m.day_key, concepto: m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo', monto: null, orden: 1 });
   }
@@ -317,6 +317,14 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
     doc.font('Helvetica-Bold').fillColor(esNoPago ? '#c62828' : '#111')
       .text(ev.monto !== null ? fmtMoney(ev.monto) : '—', doc.page.width - 168, yFila, { width: 120, align: 'right' });
     doc.y = yFila + 17;
+    if (ev.descripcion) {
+      // Nota interna del asesor junto al pago («pagó la mitad…»).
+      if (doc.y > doc.page.height - 90) doc.addPage();
+      doc.font('Helvetica-Oblique').fontSize(10).fillColor('#555')
+        .text(`Nota: ${ev.descripcion}`, 48, doc.y, { width: ancho - 130 });
+      doc.y += 14;
+      doc.fillColor('#111');
+    }
   }
   doc.fillColor('#111');
   if (eventos.length) fila(doc, 'Total pagado', fmtMoney(totalPagado));

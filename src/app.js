@@ -211,7 +211,9 @@ function pagoExtraHtml(p) {
   if (!p) return '';
   const hora = fmtHora(p.created_at);
   const pin = p.lat ? ` · <a target="_blank" rel="noopener" href="${mapaLink(p.lat, p.lng)}">Ver ubicación</a>` : '';
-  return (hora || pin) ? ` <span class="muted">${hora}${pin}</span>` : '';
+  const linea = (hora || pin) ? ` <span class="muted">${hora}${pin}</span>` : '';
+  const desc = p.descripcion ? `<div class="pago-desc">📝 ${esc(p.descripcion)}</div>` : '';
+  return linea + desc;
 }
 
 function validDay(req) {
@@ -308,6 +310,9 @@ function clienteCardHtml(req, c, s) {
           <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
             <label><input type="radio" name="metodo" value="efectivo" checked> 💵 Efectivo</label>
             <label><input type="radio" name="metodo" value="transferencia"> 🏦 Transferencia</label>
+          </div>
+          <div class="sheet-desc">
+            <input type="text" name="descripcion" maxlength="200" placeholder="Descripción (opcional): algún detalle del pago" autocomplete="off">
           </div>
         </form>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
@@ -858,13 +863,16 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   if (!amount || amount <= 0) return fail('Escribe el monto del pago o usa Cuota completa.');
   const coords = coordsDe(req);
   const metodo = req.body.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+  // Descripción opcional del pago: cualquier detalle que anote el asesor.
+  // Nunca bloquea el registro; sin texto queda NULL.
+  const descripcion = String(req.body.descripcion || '').trim().slice(0, 200) || null;
   // El pago se aplica al saldo del cliente en este momento (applied = 1) y
   // guarda el saldo/cuotas anteriores para poder revertirlo si se quita.
   let info;
   db.tx(() => {
     const antes = aplicarPagoAlCliente(c, amount, day);
-    info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)')
-      .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes);
+    info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes, descripcion) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
+      .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes, descripcion);
   });
   logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Aviso push a la cuenta maestra: Víctor sigue en vivo los pagos que
@@ -1026,10 +1034,11 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
         if (amount > c.saldo_cents) amount = c.saldo_cents;
         const createdAt = fecha.toISOString().slice(0, 19).replace('T', ' ');
         const metodoSync = op.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+        const descripcionSync = String(op.descripcion || '').trim().slice(0, 200) || null;
         db.tx(() => {
           const antes = aplicarPagoAlCliente(c, amount, dayKey);
-          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo, saldo_antes_cents, cuotas_antes) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
-            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync, antes.saldoAntes, antes.cuotasAntes);
+          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo, saldo_antes_cents, cuotas_antes, descripcion) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)')
+            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync, antes.saldoAntes, antes.cuotasAntes, descripcionSync);
           db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, dayKey);
           marcarAplicada();
         });
@@ -1715,6 +1724,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
           <div class="tl-sub">${fmtFechaCorta(p.day_key)}${hora ? ` · ${hora}` : ''} · #${p.id}</div>
           <div class="tl-div"></div>
           <div class="tl-row"><span class="muted">Forma de pago</span><b>${metodoPagoLabel(p.metodo)}</b></div>
+          ${p.descripcion ? `<div class="tl-row"><span class="muted">Descripción</span><span>${esc(p.descripcion)}</span></div>` : ''}
         </div>
       </div>`;
     }

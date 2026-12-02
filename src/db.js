@@ -195,6 +195,10 @@ CREATE TABLE IF NOT EXISTS sync_ops (
 {
   const pcols = db.prepare('PRAGMA table_info(payments)').all().map(r => r.name);
   if (!pcols.includes('metodo')) db.exec('ALTER TABLE payments ADD COLUMN metodo TEXT');
+  // Descripción opcional de cada pago (2026-12-01): el detalle que el
+  // asesor anota al registrarlo («pagó la mitad, completa el jueves»).
+  // Los pagos anteriores quedan NULL y se ven como siempre.
+  if (!pcols.includes('descripcion')) db.exec('ALTER TABLE payments ADD COLUMN descripcion TEXT');
   // Aplicación inmediata del pago (2026-12-01): el saldo y las cuotas del
   // cliente se actualizan al registrar el pago, y cada pago guarda el saldo
   // y las cuotas de ANTES para poder revertirlo exacto si se quita el mismo

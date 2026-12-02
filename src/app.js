@@ -937,14 +937,14 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/carteras">← Carteras</a></p>
-    <details class="cartera-switch">
-      <summary class="cartera-switch-btn" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></summary>
-      <div class="cartera-switch-lista">
+    <div class="cartera-switch" id="cartera-switch">
+      <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
+      <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
         ${auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
-          ? `<span class="cartera-switch-item actual">✓ ${esc(p.name)} <span class="muted">(actual)</span></span>`
-          : `<a class="cartera-switch-item" href="/cartera/${p.id}">${esc(p.name)}</a>`).join('')}
+          ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
+          : `<a class="cartera-switch-item" href="/cartera/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('')}
       </div>
-    </details>
+    </div>
     <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${caja ? `<b>🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</b>` : s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>🔒 Caja cerrada</b>'}</p>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>

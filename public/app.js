@@ -1268,12 +1268,33 @@
   var drawer = document.getElementById('drawer');
   var drawerOverlay = document.getElementById('drawer-overlay');
   var btnMenu = document.getElementById('btn-menu');
+  // Bloqueo del fondo con el menú abierto: la página de atrás queda
+  // congelada exactamente donde estaba. El body se fija con el scroll
+  // guardado (en iOS, overflow:hidden no detiene el desplazamiento) y
+  // todo touchmove fuera del menú se cancela, para que un desliz de
+  // lado no mueva la página ni sus barras horizontales.
+  var menuAbierto = false;
+  var scrollAntesDelMenu = 0;
+  function toqueFueraDelMenu(e) {
+    if (drawer && !drawer.contains(e.target)) e.preventDefault();
+  }
   function abrirMenu(abrir) {
-    if (!drawer) return;
+    if (!drawer || abrir === menuAbierto) return;
+    menuAbierto = abrir;
     drawer.classList.toggle('open', abrir);
     drawer.setAttribute('aria-hidden', abrir ? 'false' : 'true');
     if (drawerOverlay) drawerOverlay.hidden = !abrir;
-    document.body.classList.toggle('drawer-open', abrir);
+    if (abrir) {
+      scrollAntesDelMenu = window.scrollY || document.documentElement.scrollTop || 0;
+      document.body.classList.add('drawer-open');
+      document.body.style.top = '-' + scrollAntesDelMenu + 'px';
+      document.addEventListener('touchmove', toqueFueraDelMenu, { passive: false });
+    } else {
+      document.removeEventListener('touchmove', toqueFueraDelMenu);
+      document.body.classList.remove('drawer-open');
+      document.body.style.top = '';
+      window.scrollTo(0, scrollAntesDelMenu);
+    }
   }
   if (btnMenu) btnMenu.addEventListener('click', function () { abrirMenu(true); });
   var btnCerrarMenu = document.getElementById('drawer-close');
@@ -1284,6 +1305,26 @@
   if (selDrawerCartera) selDrawerCartera.addEventListener('change', function () {
     if (selDrawerCartera.value) window.location.href = '/cartera/' + selDrawerCartera.value;
   });
+
+  // ---------- Selector flotante de cartera (página de Ventas) ----------
+  var csWrap = document.getElementById('cartera-switch');
+  var csBtn = document.getElementById('cartera-switch-btn');
+  var csLista = document.getElementById('cartera-switch-lista');
+  function ponerSwitch(abrir) {
+    if (!csLista || !csBtn) return;
+    csLista.hidden = !abrir;
+    csBtn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (csWrap) csWrap.classList.toggle('abierto', abrir);
+  }
+  if (csBtn && csLista) {
+    csBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      ponerSwitch(csLista.hidden);
+    });
+    csLista.addEventListener('click', function (e) { e.stopPropagation(); });
+    document.addEventListener('click', function () { ponerSwitch(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ponerSwitch(false); });
+  }
 
   // ---------- Foto del cliente: reducir la imagen antes de subirla ----------
   // La foto viaja como data URI (JPEG de máximo 480px) en un campo oculto,

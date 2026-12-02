@@ -354,10 +354,14 @@ details.card summary { cursor: pointer; }
 /* ---------- Menú lateral (drawer) ---------- */
 .brand-btn { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-align: left; }
 .brand-btn:active { opacity: .85; }
-.drawer-overlay { position: fixed; inset: 0; background: rgba(6, 24, 48, .48); z-index: 89; }
-.drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(335px, 90vw); background: #fff; z-index: 90; transform: translateX(-106%); transition: transform .28s ease; overflow-y: auto; box-shadow: 2px 0 18px rgba(6, 24, 48, .25); }
+.drawer-overlay { position: fixed; inset: 0; background: rgba(6, 24, 48, .48); z-index: 89; touch-action: none; }
+.drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(335px, 90vw); background: #fff; z-index: 90; transform: translateX(-106%); transition: transform .28s ease; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; box-shadow: 2px 0 18px rgba(6, 24, 48, .25); }
 .drawer.open { transform: translateX(0); }
-body.drawer-open { overflow: hidden; }
+/* Con el menú abierto el fondo queda congelado en su sitio: el body se
+   fija (el JS pone el top con el scroll guardado y lo restaura al
+   cerrar) porque en iOS un overflow:hidden no detiene el desplazamiento
+   de la página de atrás, ni vertical ni horizontal. */
+body.drawer-open { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; }
 .drawer-head { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px; padding: 14px; }
 .drawer-logo { height: 42px; width: auto; background: #fff; border-radius: 6px; padding: 2px; }
 .drawer-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
@@ -729,15 +733,17 @@ details.card summary { cursor: pointer; }
 .sel-estado { font-size: .84rem; color: var(--muted); }
 .sel-estado.alerta { color: #a06a00; font-weight: 600; }
 
-/* Selector de cartera en Ventas (2026-12-02): el nombre de la cartera
-   despliega las carteras a las que el usuario tiene acceso; al tocar
-   otra se va a ella y queda como su última cartera. */
+/* Selector de cartera en Ventas (2026-12-02): al tocar el nombre de la
+   cartera se abre una lista flotante (tarjeta blanca redondeada con
+   sombra, un renglón por cartera y ✓ en la actual); al tocar otra se va
+   a ella y queda como su última cartera. Tocar fuera la cierra. */
 .cartera-switch { position: relative; margin: 10px 0 6px; }
-.cartera-switch-btn { cursor: pointer; list-style: none; display: inline-flex; align-items: baseline; gap: 7px; }
-.cartera-switch-btn::-webkit-details-marker { display: none; }
+.cartera-switch-btn { background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; text-align: left; display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%; }
 .cartera-switch-nombre { font-size: 1.45rem; font-weight: 700; color: var(--navy); }
-.cartera-switch-flecha { color: var(--muted); font-size: 1.05rem; }
-.cartera-switch-lista { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 250px; max-width: 92vw; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(13, 43, 82, .20); padding: 6px; }
-.cartera-switch-item { display: block; padding: 11px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
-a.cartera-switch-item:hover { background: var(--bg); }
-.cartera-switch-item.actual { color: var(--navy); background: var(--bg); cursor: default; }
+.cartera-switch-flecha { color: var(--muted); font-size: 1.05rem; transition: transform .15s ease; }
+.cartera-switch.abierto .cartera-switch-flecha { transform: rotate(180deg); }
+.cartera-switch-lista { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: min(330px, calc(100vw - 28px)); max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 16px 40px rgba(13, 43, 82, .28); padding: 6px; }
+.cartera-switch-item { display: flex; align-items: center; padding: 13px 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 1.05rem; }
+a.cartera-switch-item:active { background: var(--bg); }
+.cartera-switch-item.actual { color: var(--navy); font-weight: 700; cursor: default; }
+.cs-check { flex: none; width: 1.3em; text-align: center; font-weight: 800; color: var(--navy); }

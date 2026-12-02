@@ -600,8 +600,8 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         ${soloLectura ? `<p class="muted">🔒 Caja cerrada: esta cartera está en modo de consulta. Víctor debe abrir la caja para registrar pagos o marcas.</p>`
         : condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
         <button type="button" class="btn adelanto big abrir-adelanto">🟠 Adelanto</button>
-        ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
-          : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}`}
+        ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="btn big danger" type="submit">Quitar marca</button></form>`
+          : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn big nopago" type="submit">No dio pago</button></form>`}`}
         ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${condonadaHoy || soloLectura ? reciboLinksVista : reciboLinks}</div>` : ''}
         ${adelantoSheetHtml}
         ${condSheetHtml}

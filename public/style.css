@@ -224,6 +224,9 @@ details.card summary { cursor: pointer; }
 .cc-status.adelanto { background: #e8862e; color: #fff; }
 .btn.adelanto { background: #e8862e; color: #fff; border-color: #d97a00; }
 .btn.adelanto:hover { background: #d97a00; }
+.btn.nopago { background: var(--bad); color: #fff; border-color: var(--bad); }
+.btn.nopago:hover { background: #8f1d17; border-color: #8f1d17; }
+.sheet-view-opciones form > .btn.big { margin-top: 4px; }
 .adelanto-titulo { color: #c56f00; }
 .dband.adel { background: #fdf0e0; color: #a35b00; }
 /* Barra del modo sin conexión: avisa registros guardados por enviar. */

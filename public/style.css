@@ -593,6 +593,18 @@ details.card summary { cursor: pointer; }
 .persona-elegida { margin-top: 8px; background: #e2f3e8; border: 1px solid #bfe3cc; border-radius: 10px; padding: 9px 11px; }
 .persona-elegida-txt { font-size: .95rem; margin-bottom: 6px; }
 .persona-alerta { background: #fdf0d3; border: 1px solid #ecd28a; color: #7a5b00; border-radius: 8px; padding: 7px 9px; font-size: .88rem; margin-bottom: 8px; }
+/* Tarjeta de resumen de solo lectura al elegir una renovación: los datos
+   de la persona ya están guardados y no se recapturan. */
+.persona-resumen { background: #fff; border: 1.5px solid #bfe3cc; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.persona-resumen-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.persona-resumen-foto { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; flex: none; }
+.persona-resumen-avatar { width: 54px; height: 54px; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.15rem; flex: none; }
+.persona-resumen-nombre { font-weight: 800; font-size: 1.05rem; color: var(--navy); }
+.persona-resumen-row { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: .93rem; }
+.persona-resumen-row span { color: var(--muted); flex: none; }
+.persona-resumen-row b { text-align: right; overflow-wrap: anywhere; }
+.persona-resumen .muted { margin: 8px 0 0; font-size: .85rem; }
+.persona-resumen .btn { margin-top: 10px; }
 .aviso-duplicado { background: #fdf0d3; border: 1px solid #ecd28a; color: #7a5b00; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .aviso-duplicado p { margin: 0 0 8px; font-size: .93rem; }
 .aviso-btns { display: flex; gap: 8px; flex-wrap: wrap; }

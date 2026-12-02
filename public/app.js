@@ -58,6 +58,12 @@
     var direccion = form.querySelector('[name="direccion"]');
     var refNombre = form.querySelector('[name="referencia_nombre"]');
     var refTelefono = form.querySelector('[name="referencia_telefono"]');
+    var resumenBox = document.getElementById('persona-resumen');
+    var camposPersonales = document.getElementById('campos-personales');
+    var camposModo = document.getElementById('campos-modo');
+    var modoSel = document.getElementById('modo-cliente');
+    var camposCredito = document.getElementById('campos-credito');
+    var camposLista = document.getElementById('campos-lista');
     var seleccion = null;
     var temporizador = null;
     var enviando = false;
@@ -75,6 +81,76 @@
       personaId.value = '';
       elegidaBox.hidden = true;
       elegidaBox.innerHTML = '';
+      // Vuelve el formulario completo de cliente nuevo.
+      if (resumenBox) { resumenBox.hidden = true; resumenBox.innerHTML = ''; }
+      if (camposPersonales) camposPersonales.hidden = false;
+      if (camposModo) camposModo.hidden = false;
+      if (modoSel) modoSel.dispatchEvent(new Event('change'));
+    }
+    function inicialesDe(nombreTxt) {
+      var parts = String(nombreTxt || '').trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return '?';
+      var a = parts[0].charAt(0);
+      var b = parts.length > 1 ? parts[1].charAt(0) : '';
+      return (a + b).toUpperCase();
+    }
+    // Tarjeta de resumen de SOLO LECTURA con los datos ya guardados de la
+    // persona: al renovar no se recapturan; solo si Víctor quiere corregir
+    // algo toca «Cambiar datos» y se despliegan los campos (ya llenos).
+    function pintarResumen(p) {
+      if (!resumenBox) return;
+      resumenBox.innerHTML = '';
+      var head = document.createElement('div');
+      head.className = 'persona-resumen-head';
+      if (p.tieneFoto) {
+        var img = document.createElement('img');
+        img.className = 'persona-resumen-foto';
+        img.src = '/persona/' + p.id + '/foto';
+        img.alt = 'Foto de ' + p.nombre;
+        head.appendChild(img);
+      } else {
+        var av = document.createElement('div');
+        av.className = 'persona-resumen-avatar';
+        av.textContent = inicialesDe(p.nombre);
+        head.appendChild(av);
+      }
+      var nom = document.createElement('div');
+      nom.className = 'persona-resumen-nombre';
+      nom.textContent = p.nombre;
+      head.appendChild(nom);
+      resumenBox.appendChild(head);
+      var filas = [
+        ['Dirección', p.direccion],
+        ['WhatsApp', p.phone],
+        ['Referencia', (p.referencia_nombre || '') + (p.referencia_telefono ? ' · ' + p.referencia_telefono : '')]
+      ];
+      filas.forEach(function (f) {
+        var row = document.createElement('div');
+        row.className = 'persona-resumen-row';
+        var k = document.createElement('span');
+        k.textContent = f[0];
+        var v = document.createElement('b');
+        v.textContent = f[1] ? f[1] : 'Sin registrar';
+        row.appendChild(k);
+        row.appendChild(v);
+        resumenBox.appendChild(row);
+      });
+      var nota = document.createElement('p');
+      nota.className = 'muted';
+      nota.textContent = 'Sus datos ya están guardados: solo captura el crédito nuevo.';
+      resumenBox.appendChild(nota);
+      var cambiar = document.createElement('button');
+      cambiar.type = 'button';
+      cambiar.className = 'btn small';
+      cambiar.textContent = 'Cambiar datos';
+      cambiar.addEventListener('click', function () {
+        if (!camposPersonales) return;
+        camposPersonales.hidden = !camposPersonales.hidden;
+        cambiar.textContent = camposPersonales.hidden ? 'Cambiar datos' : 'Ocultar datos';
+        if (!camposPersonales.hidden && nombre) nombre.focus();
+      });
+      resumenBox.appendChild(cambiar);
+      resumenBox.hidden = false;
     }
     function elegir(p) {
       seleccion = p;
@@ -112,7 +188,18 @@
       quitar.textContent = 'Quitar y capturar como nuevo';
       quitar.addEventListener('click', limpiarSeleccion);
       elegidaBox.appendChild(quitar);
-      nombre.focus();
+      // Renovación sin recapturar: los datos personales quedan como
+      // resumen de solo lectura y solo se captura el crédito nuevo
+      // (monto y fecha). Los campos siguen en el formulario, ya llenos,
+      // para que el guardado enlace a la persona como siempre.
+      if (camposPersonales) camposPersonales.hidden = true;
+      if (camposModo) camposModo.hidden = true;
+      if (modoSel) modoSel.value = 'credito';
+      if (camposCredito) camposCredito.hidden = false;
+      if (camposLista) camposLista.hidden = true;
+      pintarResumen(p);
+      var montoInp = form.querySelector('[name="monto"]');
+      if (montoInp) montoInp.focus();
     }
     function pintarResultados(lista) {
       resultados.innerHTML = '';
@@ -177,7 +264,7 @@
         usar.type = 'button';
         usar.className = 'btn primary small';
         usar.textContent = 'Usar el registro existente';
-        usar.addEventListener('click', function () { elegir(match); window.scrollTo({ top: form.offsetTop - 20, behavior: 'smooth' }); });
+        usar.addEventListener('click', function () { elegir(match); elegidaBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
         var crear = document.createElement('button');
         crear.type = 'button';
         crear.className = 'btn small';
@@ -691,6 +778,15 @@
     if (movCancel) movCancel.addEventListener('click', function () { movOverlay.hidden = true; document.body.classList.remove('sheet-open'); });
   }
 
+  // ---------- Alta de cliente (pantalla completa, botón flotante «+») ----------
+  var altaAdd = document.getElementById('alta-add');
+  var altaOverlay = document.getElementById('alta-overlay');
+  if (altaAdd && altaOverlay) {
+    altaAdd.addEventListener('click', function () { altaOverlay.hidden = false; document.body.classList.add('sheet-open'); });
+    var altaCancel = document.getElementById('alta-cancel');
+    if (altaCancel) altaCancel.addEventListener('click', function () { altaOverlay.hidden = true; document.body.classList.remove('sheet-open'); });
+  }
+
   // ---------- Guardar la ubicación del cliente (formulario de Editar) ----------
   document.addEventListener('submit', function (e) {
     var form = e.target;
@@ -718,7 +814,9 @@
       var el = document.querySelector('[data-stat="' + k + '"]');
       if (el) animarDinero(el, Number(el.dataset.currentCents || 0), mapa[k], 700);
     });
-    var cont = document.querySelector('.day-progress[data-progress]');
+    // La barra de avance vive solo en el menú lateral (drawer): al registrar
+    // un pago se actualiza ahí sin recargar.
+    var cont = document.querySelector('.drawer-avance[data-progress]');
     if (cont) {
       var pctAntes = Number(cont.dataset.pctActual || 0);
       cont.setAttribute('data-recaudado-cents', String(st.recaudado));

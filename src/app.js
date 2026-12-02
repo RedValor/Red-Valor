@@ -84,8 +84,10 @@ function drawerHtml(req) {
         ${user.role === 'admin' ? `<div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
         <div class="drow total"><span>Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>
-      <div class="progress mini drawer-progress"><div class="fill" style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
-      <p class="muted">Avance del día: <b>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>
+      <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
+        <div class="progress mini drawer-progress"><div class="fill" data-fill style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
+        <p class="muted">Avance del día: <b data-pct>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>
+      </div>
     </div>`;
   } else if (carteras.length) {
     seccion = `
@@ -292,7 +294,11 @@ function clienteCardHtml(req, c, s) {
   } else if (condonadoHoyCents > 0) {
     condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
   }
-  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
+  // «Nuevo» para el filtro de la lista: dado de alta hoy O con un desembolso
+  // de hoy (un redesembolso es de un cliente ya registrado: su created_at no
+  // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
+  // de «Desembolsos de hoy» salió de la página).
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() || desembolsoHoy ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
@@ -531,17 +537,10 @@ function infoVentaHtml(c, s) {
   </div>`;
 }
 
-// ---------- Bloque de avance del día (barra animada + mensaje motivador) ----------
-function bloqueAvanceHtml(s) {
-  const pct = s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100) : 0;
-  return `<div class="card day-progress" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
-      <div class="dp-top"><span class="dp-label">Avance del día</span><b class="dp-pct" data-pct>${pct.toFixed(0)}%</b></div>
-      <div class="progress big"><div class="fill" data-fill style="width:0%"></div></div>
-      <p class="dp-linea">Recaudado <b data-avance-recaudado>${fmtMoney(s.recaudado)}</b> de <b data-avance-esperado>${fmtMoney(s.esperado)}</b> esperado</p>
-      <p class="motivador" data-motivador></p>
-    </div>
-    ${(!s.cerrado && s.esperado > 0 && s.recaudado >= s.esperado) ? '<div class="celebra" data-celebrar>🎉 <b>¡Meta del día cumplida!</b> Se cobró todo lo esperado de hoy.</div>' : ''}`;
-}
+// ---------- Avance del día ----------
+// La barra de avance vive SOLO en el menú lateral (ver drawerHtml, con los
+// hooks data-progress para que se actualice en vivo al registrar pagos);
+// la página de la cartera ya no trae tarjeta de avance (Víctor, 2026-12-01).
 
 // ---------- Mora por saldo (indicador por cartera, definición pedida por Víctor) ----------
 // Clientes en mora: los del semáforo, es decir, con 1 o más faltas («No dio
@@ -707,16 +706,29 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const nNoPagaron = s.sinPago.length;
   const nSinRegistrar = s.sinRegistrar.length;
   const nCriticos = activos.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
-  const nNuevos = activos.filter(c => c.created_at === day).length;
+  // «Nuevos» cuenta igual que el data-nuevo de las tarjetas: altas de hoy y
+  // clientes con desembolso de hoy (incluye redesembolsos).
+  const idsDesembolsoHoy = new Set(s.desembolsos.map(d => d.client_id));
+  const nNuevos = listaClientes.filter(c => c.created_at === day || idsDesembolsoHoy.has(c.id)).length;
   // Conteo del filtro «Condonaciones»: clientes de la lista con alguna
   // condonación registrada hoy (parcial o total). Se cuenta solo sobre la
   // lista visible, igual que el reconteo del navegador (data-cond).
   const idsLista = new Set(listaClientes.map(c => c.id));
   const nCondonaciones = new Set(s.condonaciones.filter(cd => idsLista.has(cd.client_id)).map(cd => cd.client_id)).size;
-  // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra ve el formulario.
+  // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra.
+  // Ya no es un bloque desplegable en la página: es un botón flotante «+»
+  // que abre el alta en pantalla completa, como «Nuevo movimiento»
+  // (Víctor, 2026-12-01). Si se elige una persona en el buscador de
+  // renovaciones, sus datos se muestran como tarjeta de resumen de solo
+  // lectura y solo se captura el crédito nuevo (ver public/app.js).
   const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
-    <details class="card">
-      <summary><b>Agregar cliente</b></summary>
+    <button type="button" class="fab" id="alta-add" aria-label="Agregar cliente">+</button>
+    <div class="mov-overlay" id="alta-overlay" hidden>
+      <div class="mov-form-head">
+        <button type="button" class="sheet-head-btn" id="alta-cancel">‹ Volver</button>
+        <div class="mov-form-title">Nuevo cliente</div>
+        <button type="submit" form="form-alta" class="sheet-save">Guardar</button>
+      </div>
       <form method="post" action="/cartera/${portfolio.id}/clientes" id="form-alta">
         ${csrfField(req)}
         <div class="renovacion-box">
@@ -726,19 +738,24 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
           <div id="resultados-persona" class="resultados-persona"></div>
           <div id="persona-elegida" class="persona-elegida" hidden></div>
           <input type="hidden" name="persona_id" id="persona-id" value="">
-          <p class="muted">La mayoría renueva: si eliges su registro, sus datos se llenan solos y el crédito nuevo queda enlazado a su historial, sin crear un registro doble. Si no aparece, llena el formulario como cliente nuevo.</p>
+          <p class="muted">La mayoría renueva: si eliges su registro, sus datos ya quedan guardados y solo capturas el crédito nuevo; el crédito queda enlazado a su historial, sin crear un registro doble. Si no aparece, llena el formulario como cliente nuevo.</p>
         </div>
-        <label>Nombre completo<input name="name" required></label>
-        <label>Teléfono WhatsApp (opcional)<input name="phone" inputmode="tel"></label>
-        <label>Dirección (opcional)<input name="direccion"></label>
-        <label>Nombre de la referencia (opcional)<input name="referencia_nombre"></label>
-        <label>Teléfono de la referencia (opcional)<input name="referencia_telefono" inputmode="tel"></label>
-        <label>Tipo de registro
-          <select name="modo" id="modo-cliente">
-            <option value="credito">Crédito nuevo (solo monto otorgado)</option>
-            <option value="lista">Datos de lista (saldo y cuota ya conocidos)</option>
-          </select>
-        </label>
+        <div id="persona-resumen" class="persona-resumen" hidden></div>
+        <div id="campos-personales">
+          <label>Nombre completo<input name="name" required></label>
+          <label>Teléfono WhatsApp (opcional)<input name="phone" inputmode="tel"></label>
+          <label>Dirección (opcional)<input name="direccion"></label>
+          <label>Nombre de la referencia (opcional)<input name="referencia_nombre"></label>
+          <label>Teléfono de la referencia (opcional)<input name="referencia_telefono" inputmode="tel"></label>
+        </div>
+        <div id="campos-modo">
+          <label>Tipo de registro
+            <select name="modo" id="modo-cliente">
+              <option value="credito">Crédito nuevo (solo monto otorgado)</option>
+              <option value="lista">Datos de lista (saldo y cuota ya conocidos)</option>
+            </select>
+          </label>
+        </div>
         <div id="campos-credito">
           <label>Monto otorgado $<input type="number" name="monto" step="0.01" min="0" inputmode="decimal" class="monto-credito"></label>
           <label>Fecha de desembolso<input type="date" name="fecha" value="${day}"></label>
@@ -752,9 +769,9 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         </div>
         <div id="aviso-duplicado" class="aviso-duplicado" hidden></div>
         <input type="hidden" name="confirmado" id="alta-confirmado" value="">
-        <button class="btn primary" type="submit">Agregar cliente</button>
+        <button class="btn primary big" type="submit">Agregar cliente</button>
       </form>
-    </details>`;
+    </div>`;
   // Los condonados de hoy no se repiten aquí: mientras el día está abierto
   // van en la lista principal con su leyenda (ver listaClientes).
   const terminadosLista = s.terminados.filter(c => !idsCondonadosHoy.has(c.id));
@@ -767,15 +784,6 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <h1>${esc(portfolio.name)}</h1>
     <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
-    ${bloqueAvanceHtml(s)}
-    ${s.desembolsos.length ? `<div class="card">
-      <h2>💸 Desembolsos de hoy (${s.desembolsos.length})</h2>
-      ${s.desembolsos.map(d => `<div class="desembolso-row">
-        <div class="desembolso-top"><b>${esc(d.client_name)}</b><span class="desembolso-tag">${d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo'}</span><b class="desembolso-monto">${fmtMoney(d.monto_cents)}</b></div>
-        <div class="muted">Crédito de ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · desembolsado el ${fmtFechaCorta(d.fecha_desembolso)}</div>
-      </div>`).join('')}
-      <p class="desembolso-total">Total desembolsado hoy: <b>${fmtMoney(s.desembolsado)}</b></p>
-    </div>` : ''}
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
@@ -929,10 +937,10 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
       .run(portfolio.id, nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, fotoAlta, personaId, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, todayKey());
     nuevoClienteId = Number(infoAlta.lastInsertRowid);
     // Un crédito nuevo otorgado también es un desembolso: se registra en
-    // disbursements para que cuente en «Desembolsado hoy», en el apartado
-    // de desembolsos de la cartera y en el corte del día. El modo «lista»
-    // no trae monto otorgado (es una carga de datos, no un desembolso) y
-    // no genera registro.
+    // disbursements para que cuente en «Desembolsado hoy», en el filtro
+    // «Nuevos» de la lista y en el corte del día. El modo «lista» no trae
+    // monto otorgado (es una carga de datos, no un desembolso) y no
+    // genera registro.
     if (data.monto) {
       db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, datetime('now'))`)

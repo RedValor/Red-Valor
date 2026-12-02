@@ -37,6 +37,160 @@
     toggle();
   }
 
+  // ---------- Alta de cliente: buscador de renovaciones ----------
+  // La mayoría de los clientes nuevos ya están registrados (renuevan):
+  // el buscador encuentra a la persona por nombre o teléfono entre todas
+  // las carteras, llena el formulario con sus datos y enlaza el crédito
+  // nuevo a su registro (persona_id), para no crear registros dobles.
+  // Si nadie fue elegido y el nombre escrito coincide con un registro
+  // existente, antes de crear se avisa y se ofrece usar ese registro.
+  (function () {
+    var form = document.getElementById('form-alta');
+    if (!form) return;
+    var buscar = document.getElementById('buscar-persona');
+    var resultados = document.getElementById('resultados-persona');
+    var elegidaBox = document.getElementById('persona-elegida');
+    var personaId = document.getElementById('persona-id');
+    var aviso = document.getElementById('aviso-duplicado');
+    var confirmado = document.getElementById('alta-confirmado');
+    var nombre = form.querySelector('[name="name"]');
+    var phone = form.querySelector('[name="phone"]');
+    var direccion = form.querySelector('[name="direccion"]');
+    var refNombre = form.querySelector('[name="referencia_nombre"]');
+    var refTelefono = form.querySelector('[name="referencia_telefono"]');
+    var seleccion = null;
+    var temporizador = null;
+    var enviando = false;
+
+    function norm(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+    }
+    function buscarPersonas(texto) {
+      return fetch('/api/personas?q=' + encodeURIComponent(texto), { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .catch(function () { return []; });
+    }
+    function limpiarSeleccion() {
+      seleccion = null;
+      personaId.value = '';
+      elegidaBox.hidden = true;
+      elegidaBox.innerHTML = '';
+    }
+    function elegir(p) {
+      seleccion = p;
+      personaId.value = String(p.id);
+      nombre.value = p.nombre || '';
+      phone.value = p.phone || '';
+      if (direccion) direccion.value = p.direccion || '';
+      if (refNombre) refNombre.value = p.referencia_nombre || '';
+      if (refTelefono) refTelefono.value = p.referencia_telefono || '';
+      resultados.innerHTML = '';
+      buscar.value = '';
+      aviso.hidden = true;
+      elegidaBox.hidden = false;
+      elegidaBox.innerHTML = '';
+      var titulo = document.createElement('div');
+      titulo.className = 'persona-elegida-txt';
+      var b = document.createElement('b');
+      b.textContent = '✔ Renovación: ' + p.nombre;
+      titulo.appendChild(b);
+      if (p.carteras && p.carteras.length) {
+        var span = document.createElement('span');
+        span.textContent = ' · registrado en ' + p.carteras.join(', ');
+        titulo.appendChild(span);
+      }
+      elegidaBox.appendChild(titulo);
+      if (p.activoEn) {
+        var alerta = document.createElement('div');
+        alerta.className = 'persona-alerta';
+        alerta.textContent = '⚠️ Ya tiene un crédito activo en ' + p.activoEn + '. Puedes continuar si es su renovación (por ejemplo, si su saldo se descuenta del nuevo desembolso).';
+        elegidaBox.appendChild(alerta);
+      }
+      var quitar = document.createElement('button');
+      quitar.type = 'button';
+      quitar.className = 'btn small';
+      quitar.textContent = 'Quitar y capturar como nuevo';
+      quitar.addEventListener('click', limpiarSeleccion);
+      elegidaBox.appendChild(quitar);
+      nombre.focus();
+    }
+    function pintarResultados(lista) {
+      resultados.innerHTML = '';
+      if (!lista.length) {
+        var sin = document.createElement('p');
+        sin.className = 'muted';
+        sin.textContent = 'Sin registros con ese nombre o teléfono: será un cliente nuevo.';
+        resultados.appendChild(sin);
+        return;
+      }
+      lista.forEach(function (p) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'persona-resultado';
+        var linea1 = document.createElement('span');
+        linea1.className = 'pr-nombre';
+        linea1.textContent = p.nombre + (p.phone ? ' · ' + p.phone : '');
+        btn.appendChild(linea1);
+        var linea2 = document.createElement('span');
+        linea2.className = 'pr-detalle';
+        var detalle = (p.carteras && p.carteras.length ? p.carteras.join(', ') : 'Sin créditos') +
+          ' · ' + p.numCreditos + (p.numCreditos === 1 ? ' crédito' : ' créditos');
+        linea2.textContent = p.activoEn ? detalle + ' · ⚠️ Crédito activo en ' + p.activoEn : detalle + ' · Sin crédito activo';
+        btn.appendChild(linea2);
+        btn.addEventListener('click', function () { elegir(p); });
+        resultados.appendChild(btn);
+      });
+    }
+    buscar.addEventListener('input', function () {
+      clearTimeout(temporizador);
+      var q = buscar.value.trim();
+      if (q.length < 2) { resultados.innerHTML = ''; return; }
+      temporizador = setTimeout(function () {
+        buscarPersonas(q).then(pintarResultados);
+      }, 250);
+    });
+    // Aviso de posible registro doble: sin elección y con el nombre
+    // capturado a mano, si coincide con una persona existente se pregunta
+    // antes de crear. Es un aviso con opción de continuar, no un bloqueo.
+    form.addEventListener('submit', function (e) {
+      if (seleccion || enviando || confirmado.value === '1') return;
+      var escrito = norm(nombre.value);
+      if (!escrito) return;
+      e.preventDefault();
+      buscarPersonas(nombre.value.trim()).then(function (lista) {
+        var match = null;
+        (lista || []).forEach(function (p) { if (!match && norm(p.nombre) === escrito) match = p; });
+        if (!match) { enviando = true; form.submit(); return; }
+        aviso.hidden = false;
+        aviso.innerHTML = '';
+        var txt = document.createElement('p');
+        var b = document.createElement('b');
+        b.textContent = 'Ya existe «' + match.nombre + '»';
+        txt.appendChild(b);
+        txt.appendChild(document.createTextNode(' registrado en ' + (match.carteras.join(', ') || 'Red Valor') +
+          (match.activoEn ? ' y tiene un crédito activo en ' + match.activoEn : '') +
+          '. Si es la misma persona, usa su registro para que no se duplique.'));
+        aviso.appendChild(txt);
+        var fila = document.createElement('div');
+        fila.className = 'aviso-btns';
+        var usar = document.createElement('button');
+        usar.type = 'button';
+        usar.className = 'btn primary small';
+        usar.textContent = 'Usar el registro existente';
+        usar.addEventListener('click', function () { elegir(match); window.scrollTo({ top: form.offsetTop - 20, behavior: 'smooth' }); });
+        var crear = document.createElement('button');
+        crear.type = 'button';
+        crear.className = 'btn small';
+        crear.textContent = 'Crear de todos modos';
+        crear.addEventListener('click', function () { confirmado.value = '1'; aviso.hidden = true; form.submit(); });
+        fila.appendChild(usar);
+        fila.appendChild(crear);
+        aviso.appendChild(fila);
+        aviso.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+  })();
+
   // ---------- Compartir PDF por WhatsApp ----------
   document.querySelectorAll('[data-share-pdf]').forEach(function (btn) {
     btn.addEventListener('click', function () {

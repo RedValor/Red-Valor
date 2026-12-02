@@ -9,7 +9,7 @@ const pdfs = require('./pdf');
 const push = require('./push');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
-  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel,
+  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel, normalizarTexto,
 } = require('./util');
 
 const app = express();
@@ -436,6 +436,35 @@ function clienteCardHtml(req, c, s) {
     </div>`;
 }
 
+// ---------- Créditos de una misma persona (renovaciones) ----------
+// Todos los créditos enlazados a la persona del cliente, excepto el
+// indicado: cada uno con su cartera, fecha de desembolso, total (pagado +
+// condonado + saldo, la misma fórmula del estado de cuenta) y su estado
+// (activo / terminó / condonado). Sirve para la sección «Créditos de este
+// cliente» de la Información de la venta y del estado de cuenta, y para el
+// buscador de renovaciones del alta.
+function creditosDePersona(personaId, excluirClientId) {
+  if (!personaId) return [];
+  const rows = db.prepare(`SELECT c.*, p.name AS portfolio_name FROM clients c
+                           JOIN portfolios p ON p.id = c.portfolio_id
+                           WHERE c.persona_id = ? AND c.id != ?
+                           ORDER BY c.fecha_desembolso ASC, c.id ASC`)
+    .all(personaId, excluirClientId || 0);
+  return rows.map(c => {
+    const pagado = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM payments WHERE client_id = ?').get(c.id).t;
+    const condonado = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM condonaciones WHERE client_id = ?').get(c.id).t;
+    return {
+      id: c.id,
+      cartera: c.portfolio_name,
+      portfolio_id: c.portfolio_id,
+      fecha: c.fecha_desembolso,
+      total: pagado + condonado + c.saldo_cents,
+      activo: !c.termino_day_key,
+      estado: !c.termino_day_key ? 'Activo' : c.termino_motivo === 'condonacion' ? 'Condonado' : 'Terminó',
+    };
+  });
+}
+
 // ---------- Información de la venta (panel «Más opciones» de la hoja) ----------
 // Los datos completos del crédito del cliente, como la pantalla de la app
 // de referencia que mostró Víctor: capital, total, interés, cuota, pagos
@@ -452,6 +481,12 @@ function infoVentaHtml(c, s) {
   const estado = !c.termino_day_key ? 'Activo'
     : c.termino_motivo === 'condonacion' ? 'Crédito condonado' : 'Terminó de pagar';
   const fila = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
+  // Si la persona tiene más créditos enlazados (renovaciones), se listan
+  // aquí para que se vea su historial completo en Red Valor.
+  const otrosCreditos = creditosDePersona(c.persona_id, c.id);
+  const seccionCreditos = otrosCreditos.length ? `
+    <div class="info-sub">Créditos de este cliente</div>
+    ${otrosCreditos.map(cr => `<a class="info-credito" href="/cliente/${cr.id}/estado"><span>${esc(cr.cartera)} · ${fmtFechaCorta(cr.fecha)} · Total ${fmtMoney(cr.total)}</span><b>${cr.estado}</b></a>`).join('')}` : '';
   return `<div class="info-venta">
     ${fila('Cliente', esc(c.name))}
     ${fila('Cartera', esc(s.portfolio.name))}
@@ -469,6 +504,7 @@ function infoVentaHtml(c, s) {
     ${c.direccion ? fila('Dirección', esc(c.direccion)) : ''}
     ${c.phone ? fila('WhatsApp', esc(c.phone)) : ''}
     ${c.referencia_nombre ? fila('Referencia', esc(c.referencia_nombre) + (c.referencia_telefono ? ` · ${esc(c.referencia_telefono)}` : '')) : ''}
+    ${seccionCreditos}
   </div>`;
 }
 
@@ -644,10 +680,22 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
     <details class="card">
       <summary><b>Agregar cliente</b></summary>
-      <form method="post" action="/cartera/${portfolio.id}/clientes">
+      <form method="post" action="/cartera/${portfolio.id}/clientes" id="form-alta">
         ${csrfField(req)}
+        <div class="renovacion-box">
+          <label>¿Es una renovación? Busca al cliente ya registrado
+            <input type="search" id="buscar-persona" placeholder="Escribe su nombre o teléfono…" autocomplete="off">
+          </label>
+          <div id="resultados-persona" class="resultados-persona"></div>
+          <div id="persona-elegida" class="persona-elegida" hidden></div>
+          <input type="hidden" name="persona_id" id="persona-id" value="">
+          <p class="muted">La mayoría renueva: si eliges su registro, sus datos se llenan solos y el crédito nuevo queda enlazado a su historial, sin crear un registro doble. Si no aparece, llena el formulario como cliente nuevo.</p>
+        </div>
         <label>Nombre completo<input name="name" required></label>
         <label>Teléfono WhatsApp (opcional)<input name="phone" inputmode="tel"></label>
+        <label>Dirección (opcional)<input name="direccion"></label>
+        <label>Nombre de la referencia (opcional)<input name="referencia_nombre"></label>
+        <label>Teléfono de la referencia (opcional)<input name="referencia_telefono" inputmode="tel"></label>
         <label>Tipo de registro
           <select name="modo" id="modo-cliente">
             <option value="credito">Crédito nuevo (solo monto otorgado)</option>
@@ -665,6 +713,8 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
           <label>Saldo total $<input type="number" name="saldo" step="0.01" min="0" inputmode="decimal"></label>
           <label>Cuota semanal $<input type="number" name="cuota" step="0.01" min="0" inputmode="decimal"></label>
         </div>
+        <div id="aviso-duplicado" class="aviso-duplicado" hidden></div>
+        <input type="hidden" name="confirmado" id="alta-confirmado" value="">
         <button class="btn primary" type="submit">Agregar cliente</button>
       </form>
     </details>`;
@@ -735,6 +785,54 @@ ${agregarClienteHtml}
 });
 
 // ================= Acciones de cliente =================
+// Buscador de personas ya registradas para el alta de una renovación:
+// filtra en vivo por nombre (sin acentos ni mayúsculas) o por teléfono,
+// entre TODAS las carteras. Solo la cuenta maestra: es parte del alta.
+// Cada resultado trae en qué carteras ha estado la persona y si tiene un
+// crédito activo ahora (aviso, no bloqueo: puede ser el caso en que el
+// saldo anterior se descuenta del nuevo desembolso).
+app.get('/api/personas', auth.requireLogin, (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Solo la cuenta maestra.' });
+  const q = normalizarTexto(req.query.q || '');
+  const qTel = String(req.query.q || '').replace(/\D/g, '');
+  if (q.length < 2 && qTel.length < 3) return res.json([]);
+  const personas = db.prepare('SELECT * FROM personas ORDER BY nombre COLLATE NOCASE ASC').all();
+  const salida = [];
+  for (const p of personas) {
+    const coincideNombre = q.length >= 2 && normalizarTexto(p.nombre).includes(q);
+    const coincideTel = qTel.length >= 3 && p.phone && String(p.phone).replace(/\D/g, '').includes(qTel);
+    if (!coincideNombre && !coincideTel) continue;
+    const creditos = creditosDePersona(p.id, 0);
+    const activo = creditos.find(cr => cr.activo);
+    salida.push({
+      id: p.id,
+      nombre: p.nombre,
+      phone: p.phone || '',
+      direccion: p.direccion || '',
+      referencia_nombre: p.referencia_nombre || '',
+      referencia_telefono: p.referencia_telefono || '',
+      tieneFoto: !!p.foto,
+      carteras: [...new Set(creditos.map(cr => cr.cartera))],
+      numCreditos: creditos.length,
+      activoEn: activo ? activo.cartera : null,
+    });
+    if (salida.length >= 15) break;
+  }
+  res.json(salida);
+});
+// Foto de una persona registrada (la misma que trae su crédito más
+// reciente), para mostrarla al elegirla en el buscador de renovaciones.
+app.get('/persona/:id/foto', auth.requireLogin, (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const p = db.prepare('SELECT * FROM personas WHERE id = ?').get(Number(req.params.id));
+  if (!p || !p.foto) return res.status(404).send('Sin foto');
+  const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(p.foto);
+  if (!m) return res.status(404).send('Sin foto');
+  res.set('Content-Type', m[1]);
+  res.set('Cache-Control', 'private, max-age=300');
+  res.send(Buffer.from(m[2], 'base64'));
+});
+
 app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
@@ -757,21 +855,59 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     const c = creditoDesdeMonto(monto);
     data = { fecha: req.body.fecha || todayKey(), cuotas: c.cuotas, saldo: c.saldoCents, cuota: c.cuotaCents, monto };
   }
-  const infoAlta = db.prepare(`INSERT INTO clients (portfolio_id, name, phone, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(portfolio.id, String(name).trim(), String(phone || '').trim() || null, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, todayKey());
-  // Un crédito nuevo otorgado también es un desembolso: se registra en
-  // disbursements para que cuente en «Desembolsado hoy», en el apartado de
-  // desembolsos de la cartera y en el corte del día. El modo «lista» no
-  // trae monto otorgado (es una carga de datos, no un desembolso) y no
-  // genera registro.
-  if (data.monto) {
-    db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, datetime('now'))`)
-      .run(Number(infoAlta.lastInsertRowid), portfolio.id, data.fecha, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
-  }
-  logActividad(req.user, 'Agregó un cliente', `${String(name).trim()} (${portfolio.name})`, { portfolioId: portfolio.id });
-  res.redirect(back(`/cartera/${portfolio.id}`, { msg: `Cliente agregado: ${String(name).trim()}` }));
+  // Persona del cliente: si el alta eligió un registro existente en el
+  // buscador de renovaciones, el crédito nuevo queda ENLAZADO a esa
+  // persona (y hereda su foto); si no, se crea la persona con los datos
+  // capturados. Así los créditos de una misma persona se ven juntos en su
+  // historial y no se duplica su registro por un error de dedo.
+  const nombreAlta = String(name).trim();
+  const telAlta = String(phone || '').trim() || null;
+  const dirAlta = String(req.body.direccion || '').trim() || null;
+  const refNomAlta = String(req.body.referencia_nombre || '').trim() || null;
+  const refTelAlta = String(req.body.referencia_telefono || '').trim() || null;
+  const personaElegida = Number(req.body.persona_id) || null;
+  let nuevoClienteId = null;
+  let esRenovacion = false;
+  db.tx(() => {
+    let personaId = null;
+    let fotoAlta = null;
+    const persona = personaElegida
+      ? db.prepare('SELECT * FROM personas WHERE id = ?').get(personaElegida)
+      : null;
+    if (persona) {
+      personaId = persona.id;
+      esRenovacion = true;
+      fotoAlta = persona.foto || null;
+      // El registro de la persona se refresca con los datos capturados en
+      // esta alta cuando traen algo (el buscador mostrará lo más nuevo).
+      db.prepare(`UPDATE personas SET phone = COALESCE(?, phone), direccion = COALESCE(?, direccion),
+                  referencia_nombre = COALESCE(?, referencia_nombre), referencia_telefono = COALESCE(?, referencia_telefono)
+                  WHERE id = ?`)
+        .run(telAlta, dirAlta, refNomAlta, refTelAlta, persona.id);
+    } else {
+      const r = db.prepare(`INSERT INTO personas (nombre, phone, direccion, referencia_nombre, referencia_telefono, foto, created_at)
+                            VALUES (?, ?, ?, ?, ?, NULL, ?)`)
+        .run(nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, todayKey());
+      personaId = Number(r.lastInsertRowid);
+    }
+    const infoAlta = db.prepare(`INSERT INTO clients (portfolio_id, name, phone, direccion, referencia_nombre, referencia_telefono, foto, persona_id, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(portfolio.id, nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, fotoAlta, personaId, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, todayKey());
+    nuevoClienteId = Number(infoAlta.lastInsertRowid);
+    // Un crédito nuevo otorgado también es un desembolso: se registra en
+    // disbursements para que cuente en «Desembolsado hoy», en el apartado
+    // de desembolsos de la cartera y en el corte del día. El modo «lista»
+    // no trae monto otorgado (es una carga de datos, no un desembolso) y
+    // no genera registro.
+    if (data.monto) {
+      db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, datetime('now'))`)
+        .run(nuevoClienteId, portfolio.id, data.fecha, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
+    }
+  });
+  logActividad(req.user, esRenovacion ? 'Agregó un cliente (renovación)' : 'Agregó un cliente',
+    `${nombreAlta} (${portfolio.name})${esRenovacion ? ' — enlazado a su registro anterior' : ''}`, { portfolioId: portfolio.id });
+  res.redirect(back(`/cartera/${portfolio.id}`, { msg: esRenovacion ? `Cliente agregado (renovación): ${nombreAlta}` : `Cliente agregado: ${nombreAlta}` }));
 });
 
 app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
@@ -1945,6 +2081,9 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       ? { cls: 'obs', label: 'En observación', detalle: '1 falta en 30 días' }
       : { cls: 'atencion', label: 'Requiere atención', detalle: `${faltas30} faltas en 30 días` };
   const conUbicacion = pagos.filter(p => p.lat && p.lng).length;
+  // Otros créditos de la misma persona (renovaciones enlazadas): se
+  // muestran para que se vea el historial completo de la persona.
+  const otrosCreditos = creditosDePersona(c.persona_id, c.id);
   // Historial en línea de tiempo, lo más reciente primero: pagos (con su
   // forma de pago), días sin pago y redesembolsos.
   const eventos = [];
@@ -2024,6 +2163,15 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
         <a class="btn" target="_blank" rel="noopener" href="${waLink(c.phone, estadoTexto(c.id))}">Enviar en texto por WhatsApp</a>
       </div>
     </div>
+    ${otrosCreditos.length ? `<div class="card">
+      <h2>Créditos de este cliente</h2>
+      <p class="muted">Esta persona tiene ${otrosCreditos.length + 1} créditos registrados en Red Valor; este es uno de ellos.</p>
+      ${otrosCreditos.map(cr => `<div class="credito-row">
+        <div><b>${esc(cr.cartera)}</b> · Desembolso ${fmtFechaCorta(cr.fecha)} · Total ${fmtMoney(cr.total)}<br>
+        <span class="chip ${cr.activo ? 'warn' : cr.estado === 'Condonado' ? 'neutral' : 'ok'}">${cr.estado}</span></div>
+        <a class="btn small" href="/cliente/${cr.id}/estado">Ver estado</a>
+      </div>`).join('')}
+    </div>` : ''}
     <div class="hist-head"><h2>Historial</h2><span class="hist-count">${eventos.length}</span></div>
     ${eventos.length ? `<div class="timeline">${eventos.map(itemHtml).join('')}</div>` : '<p class="muted">Sin movimientos registrados en la aplicación.</p>'}
   `));

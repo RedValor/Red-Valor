@@ -278,6 +278,55 @@ CREATE TABLE IF NOT EXISTS mora_semanal (
 );
 `);
 
+// Personas (Víctor, 2026-12-01): la mayoría de los clientes nuevos son
+// RENOVACIONES — la misma persona ya registrada en alguna cartera. Para no
+// crear registros dobles por un error de dedo y para que los créditos de
+// una misma persona queden enlazados, cada cliente pertenece a una
+// «persona» con sus datos de contacto. La migración le crea a cada cliente
+// actual SU propia persona con sus datos tal cual están, sin fusionar a
+// nadie automáticamente (dos personas distintas pueden llamarse igual);
+// el enlace entre créditos de una misma persona se hace cuando Víctor
+// elige el registro existente en el alta de una renovación.
+db.exec(`
+CREATE TABLE IF NOT EXISTS personas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nombre TEXT NOT NULL,
+  phone TEXT,
+  direccion TEXT,
+  referencia_nombre TEXT,
+  referencia_telefono TEXT,
+  foto TEXT,
+  created_at TEXT
+);
+`);
+{
+  const ccols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
+  if (!ccols.includes('persona_id')) {
+    db.exec('ALTER TABLE clients ADD COLUMN persona_id INTEGER REFERENCES personas(id)');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_clients_persona ON clients (persona_id)');
+  // Relleno inicial (idempotente): solo los clientes que aún no tienen
+  // persona. Si el proceso se interrumpiera a la mitad, al siguiente
+  // arranque se completa lo que falte.
+  const sinPersona = db.prepare('SELECT * FROM clients WHERE persona_id IS NULL').all();
+  if (sinPersona.length) {
+    const insPersona = db.prepare(`INSERT INTO personas (nombre, phone, direccion, referencia_nombre, referencia_telefono, foto, created_at)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?)`);
+    const updCliente = db.prepare('UPDATE clients SET persona_id = ? WHERE id = ?');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const c of sinPersona) {
+        const r = insPersona.run(c.name, c.phone, c.direccion, c.referencia_nombre, c.referencia_telefono, c.foto, c.created_at || c.fecha_desembolso);
+        updCliente.run(Number(r.lastInsertRowid), c.id);
+      }
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+}
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

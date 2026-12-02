@@ -574,3 +574,24 @@ details.card summary { cursor: pointer; }
 .condonar-form { display: block; }
 .tl-node.condonacion { background: #2a7f8f; }
 .tl-monto.cond { color: #2a7f8f; }
+
+/* ----- Renovaciones: buscador de personas en el alta (2026-12-01) ----- */
+.renovacion-box { background: #eef4fb; border: 1px solid #c9d9ee; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.renovacion-box .muted { margin: 6px 0 0; font-size: .85rem; }
+.resultados-persona { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.persona-resultado { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; padding: 9px 11px; border: 1.5px solid var(--border, #ccd4dd); border-radius: 10px; background: #fff; cursor: pointer; font-family: inherit; }
+.persona-resultado:active { border-color: var(--navy); background: #eaf1f9; }
+.pr-nombre { font-weight: 700; font-size: .98rem; color: var(--text); }
+.pr-detalle { font-size: .85rem; color: var(--muted); }
+.persona-elegida { margin-top: 8px; background: #e2f3e8; border: 1px solid #bfe3cc; border-radius: 10px; padding: 9px 11px; }
+.persona-elegida-txt { font-size: .95rem; margin-bottom: 6px; }
+.persona-alerta { background: #fdf0d3; border: 1px solid #ecd28a; color: #7a5b00; border-radius: 8px; padding: 7px 9px; font-size: .88rem; margin-bottom: 8px; }
+.aviso-duplicado { background: #fdf0d3; border: 1px solid #ecd28a; color: #7a5b00; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.aviso-duplicado p { margin: 0 0 8px; font-size: .93rem; }
+.aviso-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.info-sub { font-weight: 800; color: var(--navy); font-size: .95rem; margin: 14px 4px 2px; }
+.info-credito { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 9px 4px; border-bottom: 1px solid var(--border); font-size: .95rem; color: var(--text); text-decoration: none; }
+.info-credito span { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.info-credito b { text-align: right; flex: none; }
+.credito-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.credito-row:last-child { border-bottom: none; }

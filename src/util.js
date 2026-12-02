@@ -84,6 +84,17 @@ function weekEndKey(ymd) {
   return addDaysKey(weekStartKey(ymd), 6);
 }
 
+// ---------- Texto ----------
+// Normaliza un nombre para comparar y buscar: minúsculas, sin acentos y
+// con los espacios colapsados. Sirve para que «María López» y «maria
+// lopez» se encuentren como la misma persona en el buscador de
+// renovaciones y en el aviso de posible registro doble.
+function normalizarTexto(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
 // ---------- HTML ----------
 function esc(s) {
   return String(s === null || s === undefined ? '' : s)
@@ -113,4 +124,4 @@ function metodoPagoLabel(m) {
   return m === 'transferencia' ? 'Transferencia' : 'Efectivo';
 }
 
-module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel };
+module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel, normalizarTexto };

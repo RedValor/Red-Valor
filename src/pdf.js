@@ -123,13 +123,14 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   if (stats.desembolsos.length) fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
 
   if (stats.condonaciones && stats.condonaciones.length) {
-    // Sección informativa: la condonación baja la deuda pero ese dinero
-    // nunca entró; no suma a lo recaudado ni a la caja.
-    seccion(doc, `Condonaciones de hoy (${stats.condonaciones.length})`);
+    // Apartado propio de las condonaciones del día: bajan la deuda del
+    // cliente pero ese dinero nunca entró a la caja.
+    seccion(doc, `Condonaciones (${stats.condonaciones.length})`);
     for (const cd of stats.condonaciones) {
       fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
     }
-    fila(doc, 'Total condonado (no es dinero en caja)', fmtMoney(stats.condonadoCents || 0));
+    fila(doc, 'Total condonado', fmtMoney(stats.condonadoCents || 0));
+    nota(doc, 'No es dinero en caja: no suma a lo recaudado ni al saldo de caja.');
   }
 
   if (stats.cuadre && stats.cuadre.manuales.length) {

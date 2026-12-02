@@ -213,6 +213,9 @@ details.card summary { cursor: pointer; }
 .cc-status.nopago { background: #fbe9e7; color: var(--bad); }
 .cc-status.desembolso { background: var(--navy); color: #fff; }
 .cc-status.pendiente { background: #fff4d6; color: #7a5b00; border: 1px dashed #d9a400; }
+.cc-status.condonada { background: #2a7f8f; color: #fff; }
+.cc-leyenda { margin: 8px 0 0; text-align: center; font-size: .85rem; color: var(--muted); }
+.cc-cond-nota { margin-top: 8px; text-align: center; font-size: .88rem; font-weight: 600; color: #2a7f8f; }
 /* Barra del modo sin conexión: avisa registros guardados por enviar. */
 .offline-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1200; background: #263238; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: .95rem; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 92vw; text-align: center; cursor: pointer; }
 /* Selector de forma de pago (efectivo / transferencia) en la hoja del cliente. */

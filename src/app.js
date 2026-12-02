@@ -246,10 +246,18 @@ function clienteCardHtml(req, c, s) {
   const totalPagadoHoy = pagosHoy.reduce((a, p) => a + p.amount_cents, 0);
   const marca = s.marcas.find(m => m.client_id === c.id);
   const desembolsoHoy = s.desembolsos.find(d => d.client_id === c.id);
+  // Condonaciones de hoy de este cliente (vienen en s.condonaciones). Si la
+  // de hoy lo dejó en $0, la venta quedó condonada: su tarjeta se queda
+  // visible en la lista de hoy con la leyenda de «Venta condonada» y sale
+  // de la lista al cerrar el día, como cualquier terminado (ver la ruta de
+  // la cartera). Si la condonación fue parcial, solo va una nota discreta.
+  const condonadoHoyCents = (s.condonaciones || []).filter(cd => cd.client_id === c.id).reduce((a, cd) => a + cd.amount_cents, 0);
+  const condonadaHoy = c.termino_day_key === day && c.termino_motivo === 'condonacion';
   // Estado de hoy para los filtros: pagó / no pagó / desembolsó / sin registrar.
   let status = 'sin-registrar';
   if (pagosHoy.length) status = 'pagado';
   else if (marca) status = marca.reason === 'sin_pago' ? 'nopago' : 'desembolso';
+  if (condonadaHoy) status = 'condonado';
   // Progreso del crédito: todos los créditos de Red Valor son a 8 cuotas.
   const totalCredito = c.cuota_cents * 8;
   const pagadoTotal = Math.max(0, totalCredito - c.saldo_cents);
@@ -266,10 +274,22 @@ function clienteCardHtml(req, c, s) {
   const reciboLinks = pagosHoy.map(p =>
     `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>${(p.saldo_antes_cents != null || !p.applied) && !s.cerrado ? ` <form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago? El saldo del cliente se regresa a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''}`
   ).join(' ');
+  // En la tarjeta del condonado de hoy, los recibos se quedan solo de
+  // consulta: quitar un pago de un crédito ya condonado desacomodaría el
+  // saldo que la condonación dejó en $0.
+  const reciboLinksVista = pagosHoy.map(p => `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>`).join(' ');
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
   else if (marca && marca.reason === 'sin_pago') statusBar = '<div class="cc-status nopago">✕ No dio pago</div>';
   else if (marca && marca.reason === 'nuevo_desembolso') statusBar = `<div class="cc-status desembolso">Desembolsó de nuevo${desembolsoHoy ? ': ' + fmtMoney(desembolsoHoy.monto_cents) : ''}</div>`;
+  // Barra de la venta condonada (manda sobre las demás) y nota discreta de
+  // condonación parcial de hoy, bajo la barra de estado del día.
+  let condNota = '';
+  if (condonadaHoy) {
+    statusBar = `<div class="cc-status condonada">💙 Venta condonada · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`;
+  } else if (condonadoHoyCents > 0) {
+    condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
+  }
   return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
@@ -295,8 +315,9 @@ function clienteCardHtml(req, c, s) {
       </div>
       <div class="progress cc-progress"><div class="fill" style="width:${(progreso / 8 * 100).toFixed(1)}%"></div></div>
       <p class="cc-progress-txt">Progreso: <b>${progresoTxt}/8</b> (${pctProgreso}%) · Pagado: <b>${fmtMoney(pagadoTotal)}</b></p>
-      <div class="cc-tap">Toca la tarjeta para registrar el pago u otras opciones</div>
+      <div class="cc-tap">${condonadaHoy ? 'Toca la tarjeta para ver sus opciones' : 'Toca la tarjeta para registrar el pago u otras opciones'}</div>
       ${statusBar}
+      ${condNota}
       <div class="sheet-data" hidden>
         <div class="sheet-view sheet-view-pago" hidden>
         <form method="post" action="/cliente/${c.id}/pago" class="pay-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
@@ -374,10 +395,10 @@ function clienteCardHtml(req, c, s) {
         </form>
         </div>
         <div class="sheet-view sheet-view-opciones">
-        <button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
+        ${condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
-          : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}
-        ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${reciboLinks}</div>` : ''}
+          : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}`}
+        ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${condonadaHoy ? reciboLinksVista : reciboLinks}</div>` : ''}
         <a class="sheet-opt" href="/cliente/${c.id}/estado">Estado de cuenta</a>
         <a class="sheet-opt" href="/cliente/${c.id}/editar">Editar</a>
         ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
@@ -670,6 +691,14 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   // La lista se muestra completa: el buscador y los filtros de estado de hoy
   // trabajan en el navegador sobre las tarjetas (ver public/app.js).
   const activos = s.activosAhora;
+  // Los condonados de hoy (saldo $0 por una condonación total de hoy) se
+  // quedan visibles en la lista mientras el día está abierto, con su
+  // leyenda de «Venta condonada» (Víctor, 2026-12-01). Al cerrar el día
+  // salen de la lista y quedan solo en «Ya terminaron», como cualquier
+  // terminado; su estado de cuenta sigue accesible desde ahí.
+  const condonadosHoy = s.cerrado ? [] : s.terminadosHoy.filter(c => c.termino_motivo === 'condonacion');
+  const idsCondonadosHoy = new Set(condonadosHoy.map(c => c.id));
+  const listaClientes = activos.concat(condonadosHoy);
   const idsPagaron = new Set(s.pagos.map(p => p.client_id));
   const nPagaron = activos.filter(c => idsPagaron.has(c.id)).length;
   const nNoPagaron = s.sinPago.length;
@@ -718,9 +747,12 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <button class="btn primary" type="submit">Agregar cliente</button>
       </form>
     </details>`;
-  const terminadosHtml = s.terminados.length ? `
+  // Los condonados de hoy no se repiten aquí: mientras el día está abierto
+  // van en la lista principal con su leyenda (ver listaClientes).
+  const terminadosLista = s.terminados.filter(c => !idsCondonadosHoy.has(c.id));
+  const terminadosHtml = terminadosLista.length ? `
     <h2>Ya terminaron</h2>
-    ${s.terminados.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
+    ${terminadosLista.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/">← Carteras</a></p>
@@ -751,13 +783,13 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
 ${agregarClienteHtml}
 
-    <h2>Clientes (${activos.length})</h2>
+    <h2>Clientes (${listaClientes.length})</h2>
     <div class="sticky-tools">
       <div class="cc-search">
         <input type="search" id="buscar-cliente" placeholder="Buscar cliente..." value="${esc(req.query.q || '')}" autocomplete="off">
       </div>
       <div class="chips-row" id="chips-filtro">
-        <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${activos.length}</b></button>
+        <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${listaClientes.length}</b></button>
         <button type="button" class="fchip nuevo" data-filter="nuevos">Nuevos <b data-count="nuevos">${nNuevos}</b></button>
         <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
         <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
@@ -766,7 +798,7 @@ ${agregarClienteHtml}
       </div>
     </div>
     <div id="lista-clientes">
-    ${activos.map(c => clienteCardHtml(req, c, s)).join('') || '<p class="muted">Sin clientes.</p>'}
+    ${listaClientes.map(c => clienteCardHtml(req, c, s)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
     ${terminadosHtml}
@@ -1635,10 +1667,10 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <p><b>Total desembolsado: ${fmtMoney(s.desembolsado)}</b></p>
     </div>
     ${s.condonaciones.length ? `<div class="card">
-      <h2>Condonaciones de hoy (${s.condonaciones.length})</h2>
+      <h2>Condonaciones (${s.condonaciones.length})</h2>
       ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}
-      <p><b>Condonaciones de hoy: ${fmtMoney(s.condonadoCents)} (no es dinero en caja)</b></p>
-      <p class="muted">La condonación solo baja la deuda del cliente: ese dinero nunca entró, así que no suma a lo recaudado ni al saldo de caja.</p>
+      <p><b>Total condonado: ${fmtMoney(s.condonadoCents)}</b></p>
+      <p class="muted">No es dinero en caja: no suma a lo recaudado ni al saldo de caja. La condonación solo baja la deuda del cliente; ese dinero nunca entró.</p>
     </div>` : ''}
     <div class="card">
       <h2>Cuadre de caja</h2>

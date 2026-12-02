@@ -381,16 +381,6 @@ function clienteCardHtml(req, c, s) {
         <a class="sheet-opt" href="/cliente/${c.id}/estado">Estado de cuenta</a>
         <a class="sheet-opt" href="/cliente/${c.id}/editar">Editar</a>
         ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
-        ${req.user.role === 'admin' ? `<details class="inline-details sheet-details">
-          <summary class="sheet-opt">Desembolsó de nuevo</summary>
-          <form method="post" action="/cliente/${c.id}/desembolso" class="subform">
-            ${csrfField(req)}
-            <label>Monto otorgado $<input type="number" name="monto" step="0.01" min="0" required inputmode="decimal" class="monto-credito"></label>
-            <label>Fecha de desembolso<input type="date" name="fecha" value="${day}" required></label>
-            <p class="muted calc-preview">Interés fijo 44% a 8 cuotas: saldo = monto × 1.44, cuota = saldo ÷ 8.</p>
-            <button class="btn warn" type="submit">Registrar nuevo crédito</button>
-          </form>
-        </details>` : ''}
         <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
         <div class="sheet-view sheet-view-mas" hidden>

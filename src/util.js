@@ -48,6 +48,15 @@ function fmtHora(tsUtc) {
   if (isNaN(d)) return '';
   return new Intl.DateTimeFormat('es-MX', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(d);
 }
+function fmtFechaHora(tsUtc) {
+  // Fecha y hora local (Chihuahua) de una marca guardada en UTC.
+  if (!tsUtc) return '';
+  const d = new Date(String(tsUtc).replace(' ', 'T') + 'Z');
+  if (isNaN(d)) return '';
+  const fecha = new Intl.DateTimeFormat('es-MX', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+  const hora = new Intl.DateTimeFormat('es-MX', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  return `${fecha} ${hora}`;
+}
 
 // ---------- Semanas (lunes a domingo) ----------
 function parseKey(ymd) {
@@ -104,4 +113,4 @@ function metodoPagoLabel(m) {
   return m === 'transferencia' ? 'Transferencia' : 'Efectivo';
 }
 
-module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel };
+module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel };

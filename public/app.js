@@ -243,7 +243,7 @@
   function pedirUbicacion() {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(function (pos) {
-      geoCache = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
+      geoCache = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy || null, t: Date.now() };
     }, function () {}, { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 });
   }
   pedirUbicacion();
@@ -253,6 +253,7 @@
   var sheetOverlay = document.getElementById('sheet-overlay');
   function cerrarHojaCliente() {
     if (!sheetEl) return;
+    salirVistaPago();
     sheetEl.hidden = true;
     if (sheetOverlay) sheetOverlay.hidden = true;
     document.body.classList.remove('sheet-open');
@@ -271,6 +272,16 @@
     var clon = data.cloneNode(true);
     clon.hidden = false;
     body.appendChild(clon);
+    // La hoja siempre abre en la vista de opciones, con su encabezado normal.
+    sheetEl.classList.remove('pago-mode');
+    sheetEl.removeAttribute('data-titulo-opciones');
+    sheetEl.removeAttribute('data-sub-opciones');
+    var back0 = document.getElementById('sheet-back');
+    var save0 = document.getElementById('sheet-save');
+    var close0 = document.getElementById('sheet-close');
+    if (back0) back0.hidden = true;
+    if (save0) save0.hidden = true;
+    if (close0) close0.hidden = false;
     sheetEl.hidden = false;
     if (sheetOverlay) sheetOverlay.hidden = false;
     document.body.classList.add('sheet-open');
@@ -288,6 +299,156 @@
     if (btnCerrarHoja) btnCerrarHoja.addEventListener('click', cerrarHojaCliente);
     if (btnCancelarHoja) btnCancelarHoja.addEventListener('click', cerrarHojaCliente);
     if (sheetOverlay) sheetOverlay.addEventListener('click', cerrarHojaCliente);
+  }
+
+  // ---------- Vista «Nuevo pago» dentro de la hoja del cliente ----------
+  // La hoja abre en la vista de opciones; «Registrar pago» la convierte en
+  // una pantalla completa y limpia (como la app de referencia que mostró
+  // Víctor): resumen del crédito, tipo de pago, pago total, adelantar
+  // cuotas con botones − / +, valor, fecha, descripción y estado del GPS.
+  // El formulario es el mismo de siempre (mismas clases y campos), así que
+  // el registro en vivo, el GPS y el modo sin conexión no cambian.
+  function hojaPagoForm() {
+    var body = document.getElementById('sheet-body');
+    return body ? body.querySelector('.pay-form') : null;
+  }
+  function pintarGpsEstado(form) {
+    if (!form) return;
+    var el = form.querySelector('.gps-estado');
+    if (!el) return;
+    if (geoCache) {
+      el.textContent = '✅ Ubicación GPS lista' + (geoCache.acc ? ' (±' + Math.round(geoCache.acc) + ' m de precisión)' : '');
+    } else {
+      el.textContent = 'Buscando ubicación… se guardará con el pago si el celular la comparte.';
+      pedirUbicacion();
+      setTimeout(function () { if (geoCache) pintarGpsEstado(form); }, 2600);
+    }
+  }
+  function sincronizarStepper(form, n) {
+    var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
+    var saldo = Number(form.getAttribute('data-saldo-cents')) || 0;
+    if (!cuota) return;
+    var maxN = Math.max(1, Math.ceil(saldo / cuota));
+    n = Math.min(maxN, Math.max(1, n || 1));
+    var monto = Math.min(n * cuota, saldo);
+    var inp = form.querySelector('.pago-monto');
+    if (inp) inp.value = (monto / 100).toFixed(2);
+    var nEl = form.querySelector('[data-step-n]');
+    if (nEl) nEl.textContent = n;
+    var uEl = form.querySelector('.step-u');
+    if (uEl) uEl.textContent = n === 1 ? 'CUOTA' : 'CUOTAS';
+    var tEl = form.querySelector('[data-step-total]');
+    if (tEl) tEl.textContent = n + ' × ' + fmtCents(cuota) + ' = ' + fmtCents(monto);
+    var tg = form.querySelector('.pago-total-toggle');
+    if (tg) tg.checked = monto >= saldo;
+    form.setAttribute('data-n-cuotas', n);
+  }
+  function entrarVistaPago() {
+    var form = hojaPagoForm();
+    if (!form || !sheetEl) return;
+    var body = document.getElementById('sheet-body');
+    var vPago = body.querySelector('.sheet-view-pago');
+    var vOp = body.querySelector('.sheet-view-opciones');
+    if (vPago) vPago.hidden = false;
+    if (vOp) vOp.hidden = true;
+    sheetEl.classList.add('pago-mode');
+    sheetEl.scrollTop = 0;
+    var titulo = document.getElementById('sheet-title');
+    var sub = document.getElementById('sheet-sub');
+    if (titulo && !sheetEl.getAttribute('data-titulo-opciones')) {
+      sheetEl.setAttribute('data-titulo-opciones', titulo.textContent || '');
+      sheetEl.setAttribute('data-sub-opciones', sub ? sub.textContent || '' : '');
+    }
+    if (titulo) titulo.textContent = 'Nuevo pago';
+    if (sub) sub.textContent = sheetEl.getAttribute('data-titulo-opciones') || '';
+    var back = document.getElementById('sheet-back');
+    var save = document.getElementById('sheet-save');
+    var close = document.getElementById('sheet-close');
+    if (back) back.hidden = false;
+    if (save) save.hidden = false;
+    if (close) close.hidden = true;
+    sincronizarStepper(form, Number(form.getAttribute('data-n-cuotas')) || 1);
+    pintarGpsEstado(form);
+  }
+  function salirVistaPago() {
+    if (!sheetEl) return;
+    var body = document.getElementById('sheet-body');
+    if (body) {
+      var vPago = body.querySelector('.sheet-view-pago');
+      var vOp = body.querySelector('.sheet-view-opciones');
+      if (vPago) vPago.hidden = true;
+      if (vOp) vOp.hidden = false;
+    }
+    sheetEl.classList.remove('pago-mode');
+    var titulo = document.getElementById('sheet-title');
+    var sub = document.getElementById('sheet-sub');
+    if (titulo && sheetEl.getAttribute('data-titulo-opciones')) titulo.textContent = sheetEl.getAttribute('data-titulo-opciones');
+    if (sub && sheetEl.getAttribute('data-titulo-opciones')) sub.textContent = sheetEl.getAttribute('data-sub-opciones') || '';
+    var back = document.getElementById('sheet-back');
+    var save = document.getElementById('sheet-save');
+    var close = document.getElementById('sheet-close');
+    if (back) back.hidden = true;
+    if (save) save.hidden = true;
+    if (close) close.hidden = false;
+  }
+  var btnBackHoja = document.getElementById('sheet-back');
+  if (btnBackHoja) btnBackHoja.addEventListener('click', salirVistaPago);
+  var btnSaveHoja = document.getElementById('sheet-save');
+  if (btnSaveHoja) btnSaveHoja.addEventListener('click', function () {
+    var form = hojaPagoForm();
+    if (!form) return;
+    var btn = form.querySelector('.pago-guardar');
+    if (btn) btn.click();
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('.abrir-pago')) { entrarVistaPago(); return; }
+    var step = e.target.closest('.step-btn');
+    if (step) {
+      var form = step.closest('.pay-form');
+      if (form) sincronizarStepper(form, (Number(form.getAttribute('data-n-cuotas')) || 1) + Number(step.getAttribute('data-step')));
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var tg = e.target;
+    if (!tg.classList || !tg.classList.contains('pago-total-toggle')) return;
+    var form = tg.closest('.pay-form');
+    if (!form) return;
+    if (tg.checked) {
+      var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
+      var saldo = Number(form.getAttribute('data-saldo-cents')) || 0;
+      sincronizarStepper(form, cuota ? Math.max(1, Math.ceil(saldo / cuota)) : 1);
+    } else {
+      sincronizarStepper(form, 1);
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var inp = e.target;
+    if (!inp.classList || !inp.classList.contains('pago-monto')) return;
+    var form = inp.closest('.pay-form');
+    if (!form) return;
+    var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
+    var saldo = Number(form.getAttribute('data-saldo-cents')) || 0;
+    var cents = Math.round(parseFloat(inp.value || '0') * 100) || 0;
+    var n = cuota ? Math.min(Math.max(1, Math.ceil(saldo / cuota)), Math.max(1, Math.round(cents / cuota))) : 1;
+    form.setAttribute('data-n-cuotas', n);
+    var nEl = form.querySelector('[data-step-n]');
+    if (nEl) nEl.textContent = n;
+    var uEl = form.querySelector('.step-u');
+    if (uEl) uEl.textContent = n === 1 ? 'CUOTA' : 'CUOTAS';
+    var tEl = form.querySelector('[data-step-total]');
+    if (tEl) tEl.textContent = 'Valor escrito a mano: ' + fmtCents(cents);
+    var tg2 = form.querySelector('.pago-total-toggle');
+    if (tg2) tg2.checked = cents >= saldo && cents > 0;
+  });
+
+  // ---------- Formulario de nuevo movimiento (pantalla completa) ----------
+  var movAdd = document.getElementById('mov-add');
+  var movOverlay = document.getElementById('mov-overlay');
+  if (movAdd && movOverlay) {
+    movAdd.addEventListener('click', function () { movOverlay.hidden = false; document.body.classList.add('sheet-open'); });
+    var movCancel = document.getElementById('mov-cancel');
+    if (movCancel) movCancel.addEventListener('click', function () { movOverlay.hidden = true; document.body.classList.remove('sheet-open'); });
   }
 
   // ---------- Guardar la ubicación del cliente (formulario de Editar) ----------
@@ -358,9 +519,8 @@
     if (!submitter) {
       // Envío con Enter: si hay cantidad escrita se registra esa; si no, cuota completa.
       var montoInput = form.querySelector('input[name="monto"]');
-      submitter = (montoInput && montoInput.value.trim() !== '')
-        ? form.querySelector('button[value="monto"]')
-        : form.querySelector('button[value="cuota"]');
+      submitter = form.querySelector('button[value="monto"]')
+        || form.querySelector('button[value="cuota"]');
     }
     var latInput = form.querySelector('.pago-lat');
     var lngInput = form.querySelector('.pago-lng');

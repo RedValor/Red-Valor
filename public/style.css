@@ -428,3 +428,118 @@ details.card summary { cursor: pointer; }
 .gm-barra { width: 100%; background: #7fb0e6; border-radius: 8px 8px 0 0; }
 .gm-barra.cierre { background: var(--navy); }
 .gm-sem { color: var(--muted); font-size: .78rem; text-align: center; margin-top: 5px; line-height: 1.25; }
+
+/* ============ Pantallas limpias tipo la app de referencia (Víctor, 2026-12-01) ============
+   Movimientos con balance e ingresos/egresos, formulario de nuevo
+   movimiento en pantalla completa y «Nuevo pago» en pantalla completa,
+   todo en los colores de Red Valor (azul marino, blanco, verde y rojo). */
+
+/* ----- Hoja del cliente en modo pago: pantalla completa ----- */
+.sheet.pago-mode { top: 0; max-height: none; height: 100dvh; border-radius: 0; animation: none; }
+.sheet.pago-mode .sheet-cancel { display: none; }
+.sheet-head { align-items: center; }
+.sheet-titles { flex: 1; min-width: 0; }
+.sheet-head-btn { background: none; border: none; color: var(--navy2); font-size: 1rem; font-weight: 700; cursor: pointer; padding: 6px 4px; font-family: inherit; white-space: nowrap; }
+.sheet-save { background: none; border: none; color: var(--navy); font-size: 1rem; font-weight: 800; cursor: pointer; padding: 6px 4px; font-family: inherit; white-space: nowrap; }
+.sheet-view-opciones .abrir-pago { margin: 6px 0 4px; }
+.sheet-view-pago .sheet-pay { border: none; padding: 0; }
+
+/* ----- Resumen del crédito arriba del formulario de pago ----- */
+.pago-resumen { display: flex; flex-wrap: wrap; gap: 6px 14px; background: #eef3f9; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.pago-resumen div { display: flex; gap: 6px; align-items: baseline; }
+.pago-resumen span { color: var(--navy2); font-size: .85rem; }
+.pago-resumen b { color: var(--navy); font-size: .95rem; }
+
+/* ----- Tarjetas de campo (formularios de pago y de movimiento) ----- */
+.campo-card { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(13, 43, 82, .05); }
+.campo-ico { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+.campo-main { flex: 1; min-width: 0; }
+.campo-label { color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
+.campo-titulo { font-weight: 700; font-size: 1rem; }
+.campo-ayuda { color: var(--muted); font-size: .88rem; margin-top: 4px; line-height: 1.35; }
+.campo-valor { font-weight: 700; font-size: 1.02rem; }
+.campo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.campo-input { width: 100%; box-sizing: border-box; border: none; background: transparent; font-size: 1.15rem; font-weight: 600; color: var(--text); padding: 2px 0; font-family: inherit; }
+.campo-input:focus { outline: none; }
+.campo-card:focus-within { border-color: var(--navy2); }
+.campo-card .sheet-metodo { margin-top: 2px; }
+.pago-guardar { margin-top: 2px; }
+
+/* ----- Interruptor (pago total de la deuda) ----- */
+.switch { position: relative; display: inline-block; width: 52px; height: 30px; flex: 0 0 52px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; background: #ccd4dd; border-radius: 999px; transition: .18s; cursor: pointer; }
+.switch span::before { content: ''; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .18s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.switch input:checked + span { background: var(--ok); }
+.switch input:checked + span::before { transform: translateX(22px); }
+
+/* ----- Stepper de adelantar cuotas ----- */
+.campo-card.adelantar { background: #f6f0f0; border-color: #e5d5d5; }
+.stepper { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 12px; }
+.step-btn { width: 52px; height: 52px; border: none; border-radius: 14px; background: #d8c8c8; color: #fff; font-size: 1.7rem; font-weight: 800; cursor: pointer; font-family: inherit; line-height: 1; }
+.step-btn.mas { background: var(--navy); }
+.step-btn:active { transform: scale(.95); }
+.step-centro { text-align: center; min-width: 74px; }
+.step-n { font-size: 1.9rem; font-weight: 800; line-height: 1; }
+.step-u { color: var(--muted); font-size: .8rem; letter-spacing: .06em; margin-top: 3px; }
+.step-total { text-align: center; margin-top: 10px; color: var(--muted); font-size: .95rem; }
+.step-total b, .step-total { font-variant-numeric: tabular-nums; }
+
+/* ----- Movimientos: encabezado con balance ----- */
+.mov-head { padding: 18px; }
+.mov-head-top { display: flex; align-items: center; gap: 10px; }
+.mov-wallet { font-size: 1.5rem; }
+.mov-head-nombres { flex: 1; min-width: 0; }
+.mov-consultando { color: var(--navy2); font-size: .78rem; font-weight: 700; letter-spacing: .08em; }
+.mov-cartera { color: var(--navy); font-weight: 800; font-size: 1.12rem; }
+.mov-estado { color: var(--muted); font-size: .85rem; text-align: right; }
+.mov-div { border-top: 1px solid var(--border); margin: 14px 0; }
+.mov-balance-label { color: var(--navy2); font-size: .8rem; font-weight: 700; letter-spacing: .1em; }
+.mov-balance { color: var(--navy); font-size: 2.3rem; font-weight: 800; line-height: 1.15; }
+.mov-balance.neg { color: var(--bad); }
+.mov-count { color: var(--navy2); font-size: .92rem; }
+.mov-totales { display: flex; gap: 10px; }
+.mov-total { flex: 1; display: flex; gap: 10px; align-items: center; border-radius: 14px; padding: 12px; min-width: 0; }
+.mov-total.ing { background: #e2f3ea; }
+.mov-total.egr { background: #fbeae8; }
+.mov-arrow { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; }
+.mov-arrow.ing { color: var(--ok); }
+.mov-arrow.egr { color: var(--bad); }
+.mov-total span { display: block; color: var(--navy2); font-size: .85rem; }
+.mov-total b { font-size: 1.08rem; }
+.mov-total.ing b { color: var(--ok); }
+.mov-total.egr b { color: var(--bad); }
+.mov-total small { display: block; color: var(--muted); font-size: .75rem; margin-top: 2px; }
+
+/* ----- Movimientos: tarjetas de la lista ----- */
+.mov-lista { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.mov-card { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; box-shadow: 0 1px 4px rgba(13, 43, 82, .05); }
+.mov-ico { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: 800; }
+.mov-ico.ingreso { background: #e2f3ea; color: var(--ok); }
+.mov-ico.egreso { background: #fbeae8; color: var(--bad); }
+.mov-info { flex: 1; min-width: 0; }
+.mov-info b { font-size: 1rem; }
+.mov-fecha { color: var(--navy2); font-size: .86rem; margin-top: 2px; }
+.mov-det { color: var(--navy2); font-size: .86rem; }
+.mov-lado { text-align: right; }
+.mov-monto { font-weight: 800; font-size: 1.02rem; white-space: nowrap; }
+.mov-monto.ingreso { color: var(--ok); }
+.mov-monto.egreso { color: var(--bad); }
+.mov-saldo { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+.mov-lado form { margin-top: 6px; }
+
+/* ----- Botón flotante + y formulario de nuevo movimiento ----- */
+.fab { position: fixed; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 60; width: 58px; height: 58px; border-radius: 50%; border: none; background: var(--navy); color: #fff; font-size: 2rem; font-weight: 300; cursor: pointer; box-shadow: 0 6px 18px rgba(13, 43, 82, .4); line-height: 1; font-family: inherit; }
+.fab:active { transform: scale(.95); }
+.mov-overlay { position: fixed; inset: 0; z-index: 70; background: var(--bg); overflow-y: auto; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); }
+.mov-form-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--navy); color: #fff; margin: 0 -14px 14px; padding: 14px; position: sticky; top: 0; z-index: 2; }
+.mov-form-head .sheet-head-btn { color: #cfe0f4; }
+.mov-form-head .sheet-save { color: #fff; }
+.mov-form-title { font-weight: 800; font-size: 1.05rem; }
+
+/* Encabezado azul marino de la pantalla «Nuevo pago» */
+.sheet.pago-mode .sheet-head { background: var(--navy); color: #fff; margin: -14px -16px 12px; padding: 14px 16px; border: none; }
+.sheet.pago-mode .sheet-title { color: #fff; }
+.sheet.pago-mode .sheet-sub { color: #cfe0f4; }
+.sheet.pago-mode .sheet-head-btn { color: #cfe0f4; }
+.sheet.pago-mode .sheet-save { color: #fff; }

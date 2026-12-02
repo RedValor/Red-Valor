@@ -9,7 +9,7 @@ const pdfs = require('./pdf');
 const push = require('./push');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
-  fmtFechaCorta, fmtFechaLarga, fmtHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel,
+  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel,
 } = require('./util');
 
 const app = express();
@@ -114,7 +114,7 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/directorio">📒 Directorio de clientes</a>
       <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>
-      ${!d.s.cerrado ? `<form method="post" action="/cartera/${d.portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar el día de ${esc(d.portfolio.name)}? Se aplicarán los pagos registrados a los saldos.')">${csrfField(req)}<button class="drawer-linkbtn cerrar" type="submit">🔒 Cerrar el día</button></form>` : ''}` : ''}
+      ${!d.s.cerrado ? `<form method="post" action="/cartera/${d.portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar el día de ${esc(d.portfolio.name)}?')">${csrfField(req)}<button class="drawer-linkbtn cerrar" type="submit">🔒 Cerrar el día</button></form>` : ''}` : ''}
       ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
@@ -264,7 +264,7 @@ function clienteCardHtml(req, c, s) {
     ? `<span class="cc-badge critico">Crítico · ${faltas} faltas</span>`
     : faltas === 1 ? '<span class="cc-badge atrasado">Atrasado · 1 falta</span>' : '';
   const reciboLinks = pagosHoy.map(p =>
-    `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>${!p.applied ? ` <form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''}`
+    `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>${(p.saldo_antes_cents != null || !p.applied) && !s.cerrado ? ` <form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago? El saldo del cliente se regresa a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''}`
   ).join(' ');
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
@@ -298,23 +298,83 @@ function clienteCardHtml(req, c, s) {
       <div class="cc-tap">Toca la tarjeta para registrar el pago u otras opciones</div>
       ${statusBar}
       <div class="sheet-data" hidden>
-        <form method="post" action="/cliente/${c.id}/pago" class="pay-form sheet-pay" data-cliente="${c.id}">
+        <div class="sheet-view sheet-view-pago" hidden>
+        <form method="post" action="/cliente/${c.id}/pago" class="pay-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
           ${csrfField(req)}
           <input type="hidden" name="lat" class="pago-lat">
           <input type="hidden" name="lng" class="pago-lng">
-          ${cuotaBtn}
-          <div class="sheet-monto">
-            <input type="number" name="monto" step="0.01" min="0" placeholder="Otra cantidad $" inputmode="decimal">
-            <button class="btn" type="submit" name="modo" value="monto">Registrar</button>
+          <div class="pago-resumen">
+            <div><span>Cuotas</span><b>${progresoTxt}/8</b></div>
+            <div><span>Cuota</span><b>${fmtMoney(c.cuota_cents)}</b></div>
+            <div><span>Saldo</span><b>${fmtMoney(c.saldo_cents)}</b></div>
+            <div><span>Progreso</span><b>${pctProgreso}%</b></div>
+            <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
           </div>
-          <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
-            <label><input type="radio" name="metodo" value="efectivo" checked> 💵 Efectivo</label>
-            <label><input type="radio" name="metodo" value="transferencia"> 🏦 Transferencia</label>
+          <div class="campo-card">
+            <div class="campo-ico">💳</div>
+            <div class="campo-main">
+              <div class="campo-label">Tipo de pago *</div>
+              <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
+                <label><input type="radio" name="metodo" value="efectivo" checked> 💵 Efectivo</label>
+                <label><input type="radio" name="metodo" value="transferencia"> 🏦 Transferencia</label>
+              </div>
+            </div>
           </div>
-          <div class="sheet-desc">
-            <input type="text" name="descripcion" maxlength="200" placeholder="Descripción (opcional): algún detalle del pago" autocomplete="off">
+          <div class="campo-card">
+            <div class="campo-ico">✔️</div>
+            <div class="campo-main campo-row">
+              <div><div class="campo-titulo">Pago total de la deuda</div>
+              <div class="campo-ayuda">Carga el saldo completo en el valor. Al guardar, la deuda queda en 0.</div></div>
+              <label class="switch"><input type="checkbox" class="pago-total-toggle"><span></span></label>
+            </div>
           </div>
+          <div class="campo-card adelantar">
+            <div class="campo-ico">🧾</div>
+            <div class="campo-main">
+              <div class="campo-titulo">Adelantar cuotas</div>
+              <div class="campo-ayuda">Sube o baja cuántas cuotas cargar en el valor. También puedes escribir el monto a mano.</div>
+              <div class="stepper">
+                <button type="button" class="step-btn" data-step="-1" aria-label="Quitar una cuota">−</button>
+                <div class="step-centro"><div class="step-n" data-step-n>1</div><div class="step-u">CUOTA</div></div>
+                <button type="button" class="step-btn mas" data-step="1" aria-label="Agregar una cuota">+</button>
+              </div>
+              <div class="step-total" data-step-total></div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">💵</div>
+            <div class="campo-main">
+              <div class="campo-label">Valor *</div>
+              <input class="campo-input pago-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(Math.min(c.cuota_cents, c.saldo_cents) / 100).toFixed(2)}">
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📅</div>
+            <div class="campo-main">
+              <div class="campo-label">Fecha del pago</div>
+              <div class="campo-valor">${fmtFechaLarga(day)}</div>
+              <div class="campo-ayuda">El pago se registra con la fecha de hoy.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📝</div>
+            <div class="campo-main">
+              <div class="campo-label">Descripción</div>
+              <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Descripción del pago (opcional)" autocomplete="off">
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📍</div>
+            <div class="campo-main">
+              <div class="campo-label">Ubicación GPS</div>
+              <div class="campo-valor gps-estado">Se guardará con el pago si el celular la comparte.</div>
+            </div>
+          </div>
+          <button class="btn primary big pago-guardar" type="submit" name="modo" value="monto">Guardar pago</button>
         </form>
+        </div>
+        <div class="sheet-view sheet-view-opciones">
+        <button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}
         ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${reciboLinks}</div>` : ''}
@@ -331,6 +391,7 @@ function clienteCardHtml(req, c, s) {
             <button class="btn warn" type="submit">Registrar nuevo crédito</button>
           </form>
         </details>` : ''}
+        </div>
       </div>
     </div>`;
 }
@@ -586,8 +647,10 @@ ${agregarClienteHtml}
     <div class="sheet-overlay" id="sheet-overlay" hidden></div>
     <div class="sheet" id="client-sheet" hidden>
       <div class="sheet-head">
-        <div><div class="sheet-title" id="sheet-title"></div><div class="sheet-sub" id="sheet-sub"></div></div>
+        <button type="button" class="sheet-head-btn" id="sheet-back" hidden>‹ Volver</button>
+        <div class="sheet-titles"><div class="sheet-title" id="sheet-title"></div><div class="sheet-sub" id="sheet-sub"></div></div>
         <button type="button" class="sheet-x" id="sheet-close" aria-label="Cerrar">✕</button>
+        <button type="button" class="sheet-save" id="sheet-save" hidden>Guardar</button>
       </div>
       <div class="sheet-body" id="sheet-body"></div>
       <button type="button" class="sheet-cancel" id="sheet-cancel">Cancelar</button>
@@ -831,18 +894,19 @@ app.post('/cliente/:id/eliminar', auth.requireLogin, (req, res) => {
 // pidió el 2026-12-01 para que no haya confusiones con los clientes: antes
 // el saldo bajaba hasta que se cerraba el día). Devuelve el saldo y las
 // cuotas de ANTES del pago, que se guardan en el renglón del pago para
-// poder revertirlo exacto si el pago se quita el mismo día. Las reglas son
-// las mismas que aplicaba el cierre del día: el saldo baja por el monto
-// (sin pasar de $0), las cuotas bajan 1 solo si el pago cubre la cuota
-// completa, y si el saldo llega a $0 el cliente termina ese día.
+// poder revertirlo exacto si el pago se quita el mismo día. El saldo baja
+// por el monto (sin pasar de $0) y las cuotas que faltan se recalculan del
+// saldo (saldo ÷ cuota, con decimales cuando el pago fue parcial), que es
+// la misma convención de la lista de clientes: así un pago que cubre
+// varias cuotas (adelanto) las descuenta todas, y si el saldo llega a $0
+// el cliente termina ese día.
 function aplicarPagoAlCliente(c, amount, dayKey) {
   const saldoAntes = c.saldo_cents;
   const cuotasAntes = c.cuotas_restantes;
-  let saldo = Math.max(0, saldoAntes - amount);
-  let cuotas = cuotasAntes;
-  if (amount >= c.cuota_cents) cuotas = Math.max(0, cuotas - 1);
+  const saldo = Math.max(0, saldoAntes - amount);
+  let cuotas = saldo === 0 ? 0 : Math.round((saldo / c.cuota_cents) * 100) / 100;
   let termino = c.termino_day_key;
-  if (saldo === 0) { cuotas = 0; termino = dayKey; }
+  if (saldo === 0) termino = dayKey;
   db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ? WHERE id = ?')
     .run(saldo, cuotas, termino, c.id);
   return { saldoAntes, cuotasAntes };
@@ -1117,13 +1181,9 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
     for (const p of pendientes) {
       const c = db.prepare('SELECT * FROM clients WHERE id = ?').get(p.client_id);
       if (!c) continue;
-      let saldo = Math.max(0, c.saldo_cents - p.amount_cents);
-      let cuotas = c.cuotas_restantes;
-      if (p.amount_cents >= c.cuota_cents) cuotas = Math.max(0, cuotas - 1);
-      let termino = c.termino_day_key;
-      if (saldo === 0) { cuotas = 0; termino = day; }
-      db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ? WHERE id = ?')
-        .run(saldo, cuotas, termino, c.id);
+      // Pagos viejos que quedaron pendientes de aplicar: se aplican con la
+      // misma función de los pagos nuevos (saldo y cuotas al momento).
+      aplicarPagoAlCliente(c, p.amount_cents, day);
       db.prepare('UPDATE payments SET applied = 1 WHERE id = ?').run(p.id);
     }
     db.prepare('INSERT OR IGNORE INTO day_closes (portfolio_id, day_key) VALUES (?, ?)').run(portfolio.id, day);
@@ -1172,42 +1232,71 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   let acumulado = 0;
   const filas = items.map(it => {
     acumulado += it.tipo === 'ingreso' ? it.monto : -it.monto;
-    return `<div class="mov-row">
-      <div class="mov-signo ${it.tipo}">${it.tipo === 'ingreso' ? '+' : '−'}</div>
-      <div class="mov-main"><b>${esc(it.desc)}</b><div class="muted">${esc(it.detalle)}${it.ts ? ` · ${fmtHora(it.ts)}` : ''}</div></div>
-      <div class="mov-monto ${it.tipo}">${it.tipo === 'ingreso' ? '+' : '−'} ${fmtMoney(it.monto)}</div>
-      <div class="mov-saldo">${fmtMoney(acumulado)}</div>
-      ${it.manualId && editable ? `<form method="post" action="/movimiento/${it.manualId}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este movimiento?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar</button></form>` : ''}
+    return `<div class="mov-card">
+      <span class="mov-ico ${it.tipo}">${it.tipo === 'ingreso' ? '↑' : '↓'}</span>
+      <div class="mov-info"><b>${esc(it.desc)}</b>
+        <div class="mov-fecha">📅 ${it.ts ? esc(fmtFechaHora(it.ts)) : esc(fmtFechaCorta(day))}</div>
+        <div class="mov-det">${esc(it.detalle)}</div></div>
+      <div class="mov-lado">
+        <div class="mov-monto ${it.tipo}">${it.tipo === 'ingreso' ? '+' : '−'} ${fmtMoney(it.monto)}</div>
+        <div class="mov-saldo">Saldo: ${fmtMoney(acumulado)}</div>
+        ${it.manualId && editable ? `<form method="post" action="/movimiento/${it.manualId}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este movimiento?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar</button></form>` : ''}
+      </div>
     </div>`;
   }).join('');
   res.send(layout(req, 'Movimientos', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
-    <h1>Movimientos — ${esc(portfolio.name)}</h1>
-    <p class="muted">${esc(fmtFechaLarga(day))} · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
-    <div class="grid stats-grid">
-      <div class="card stat"><span>Ingresos del día</span><b>${fmtMoney(cuadre.ingresos)}</b><small>pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ${fmtMoney(cuadre.ingMan)}` : ''}</small></div>
-      <div class="card stat"><span>Egresos del día</span><b>${fmtMoney(cuadre.egresos)}</b><small>desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros ${fmtMoney(cuadre.egrMan)}` : ''}</small></div>
-      <div class="card stat"><span>Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b><small>la caja abre en $0 cada día</small></div>
+    <div class="card mov-head">
+      <div class="mov-head-top">
+        <span class="mov-wallet">💼</span>
+        <div class="mov-head-nombres"><div class="mov-consultando">CONSULTANDO</div><div class="mov-cartera">${esc(portfolio.name)}</div></div>
+        <span class="mov-estado">${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'} · ${esc(fmtFechaCorta(day))}</span>
+      </div>
+      <div class="mov-div"></div>
+      <div class="mov-balance-label">BALANCE</div>
+      <div class="mov-balance${cuadre.saldo < 0 ? ' neg' : ''}">${fmtMoney(cuadre.saldo)}</div>
+      <div class="mov-count">${items.length} movimiento${items.length === 1 ? '' : 's'} · la caja abre en $0 cada día</div>
+      <div class="mov-div"></div>
+      <div class="mov-totales">
+        <div class="mov-total ing"><span class="mov-arrow ing">↑</span><div><span>Ingresos</span><b>${fmtMoney(cuadre.ingresos)}</b><small>pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ${fmtMoney(cuadre.ingMan)}` : ''}</small></div></div>
+        <div class="mov-total egr"><span class="mov-arrow egr">↓</span><div><span>Egresos</span><b>${fmtMoney(cuadre.egresos)}</b><small>desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros ${fmtMoney(cuadre.egrMan)}` : ''}</small></div></div>
+      </div>
     </div>
-    ${editable ? `<div class="card">
-      <h2>Registrar un movimiento</h2>
-      <form method="post" action="/cartera/${portfolio.id}/movimientos">
+    <div class="mov-lista">
+      ${items.length ? filas : '<div class="card"><p class="muted">Sin movimientos todavía. La caja de hoy empieza en $0.</p></div>'}
+    </div>
+    ${editable ? `<button type="button" class="fab" id="mov-add" aria-label="Agregar movimiento">+</button>
+    <div class="mov-overlay" id="mov-overlay" hidden>
+      <div class="mov-form-head">
+        <button type="button" class="sheet-head-btn" id="mov-cancel">‹ Volver</button>
+        <div class="mov-form-title">Nuevo movimiento</div>
+        <button type="submit" form="mov-form" class="sheet-save">Guardar</button>
+      </div>
+      <form id="mov-form" method="post" action="/cartera/${portfolio.id}/movimientos">
         ${csrfField(req)}
-        <label>Tipo
-          <select name="tipo">
-            <option value="ingreso">Ingreso (entra dinero)</option>
-            <option value="egreso">Egreso (sale dinero)</option>
-          </select>
-        </label>
-        <label>Monto $<input type="number" name="monto" step="0.01" min="0" inputmode="decimal" required></label>
-        <label>Descripción (qué ingreso o egreso es)<input name="descripcion" required placeholder="Ej. Entrega de oficina, gasolina, viáticos…"></label>
-        <button class="btn primary" type="submit">Agregar movimiento</button>
+        <div class="campo-card"><div class="campo-ico">⇄</div><div class="campo-main">
+          <div class="campo-label">Tipo *</div>
+          <div class="sheet-metodo" role="radiogroup" aria-label="Tipo de movimiento">
+            <label><input type="radio" name="tipo" value="ingreso" checked> ⬆ Ingreso</label>
+            <label><input type="radio" name="tipo" value="egreso"> ⬇ Egreso</label>
+          </div>
+          <div class="campo-ayuda">Ingreso: entra dinero a la caja. Egreso: sale dinero.</div>
+        </div></div>
+        <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main">
+          <div class="campo-label">Valor *</div>
+          <input class="campo-input" type="number" name="monto" step="0.01" min="0" inputmode="decimal" required placeholder="0">
+        </div></div>
+        <div class="campo-card"><div class="campo-ico">📝</div><div class="campo-main">
+          <div class="campo-label">Descripción *</div>
+          <input class="campo-input" name="descripcion" required placeholder="Descripción del movimiento">
+        </div></div>
+        <div class="campo-card"><div class="campo-ico">💼</div><div class="campo-main">
+          <div class="campo-label">Cartera</div>
+          <div class="campo-valor">${esc(portfolio.name)}</div>
+        </div></div>
+        <button class="btn primary big" type="submit">Guardar movimiento</button>
       </form>
     </div>` : '<div class="card"><p class="muted">Este día ya está cerrado o no es el día actual: los movimientos quedan solo de consulta. La caja del siguiente día de corte abre en $0.</p></div>'}
-    <div class="card">
-      <h2>Movimientos del día (${items.length})</h2>
-      ${items.length ? filas : '<p class="muted">Sin movimientos todavía. La caja de hoy empieza en $0.</p>'}
-    </div>
   `));
 });
 
@@ -1293,7 +1382,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/corte.pdf?day=${day}" data-share-title="Corte del día — ${esc(portfolio.name)}">Enviar PDF de corte por WhatsApp</button>
       ${s.desembolsos.length ? `<a class="btn" href="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}">Descargar PDF de desembolsos</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}" data-share-title="Desembolsos — ${esc(portfolio.name)}">Enviar PDF de desembolsos por WhatsApp</button>` : ''}
-      ${!s.cerrado ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día? Se aplicarán los pagos a los saldos.')">${csrfField(req)}<button class="btn warn" type="submit">Cerrar el día</button></form>` : ''}
+      ${!s.cerrado ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día?')">${csrfField(req)}<button class="btn warn" type="submit">Cerrar el día</button></form>` : ''}
     </div>
   `));
 });

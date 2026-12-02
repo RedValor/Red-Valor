@@ -53,18 +53,45 @@ function condonacionesDelDia(portfolioId, dayKey) {
 function diaCerrado(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
 }
-// Apertura del día de una cartera (tabla day_opens): la hora en que se
-// selló la primera actividad del día y quién la hizo. Devuelve null si el
-// día no tiene apertura registrada (los días anteriores a esta función
-// quedan así: se muestran «sin registro», nunca se inventa una hora).
+// ================= Cajas explícitas por cartera (Víctor, 2026-12-02) =================
+// La caja de cada cartera la abre y la cierra SOLO la cuenta maestra. El
+// día de trabajo de la cartera es el day_key de su caja abierta: la caja
+// no rueda a medianoche, así que ese sigue siendo «el día» aunque el
+// calendario ya marque otra fecha. Sin caja abierta no hay día de
+// trabajo (null) y no se puede registrar nada en esa cartera.
+function cajaAbierta(portfolioId) {
+  return db.prepare('SELECT * FROM cajas WHERE portfolio_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1')
+    .get(portfolioId) || null;
+}
+function diaDeTrabajo(portfolioId) {
+  const c = cajaAbierta(portfolioId);
+  return c ? c.day_key : null;
+}
+function cajaDelDia(portfolioId, dayKey) {
+  return db.prepare('SELECT * FROM cajas WHERE portfolio_id = ? AND day_key = ? ORDER BY id DESC LIMIT 1')
+    .get(portfolioId, dayKey) || null;
+}
+// La caja más reciente de la cartera (la abierta si la hay; si no, la
+// última que se cerró), o null si la cartera nunca ha tenido caja. La usa
+// el panel «Resumen de carteras» para mostrar el resumen de la última
+// caja cuando está cerrada.
+function ultimaCaja(portfolioId) {
+  return db.prepare('SELECT * FROM cajas WHERE portfolio_id = ? ORDER BY id DESC LIMIT 1')
+    .get(portfolioId) || null;
+}
+function nombreUsuario(userId) {
+  if (!userId) return null;
+  const u = db.prepare('SELECT display_name, username FROM users WHERE id = ?').get(userId);
+  return u ? (u.display_name || u.username) : null;
+}
+// Apertura de un día de una cartera (tabla cajas): a qué hora abrió
+// Víctor la caja de ese día y quién la abrió. Devuelve null si ese día
+// no tuvo caja (los días anteriores a esta función quedan así: su
+// apertura se muestra «sin registro», nunca se inventa una hora).
 function aperturaDelDia(portfolioId, dayKey) {
-  const row = db.prepare(
-    `SELECT o.opened_at, u.display_name AS user_display, u.username AS user_username
-     FROM day_opens o LEFT JOIN users u ON u.id = o.user_id
-     WHERE o.portfolio_id = ? AND o.day_key = ?`
-  ).get(portfolioId, dayKey);
+  const row = cajaDelDia(portfolioId, dayKey);
   if (!row) return null;
-  return { opened_at: row.opened_at, usuario: row.user_display || row.user_username || null };
+  return { opened_at: row.opened_at, usuario: nombreUsuario(row.opened_by) };
 }
 // Cierre del día de una cartera (tabla day_closes): hora exacta y quién
 // cerró. Los cierres viejos no guardaron el usuario en day_closes: se
@@ -73,7 +100,13 @@ function aperturaDelDia(portfolioId, dayKey) {
 // día siguiente, igual que la página de bitácora).
 function cierreDelDia(portfolioId, dayKey) {
   const row = db.prepare('SELECT * FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
-  if (!row) return null;
+  if (!row) {
+    // Sin corte registrado pero con la caja de ese día cerrada (no debería
+    // pasar: cerrar marca ambas cosas; queda como respaldo de lectura).
+    const caja = cajaDelDia(portfolioId, dayKey);
+    if (caja && caja.closed_at) return { closed_at: caja.closed_at, usuario: nombreUsuario(caja.closed_by) };
+    return null;
+  }
   let usuario = row.closed_by_name || null;
   if (!usuario && row.closed_by) {
     const u = db.prepare('SELECT display_name FROM users WHERE id = ?').get(row.closed_by);
@@ -184,6 +217,7 @@ function statsCartera(portfolio, dayKey) {
     portfolio,
     dayKey,
     cerrado: diaCerrado(pid, dayKey),
+    caja: cajaAbierta(pid),
     apertura: aperturaDelDia(pid, dayKey),
     cierre: cierreDelDia(pid, dayKey),
     activosInicio,
@@ -236,7 +270,10 @@ function statsCartera(portfolio, dayKey) {
 
 function resumenGeneral(dayKey) {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
-  const porCartera = portfolios.map(p => statsCartera(p, dayKey));
+  // El «hoy» de cada cartera es el día de su caja abierta (la caja no
+  // rueda a medianoche); solo si no tiene caja abierta se usa el día
+  // pedido (el calendario). El global suma esos días por cartera.
+  const porCartera = portfolios.map(p => statsCartera(p, diaDeTrabajo(p.id) || dayKey));
   const g = {
     name: 'Todas las carteras',
     saldoPorRecaudar: 0, capitalPorRecaudar: 0, interesPorRecaudar: 0,
@@ -434,7 +471,7 @@ function resumenAsesor(portfolioId, cierreDay) {
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia, diaCerrado,
-  aperturaDelDia, cierreDelDia,
+  cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
   moraAlDia, moraSemana, resumenAsesor,

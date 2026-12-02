@@ -78,22 +78,26 @@ CREATE TABLE IF NOT EXISTS day_closes (
   closed_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (portfolio_id, day_key)
 );
--- Apertura del día por cartera (Víctor, 2026-12-02): para llevar el
--- control de a qué hora se abre y se cierra la caja de cada cartera, como
--- en la app de referencia («Número apertura»). La apertura se sella UNA
--- sola vez: la primera actividad del día de esa cartera (abrir su página,
--- un pago, una marca, un movimiento manual o una sincronización sin
--- conexión), con el usuario que la hizo. Los días anteriores a esta
--- función quedan sin renglón: su apertura se muestra «sin registro» y
--- nunca se inventa.
-CREATE TABLE IF NOT EXISTS day_opens (
+-- Cajas explícitas por cartera (Víctor, 2026-12-02): la caja de una
+-- cartera SOLO la abre y la cierra la cuenta maestra, con botón propio.
+-- La caja NO rueda a medianoche: el día de trabajo de la cartera es el
+-- day_key de su caja abierta aunque el calendario ya haya cambiado, y
+-- sin caja abierta no se registra nada (la cartera queda de consulta).
+-- Máximo UNA caja abierta por cartera (closed_at NULL), verificado en
+-- el código al abrir. El day_key es la fecha (America/Chihuahua) en que
+-- se abrió. NO se crea ninguna caja al desplegar ni al migrar: las abre
+-- Víctor. (Esta tabla reemplaza al sello automático de apertura
+-- «day_opens» del mismo día: la apertura ya no es automática.)
+CREATE TABLE IF NOT EXISTS cajas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
   day_key TEXT NOT NULL,
   opened_at TEXT NOT NULL DEFAULT (datetime('now')),
-  user_id INTEGER,
-  UNIQUE (portfolio_id, day_key)
+  opened_by INTEGER,
+  closed_at TEXT,
+  closed_by INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_cajas_abierta ON cajas (portfolio_id, closed_at);
 -- Movimientos de caja capturados a mano (ingresos y egresos con su
 -- descripción) para cuadrar cada cartera. Los pagos y desembolsos del día
 -- ya son movimientos automáticos; esta tabla guarda solo los demás

@@ -49,8 +49,11 @@ const PWA_HEAD = `
 
 // ---------- Menú lateral (se abre al tocar el logo de Red Valor) ----------
 // Muestra el resumen del día de la cartera en pantalla (cuando la ruta lo
-// prepara en req.drawerData) y los accesos principales. A los asesores NO
-// se les muestra el saldo total por recaudar de la cartera; la mora sí.
+// prepara en req.drawerData) y los accesos principales. El saldo total por
+// recaudar YA NO va en el menú para nadie (Víctor, 2026-12-02): vive en la
+// página «Resumen del día», solo para la cuenta maestra. La mora sí va en
+// el menú, pero SOLO con su porcentaje (el detalle completo también está
+// en el Resumen del día).
 function drawerHtml(req) {
   const user = req.user;
   if (!user) return '';
@@ -63,19 +66,21 @@ function drawerHtml(req) {
     // El total del menú es el saldo de caja del cuadre: incluye los
     // movimientos capturados a mano, igual que la página de Movimientos.
     const cuadre = cuadreCaja(d.portfolio.id, s.dayKey, s);
-    // Control de apertura y cierre de la caja (Víctor, 2026-12-02): a qué
-    // hora se abrió el día de esta cartera y a qué hora se cerró, y quién
-    // hizo cada cosa. Si el día en pantalla es hoy basta la hora; si es un
-    // día anterior (el menú del Corte), va fecha y hora. Sin apertura
-    // registrada (días anteriores a esta función) se dice «sin registro».
-    const esHoyDrawer = s.dayKey === todayKey();
-    const horaDrawer = (ts) => esHoyDrawer ? fmtHora(ts) : fmtFechaHora(ts);
+    // Control de apertura y cierre de la caja (Víctor, 2026-12-02): la
+    // caja la abre y la cierra SOLO la cuenta maestra, así que aquí se
+    // muestra cuándo abrió la caja del día en pantalla y cuándo se
+    // cerró, y quién hizo cada cosa (fecha y hora siempre: la caja puede
+    // ser de un día calendario anterior). Sin caja ese día: si hubo corte
+    // sin caja (días anteriores a las cajas) la apertura va «sin
+    // registro»; si ni caja ni corte, la caja está cerrada sin apertura.
     const aperturaTxt = s.apertura
-      ? `${horaDrawer(s.apertura.opened_at)}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}`
-      : 'sin registro';
+      ? `${fmtFechaHora(s.apertura.opened_at)}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}`
+      : (s.cierre ? 'sin registro' : 'Caja cerrada · sin apertura registrada');
     const cierreTxt = s.cierre
-      ? `${horaDrawer(s.cierre.closed_at)}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}`
-      : 'Día abierto · aún sin cierre';
+      ? `${fmtFechaHora(s.cierre.closed_at)}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}`
+      : (s.apertura ? 'Día abierto · aún sin cierre' : 'Caja cerrada · aún sin cierre');
+    const estadoDrawer = s.cerrado ? 'Día cerrado ✔'
+      : (s.caja && s.caja.day_key === s.dayKey) ? 'Día abierto' : 'Caja cerrada';
     seccion = `
     <div class="drawer-sec">
       <label class="drawer-label">CARTERA
@@ -87,8 +92,7 @@ function drawerHtml(req) {
         <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
         <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
         <div class="drow"><span>Esperado hoy</span><b>${fmtMoney(s.esperado)}</b></div>
-        <div class="drow mora"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)} · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'}` : 'Sin mora'}</b></div>
-        ${user.role === 'admin' ? `<div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
+        <div class="drow${s.moraSaldoCents ? ' mora' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}%` : '0%'}</b></div>
       </div>
       <div class="drawer-dinero">
         <span class="drawer-label">DINERO DEL DÍA</span>
@@ -103,7 +107,7 @@ function drawerHtml(req) {
       </div>
       <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini drawer-progress"><div class="fill" data-fill style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
-        <p class="muted">Avance del día: <b data-pct>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>
+        <p class="muted">Avance del día: <b data-pct>${s.pctCobrado.toFixed(0)}%</b> · ${estadoDrawer}</p>
       </div>
       <div class="drawer-rows drawer-horas">
         <div class="drow"><span>🟢 Apertura</span><b>${aperturaTxt}</b></div>
@@ -130,17 +134,16 @@ function drawerHtml(req) {
     <nav class="drawer-nav">
       <a href="/">Carteras</a>
       ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
-      <a href="/cartera/${d.portfolio.id}">🏠 Tablero de la cartera</a>
+      <a href="/cartera/${d.portfolio.id}">🛒 Ventas</a>
       <a href="/cartera/${d.portfolio.id}/resumen">📋 Resumen del día</a>
-      <a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>
+      ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
       <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/directorio">📒 Directorio de clientes</a>
       <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
-      <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>
-      ${!d.s.cerrado ? `<form method="post" action="/cartera/${d.portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar el día de ${esc(d.portfolio.name)}?')">${csrfField(req)}<button class="drawer-linkbtn cerrar" type="submit">🔒 Cerrar el día</button></form>` : ''}` : ''}
-      ${user.role === 'admin' ? '<a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
+      <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
+      ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
       <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
@@ -156,7 +159,7 @@ function layout(req, title, body, extra = '') {
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
         <a class="nav-pill" href="/">🗂️ Carteras</a>
-        ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-general">📊 Resumen general</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
+        ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/resumen-general">📊 Resumen general</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
         <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
         <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="nav-pill salir" type="submit">🚪 Salir (${esc(user.display_name)})</button></form>
       </nav>
@@ -214,31 +217,14 @@ function logActividad(user, accion, detalle, extra = {}) {
         accion, detalle || null, extra.lat ?? null, extra.lng ?? null);
   } catch { /* la bitácora es secundaria: si falla, la operación sigue */ }
 }
-// ---------- Apertura del día por cartera ----------
-// Sella la apertura de la caja/día de una cartera UNA sola vez (tabla
-// day_opens, única por cartera y día): la primera actividad del día, ya
-// sea abrir la página de la cartera, registrar un pago o una marca, un
-// movimiento manual o la primera operación de una sincronización sin
-// conexión (en ese caso se pasa la hora en que se registró en campo,
-// openedAtUtc). Queda también en la bitácora como «Abrió el día», solo la
-// primera vez. Si el día ya está cerrado no se sella nada: su apertura, si
-// la hubo, ya quedó registrada antes del cierre, y los días anteriores a
-// esta función se quedan «sin registro», nunca se inventa una hora.
-// Registrar la apertura nunca debe tumbar la operación que la disparó.
-function registrarApertura(portfolioId, dayKey, user, openedAtUtc) {
-  try {
-    if (!portfolioId || !dayKey || !user) return;
-    if (stats.diaCerrado(portfolioId, dayKey)) return;
-    const r = openedAtUtc
-      ? db.prepare('INSERT OR IGNORE INTO day_opens (portfolio_id, day_key, opened_at, user_id) VALUES (?, ?, ?, ?)')
-        .run(portfolioId, dayKey, openedAtUtc, user.id)
-      : db.prepare('INSERT OR IGNORE INTO day_opens (portfolio_id, day_key, user_id) VALUES (?, ?, ?)')
-        .run(portfolioId, dayKey, user.id);
-    if (r.changes) {
-      logActividad(user, 'Abrió el día', null, { portfolioId });
-    }
-  } catch { /* la apertura es control secundario: si falla, la operación sigue */ }
-}
+// ---------- Cajas explícitas por cartera (Víctor, 2026-12-02) ----------
+// La caja de cada cartera la abre y la cierra SOLO la cuenta maestra
+// (rutas /cartera/:id/abrir-caja y /cartera/:id/cerrar-dia). El día de
+// trabajo de la cartera es el day_key de su caja abierta (stats.
+// diaDeTrabajo): la caja NO rueda a medianoche. Sin caja abierta, los
+// registros (pago, marca, movimiento, condonación, alta, desembolso) se
+// rechazan con este aviso, claro y el mismo en todas partes:
+const MSJ_SIN_CAJA = 'La caja de esta cartera está cerrada; Víctor debe abrirla.';
 // Coordenadas que manda el navegador (GPS del celular); null si no llegaron
 // o no son válidas. La ubicación nunca bloquea un registro.
 function coordsDe(req) {
@@ -270,6 +256,16 @@ function validDay(req) {
   const d = req.query.day || todayKey();
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayKey();
 }
+// Día que muestran las páginas de una cartera (Resumen, Corte,
+// Movimientos, lista y sus PDF): el ?day= pedido si es válido; si no, el
+// día de trabajo de la cartera (su caja abierta), y solo sin caja abierta
+// el día calendario. Así, con la caja abierta desde ayer, esas páginas
+// siguen mostrando el día de la caja y no ruedan a medianoche.
+function diaVista(req, portfolioId) {
+  const q = req.query.day;
+  if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
+  return stats.diaDeTrabajo(portfolioId) || todayKey();
+}
 
 // ---------- Tarjeta de cliente (tablero y respuesta AJAX al registrar pago) ----------
 // Enlace de WhatsApp al cliente con el mensaje de pago ya escrito (plantilla
@@ -290,8 +286,13 @@ function inicialesNombre(name) {
   return (a + b).toUpperCase();
 }
 const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
-function clienteCardHtml(req, c, s) {
-  const day = todayKey();
+function clienteCardHtml(req, c, s, soloLectura = false) {
+  // El «hoy» de la tarjeta es el día de las cifras (s.dayKey): con la caja
+  // abierta desde un día anterior, la tarjeta sigue hablando del día de
+  // la caja aunque el calendario ya haya cambiado. En soloLectura (sin
+  // caja abierta) la hoja del cliente no ofrece registrar pago, marcas ni
+  // condonar: solo consulta (estado de cuenta, recibos, información).
+  const day = s.dayKey;
   const pagosHoy = s.pagos.filter(p => p.client_id === c.id);
   const totalPagadoHoy = pagosHoy.reduce((a, p) => a + p.amount_cents, 0);
   const marca = s.marcas.find(m => m.client_id === c.id);
@@ -344,7 +345,7 @@ function clienteCardHtml(req, c, s) {
   // de hoy (un redesembolso es de un cliente ya registrado: su created_at no
   // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
   // de «Desembolsos de hoy» salió de la página).
-  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() || desembolsoHoy ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === day || desembolsoHoy ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
@@ -369,7 +370,7 @@ function clienteCardHtml(req, c, s) {
       </div>
       <div class="progress cc-progress"><div class="fill" style="width:${(progreso / 8 * 100).toFixed(1)}%"></div></div>
       <p class="cc-progress-txt">Progreso: <b>${progresoTxt}/8</b> (${pctProgreso}%) · Pagado: <b>${fmtMoney(pagadoTotal)}</b></p>
-      <div class="cc-tap">${condonadaHoy ? 'Toca la tarjeta para ver sus opciones' : 'Toca la tarjeta para registrar el pago u otras opciones'}</div>
+      <div class="cc-tap">${soloLectura ? 'Toca la tarjeta para ver su información' : condonadaHoy ? 'Toca la tarjeta para ver sus opciones' : 'Toca la tarjeta para registrar el pago u otras opciones'}</div>
       ${statusBar}
       ${condNota}
       <div class="sheet-data" hidden>
@@ -428,7 +429,7 @@ function clienteCardHtml(req, c, s) {
             <div class="campo-main">
               <div class="campo-label">Fecha del pago</div>
               <div class="campo-valor">${fmtFechaLarga(day)}</div>
-              <div class="campo-ayuda">El pago se registra con la fecha de hoy.</div>
+              <div class="campo-ayuda">El pago se registra en el día de la caja abierta.</div>
             </div>
           </div>
           <div class="campo-card">
@@ -449,10 +450,11 @@ function clienteCardHtml(req, c, s) {
         </form>
         </div>
         <div class="sheet-view sheet-view-opciones">
-        ${condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
+        ${soloLectura ? `<p class="muted">🔒 Caja cerrada: esta cartera está en modo de consulta. Víctor debe abrir la caja para registrar pagos o marcas.</p>`
+        : condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}`}
-        ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${condonadaHoy ? reciboLinksVista : reciboLinks}</div>` : ''}
+        ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${condonadaHoy || soloLectura ? reciboLinksVista : reciboLinks}</div>` : ''}
         <a class="sheet-opt" href="/cliente/${c.id}/estado">Estado de cuenta</a>
         <a class="sheet-opt" href="/cliente/${c.id}/editar">Editar</a>
         ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
@@ -462,13 +464,13 @@ function clienteCardHtml(req, c, s) {
           <button type="button" class="sheet-opt-btn volver-opciones">‹ Atrás</button>
           <button type="button" class="sheet-opt-btn abrir-info">ℹ️ Información de la venta</button>
           ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
-          ${req.user.role === 'admin' && !c.termino_day_key ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
+          ${req.user.role === 'admin' && !c.termino_day_key && !soloLectura ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
         </div>
         <div class="sheet-view sheet-view-info" hidden>
           <button type="button" class="sheet-opt-btn volver-mas">‹ Atrás</button>
           ${infoVentaHtml(c, s)}
         </div>
-        ${req.user.role === 'admin' && !c.termino_day_key ? `<div class="sheet-view sheet-view-condonar" hidden>
+        ${req.user.role === 'admin' && !c.termino_day_key && !soloLectura ? `<div class="sheet-view sheet-view-condonar" hidden>
         <form method="post" action="/cliente/${c.id}/condonar" class="condonar-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
           ${csrfField(req)}
           <div class="pago-resumen">
@@ -702,8 +704,12 @@ app.get('/', auth.requireLogin, (req, res) => {
   const day = todayKey();
   const portfolios = auth.accessiblePortfolios(req.user);
   const cards = portfolios.map(p => {
-    const s = stats.statsCartera(p, day);
+    // El «hoy» de cada tarjeta es el día de su caja abierta (la caja no
+    // rueda a medianoche); sin caja abierta se usa el día calendario y la
+    // tarjeta se marca «Caja cerrada».
+    const s = stats.statsCartera(p, stats.diaDeTrabajo(p.id) || day);
     const pct = s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100) : 0;
+    const estadoCard = s.caja ? 'Día abierto' : (s.cerrado ? 'Día cerrado ✔' : 'Caja cerrada');
     return `<a class="card portfolio-card" href="/cartera/${p.id}">
       <h2>${esc(p.name)}</h2>
       <div class="big-num" data-count-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</div>
@@ -717,7 +723,7 @@ app.get('/', auth.requireLogin, (req, res) => {
         ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
       </div>
       ${moraLineaHtml(s)}
-      <div class="muted">${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'} · Desembolsado hoy: ${fmtMoney(s.desembolsado)}</div>
+      <div class="muted">${estadoCard} · Desembolsado hoy: ${fmtMoney(s.desembolsado)}</div>
     </a>`;
   }).join('');
   res.send(layout(req, 'Carteras', `
@@ -728,17 +734,20 @@ app.get('/', auth.requireLogin, (req, res) => {
   `));
 });
 
-// ================= Tablero de una cartera =================
+// ================= Ventas (página de la cartera) =================
 app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
   stats.ensureWeeklySnapshots();
-  const day = todayKey();
-  // Abrir la cartera es la primera actividad típica del día: sella la
-  // apertura (solo la primera vez) antes de calcular las cifras, para que
-  // el menú lateral ya la muestre en esta misma visita.
-  registrarApertura(portfolio.id, day, req.user);
+  // El día de trabajo de la cartera es el de su caja abierta: la caja NO
+  // rueda a medianoche, así que con la caja abierta desde ayer esta
+  // página sigue mostrando y trabajando ese día. Sin caja abierta, la
+  // cartera queda en modo de consulta (solo lectura) con las cifras del
+  // día calendario y el aviso de «Caja cerrada».
+  const caja = stats.cajaAbierta(portfolio.id);
+  const day = caja ? caja.day_key : todayKey();
   const s = stats.statsCartera(portfolio, day);
+  const soloLectura = !caja;
   req.drawerData = { portfolio, s };
   // La lista se muestra completa: el buscador y los filtros de estado de hoy
   // trabajan en el navegador sobre las tarjetas (ver public/app.js).
@@ -771,7 +780,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   // (Víctor, 2026-12-01). Si se elige una persona en el buscador de
   // renovaciones, sus datos se muestran como tarjeta de resumen de solo
   // lectura y solo se captura el crédito nuevo (ver public/app.js).
-  const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
+  const agregarClienteHtml = (req.user.role !== 'admin' || soloLectura) ? '' : `
     <button type="button" class="fab" id="alta-add" aria-label="Agregar cliente">+</button>
     <div class="mov-overlay" id="alta-overlay" hidden>
       <div class="mov-form-head">
@@ -832,7 +841,8 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   res.send(layout(req, portfolio.name, `
     <p><a href="/">← Carteras</a></p>
     <h1>${esc(portfolio.name)}</h1>
-    <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
+    <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${caja ? `<b>🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</b>` : s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>🔒 Caja cerrada</b>'}</p>
+    ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
@@ -858,7 +868,7 @@ ${agregarClienteHtml}
       </div>
     </div>
     <div id="lista-clientes">
-    ${listaClientes.map(c => clienteCardHtml(req, c, s)).join('') || '<p class="muted">Sin clientes.</p>'}
+    ${listaClientes.map(c => clienteCardHtml(req, c, s, soloLectura)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
     ${terminadosHtml}
@@ -930,6 +940,10 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   // Dar de alta un cliente es otorgar un crédito nuevo: solo la cuenta maestra.
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  // Y exige la caja abierta de la cartera: el alta es un desembolso del
+  // día de trabajo (el de la caja), no del día calendario.
+  const diaCaja = stats.diaDeTrabajo(portfolio.id);
+  if (!diaCaja) return res.redirect(back(`/cartera/${portfolio.id}`, { err: MSJ_SIN_CAJA }));
   const { name, phone, modo } = req.body;
   if (!name || !String(name).trim()) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'El nombre es obligatorio.' }));
   let data;
@@ -940,12 +954,12 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     if (!saldo || !cuota || !Number.isFinite(cuotas) || cuotas <= 0) {
       return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'Revisa los datos de la lista: saldo, cuota y pagos por cobrar.' }));
     }
-    data = { fecha: req.body.fecha_lista || todayKey(), cuotas, saldo, cuota, monto: null };
+    data = { fecha: req.body.fecha_lista || diaCaja, cuotas, saldo, cuota, monto: null };
   } else {
     const monto = parsePesosToCents(req.body.monto);
     if (!monto) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'Escribe el monto otorgado.' }));
     const c = creditoDesdeMonto(monto);
-    data = { fecha: req.body.fecha || todayKey(), cuotas: c.cuotas, saldo: c.saldoCents, cuota: c.cuotaCents, monto };
+    data = { fecha: req.body.fecha || diaCaja, cuotas: c.cuotas, saldo: c.saldoCents, cuota: c.cuotaCents, monto };
   }
   // Persona del cliente: si el alta eligió un registro existente en el
   // buscador de renovaciones, el crédito nuevo queda ENLAZADO a esa
@@ -984,20 +998,20 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     }
     const infoAlta = db.prepare(`INSERT INTO clients (portfolio_id, name, phone, direccion, referencia_nombre, referencia_telefono, foto, persona_id, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(portfolio.id, nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, fotoAlta, personaId, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, todayKey());
+      .run(portfolio.id, nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, fotoAlta, personaId, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, diaCaja);
     nuevoClienteId = Number(infoAlta.lastInsertRowid);
     // Un crédito nuevo otorgado también es un desembolso: se registra en
     // disbursements para que cuente en «Desembolsado hoy», en el filtro
-    // «Nuevos» de la lista y en el corte del día. El modo «lista» no trae
-    // monto otorgado (es una carga de datos, no un desembolso) y no
-    // genera registro.
+    // «Nuevos» de la lista y en el corte del día. Su day_key es el día de
+    // la caja abierta (la fecha de desembolso del crédito es data.fecha).
+    // El modo «lista» no trae monto otorgado (es una carga de datos, no
+    // un desembolso) y no genera registro.
     if (data.monto) {
       db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, datetime('now'))`)
-        .run(nuevoClienteId, portfolio.id, data.fecha, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
+        .run(nuevoClienteId, portfolio.id, diaCaja, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
     }
   });
-  registrarApertura(portfolio.id, todayKey(), req.user);
   logActividad(req.user, esRenovacion ? 'Agregó un cliente (renovación)' : 'Agregó un cliente',
     `${nombreAlta} (${portfolio.name})${esRenovacion ? ' — enlazado a su registro anterior' : ''}`, { portfolioId: portfolio.id });
   res.redirect(back(`/cartera/${portfolio.id}`, { msg: esRenovacion ? `Cliente agregado (renovación): ${nombreAlta}` : `Cliente agregado: ${nombreAlta}` }));
@@ -1255,8 +1269,11 @@ app.post('/cliente/:id/condonar', auth.requireLogin, (req, res) => {
   // confirmó el 2026-12-01), igual que registrar desembolsos: el asesor
   // ni ve la opción en la hoja ni puede usar la ruta directamente.
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
-  const day = todayKey();
+  // La condonación es un registro del día de trabajo: exige caja abierta
+  // y queda con el day_key de la caja.
+  const day = stats.diaDeTrabajo(c.portfolio_id);
   const destino = `/cartera/${c.portfolio_id}`;
+  if (!day) return res.redirect(back(destino, { err: MSJ_SIN_CAJA }));
   if (c.termino_day_key) return res.redirect(back(destino, { err: 'Este cliente ya terminó; no tiene deuda que condonar.' }));
   let amount = parsePesosToCents(req.body.monto);
   if (!amount || amount <= 0) return res.redirect(back(destino, { err: 'Escribe el monto a condonar.' }));
@@ -1282,7 +1299,11 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   const fail = (msg) => wantsJson
     ? res.status(400).json({ ok: false, error: msg })
     : res.redirect(back(`/cartera/${c.portfolio_id}`, { err: msg }));
-  const day = todayKey();
+  // El pago se registra en el día de trabajo (el de la caja abierta), no
+  // en el día calendario: la caja no rueda a medianoche. Sin caja abierta
+  // no se registra nada. La hora real del registro queda en created_at.
+  const day = stats.diaDeTrabajo(c.portfolio_id);
+  if (!day) return fail(MSJ_SIN_CAJA);
   if (c.termino_day_key) return fail('Este cliente ya terminó de pagar.');
   let amount;
   if (req.body.modo === 'cuota') amount = Math.min(c.cuota_cents, c.saldo_cents);
@@ -1301,7 +1322,6 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
     info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes, descripcion) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
       .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes, descripcion);
   });
-  registrarApertura(c.portfolio_id, day, req.user);
   logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Aviso push a la cuenta maestra: Víctor sigue en vivo los pagos que
   // registran los asesores (sin bloquear la respuesta).
@@ -1352,10 +1372,11 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
     return res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado.' }));
   }
   // Pago nuevo: ya se aplicó al saldo en el momento del registro. Solo se
-  // puede quitar el mismo día, con el día abierto, y revirtiendo su efecto.
-  const day = todayKey();
-  if (p.day_key !== day || stats.diaCerrado(p.portfolio_id, day)) {
-    return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Ese pago ya quedó en un corte cerrado; no se puede quitar.' }));
+  // puede quitar mientras la caja de su día sigue abierta (el día de
+  // trabajo de la cartera), revirtiendo su efecto.
+  const day = stats.diaDeTrabajo(p.portfolio_id);
+  if (!day || p.day_key !== day || stats.diaCerrado(p.portfolio_id, day)) {
+    return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Ese pago ya quedó en una caja cerrada; no se puede quitar.' }));
   }
   // Los pagos se quitan del más reciente al más antiguo: si este cliente
   // tiene un pago posterior, primero hay que quitar ese.
@@ -1373,7 +1394,10 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
 app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  const day = todayKey();
+  // La marca va al día de trabajo (el de la caja abierta); sin caja no
+  // se marca nada.
+  const day = stats.diaDeTrabajo(c.portfolio_id);
+  if (!day) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: MSJ_SIN_CAJA }));
   // La marca «Desembolsó de nuevo» implica un crédito nuevo: solo la maestra.
   if (req.user.role !== 'admin' && req.body.reason === 'nuevo_desembolso') {
     return res.status(403).send(auth.forbiddenPage());
@@ -1382,15 +1406,15 @@ app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
   db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, ?)
               ON CONFLICT(client_id, day_key) DO UPDATE SET reason = excluded.reason`)
     .run(c.id, c.portfolio_id, day, reason);
-  registrarApertura(c.portfolio_id, day, req.user);
   logActividad(req.user, reason === 'sin_pago' ? 'Marcó «No dio pago»' : 'Marcó «Desembolsó de nuevo»', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `${c.name}: marcado como ${reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}.` }));
 });
 app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, todayKey());
-  registrarApertura(c.portfolio_id, todayKey(), req.user);
+  const day = stats.diaDeTrabajo(c.portfolio_id);
+  if (!day) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: MSJ_SIN_CAJA }));
+  db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, day);
   logActividad(req.user, 'Quitó la marca', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: 'Marca quitada.' }));
 });
@@ -1453,10 +1477,21 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
       const ts = Number(op.ts);
       if (!Number.isFinite(ts) || ts <= 0) throw new Error('Sin hora de registro.');
       const fecha = new Date(ts);
-      const dayKey = todayKey(fecha);
-      if (stats.diaCerrado(c.portfolio_id, dayKey)) {
+      const opDay = todayKey(fecha);
+      // Con las cajas explícitas (Víctor, 2026-12-02): si la caja de la
+      // cartera sigue abierta, el registro entra al día de la caja,
+      // aunque en el celular se haya capturado ya cambiado el calendario
+      // (la caja no rueda a medianoche). Si Víctor ya cerró esa caja, o
+      // el registro es de una caja anterior, se rechaza con el aviso de
+      // siempre para resolverlo a mano, nunca se aplica sobre lo cerrado.
+      const cajaSync = stats.cajaAbierta(c.portfolio_id);
+      if (!cajaSync) {
+        throw new Error('La caja de esta cartera está cerrada; avisa a Víctor para registrarlo a mano.');
+      }
+      if (opDay < cajaSync.day_key || stats.diaCerrado(c.portfolio_id, opDay)) {
         throw new Error('Ese día ya está cerrado; avisa a Víctor para registrarlo a mano.');
       }
+      const dayKey = cajaSync.day_key;
       const coords = coordsDe({ body: op });
       const marcarAplicada = () => db.prepare('INSERT INTO sync_ops (op_id, user_id) VALUES (?, ?)').run(opId, req.user.id);
       if (op.tipo === 'pago') {
@@ -1499,10 +1534,6 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
       } else {
         throw new Error('Tipo de operación desconocido.');
       }
-      // La primera operación aplicada del día también sella la apertura de
-      // la cartera, con la hora en que se registró en campo (op.ts), no la
-      // hora en que llegó la sincronización.
-      registrarApertura(c.portfolio_id, dayKey, req.user, fecha.toISOString().slice(0, 19).replace('T', ' '));
       r.status = 'aplicado'; delete r.error;
     } catch (e) {
       r.status = 'rechazado';
@@ -1523,7 +1554,9 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
   if (!c) return;
   // Registrar un nuevo crédito por redesembolso: solo la cuenta maestra.
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
-  const day = todayKey();
+  // Y con la caja abierta: el desembolso entra al día de la caja.
+  const day = stats.diaDeTrabajo(c.portfolio_id);
+  if (!day) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: MSJ_SIN_CAJA }));
   const monto = parsePesosToCents(req.body.monto);
   if (!monto) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: 'Escribe el monto otorgado del nuevo crédito.' }));
   const pagoHoy = db.prepare('SELECT 1 AS ok FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, day);
@@ -1540,21 +1573,60 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
                 ON CONFLICT(client_id, day_key) DO UPDATE SET reason = 'nuevo_desembolso'`)
       .run(c.id, c.portfolio_id, day);
   });
-  registrarApertura(c.portfolio_id, day, req.user);
   logActividad(req.user, 'Registró nuevo crédito (desembolso)', `${c.name}: ${fmtMoney(monto)}`, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Nuevo crédito registrado para ${c.name}: saldo ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}.` }));
 });
 
-// ================= Cerrar el día =================
+// ================= Abrir la caja (solo cuenta maestra) =================
+// La caja de una cartera la abre SOLO Víctor: crea el renglón en cajas
+// con el day_key de hoy (America/Chihuahua) y queda en la bitácora como
+// «Abrió la caja». Máximo una caja abierta por cartera: si ya hay una,
+// se avisa y no se crea otra. Si la caja de hoy se cerró y se quiere
+// seguir trabajando, «abrir» REABRE esa misma caja (se le quita el
+// cierre y se retira el corte del día), para que el día quede otra vez
+// abierto tal como estaba.
+app.post('/cartera/:id/abrir-caja', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const destino = `/cartera/${portfolio.id}`;
+  const abierta = stats.cajaAbierta(portfolio.id);
+  if (abierta) {
+    return res.redirect(back(destino, { err: `La caja de ${portfolio.name} ya está abierta (desde ${fmtFechaHora(abierta.opened_at)}, día ${fmtFechaCorta(abierta.day_key)}).` }));
+  }
+  const hoy = todayKey();
+  const cerradaHoy = stats.cajaDelDia(portfolio.id, hoy);
+  if (cerradaHoy) {
+    db.tx(() => {
+      db.prepare('UPDATE cajas SET closed_at = NULL, closed_by = NULL WHERE id = ?').run(cerradaHoy.id);
+      db.prepare('DELETE FROM day_closes WHERE portfolio_id = ? AND day_key = ?').run(portfolio.id, hoy);
+    });
+    logActividad(req.user, 'Reabrió la caja', `${portfolio.name} · día ${hoy}`, { portfolioId: portfolio.id });
+    return res.redirect(back(destino, { msg: `Caja reabierta: ${portfolio.name} sigue trabajando el día ${fmtFechaCorta(hoy)}.` }));
+  }
+  db.prepare('INSERT INTO cajas (portfolio_id, day_key, opened_by) VALUES (?, ?, ?)').run(portfolio.id, hoy, req.user.id);
+  logActividad(req.user, 'Abrió la caja', `${portfolio.name} · día ${hoy}`, { portfolioId: portfolio.id });
+  res.redirect(back(destino, { msg: `Caja abierta: ${portfolio.name} · día ${fmtFechaCorta(hoy)}.` }));
+});
+
+// ================= Cerrar el día (solo cuenta maestra) =================
+// Cerrar el día también es SOLO de Víctor: los asesores ni ven el botón
+// y la ruta les devuelve 403. El día a cerrar es el que mande el
+// formulario (el botón del Corte trae el día en pantalla; el del menú
+// lateral, el día de la caja); sin día explícito se cierra el día de la
+// caja abierta, o el de hoy si no hay caja. Al cerrar: se crea el corte
+// (day_closes) como siempre y, si la caja abierta es de ese día, la caja
+// queda marcada cerrada con su hora y autor. Cerrar un día pasado que
+// nunca tuvo caja (p. ej. un día trabajado antes de esta función) sigue
+// siendo posible desde el Corte de ese día: su corte queda sin caja y su
+// apertura se muestra «sin registro».
 app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = todayKey();
-  // Si el cierre es la primera actividad registrada del día (se puede
-  // cerrar desde la página del Corte sin haber abierto el tablero), la
-  // apertura se sella en este momento: nunca queda un cierre sin apertura
-  // el mismo día a partir de esta función.
-  registrarApertura(portfolio.id, day, req.user);
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const caja = stats.cajaAbierta(portfolio.id);
+  const diaForm = /^\d{4}-\d{2}-\d{2}$/.test(req.body.day || '') ? req.body.day : null;
+  const day = diaForm || (caja ? caja.day_key : todayKey());
   const s = stats.statsCartera(portfolio, day); // cifras del día, para el aviso push del cierre
   const pendientes = db.prepare('SELECT * FROM payments WHERE portfolio_id = ? AND day_key = ? AND applied = 0 ORDER BY id ASC').all(portfolio.id, day);
   db.tx(() => {
@@ -1570,12 +1642,17 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
     // control de apertura y cierre de cada cartera.
     db.prepare('INSERT OR IGNORE INTO day_closes (portfolio_id, day_key, closed_by, closed_by_name) VALUES (?, ?, ?, ?)')
       .run(portfolio.id, day, req.user.id, req.user.display_name);
+    // Si la caja abierta es la de este día, queda cerrada en el mismo
+    // momento y con el mismo autor.
+    if (caja && caja.day_key === day) {
+      db.prepare("UPDATE cajas SET closed_at = datetime('now'), closed_by = ? WHERE id = ?").run(req.user.id, caja.id);
+    }
   });
   stats.ensureWeeklySnapshots(true);
   logActividad(req.user, 'Cerró el día', `${portfolio.name}: se aplicaron ${pendientes.length} pagos`, { portfolioId: portfolio.id });
   // Aviso push a la cuenta maestra (sin bloquear la respuesta).
   push.avisarCierreDia({ portfolio, s, usuarioQueCerro: req.user }).catch(() => {});
-  res.redirect(back(`/cartera/${portfolio.id}/corte`, { msg: pendientes.length ? `Día cerrado: se aplicaron ${pendientes.length} pagos que estaban pendientes.` : 'Día cerrado.' }));
+  res.redirect(back(`/cartera/${portfolio.id}/corte?day=${day}`, { msg: pendientes.length ? `Día cerrado: se aplicaron ${pendientes.length} pagos que estaban pendientes.` : 'Día cerrado.' }));
 });
 
 // ================= Movimientos de caja (cuadre por cartera) =================
@@ -1602,11 +1679,12 @@ function diaCerradoDb(portfolioId, dayKey) {
 app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = validDay(req);
+  const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
   req.drawerData = { portfolio, s };
   const cuadre = cuadreCaja(portfolio.id, day, s);
-  const editable = day === todayKey() && !s.cerrado;
+  // Se captura solo en el día de la caja abierta mientras siga abierta.
+  const editable = !!s.caja && day === s.caja.day_key && !s.cerrado;
   const items = [];
   for (const p of s.pagos) items.push({ ts: p.created_at || '', tipo: 'ingreso', desc: `Pago de ${p.client_name}`, detalle: metodoPagoLabel(p.metodo), monto: p.amount_cents });
   for (const d of s.desembolsos) items.push({ ts: d.created_at || '', tipo: 'egreso', desc: `Desembolso a ${d.client_name}`, detalle: d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo', monto: d.monto_cents });
@@ -1633,7 +1711,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
       <div class="mov-head-top">
         <span class="mov-wallet">💼</span>
         <div class="mov-head-nombres"><div class="mov-consultando">CONSULTANDO</div><div class="mov-cartera">${esc(portfolio.name)}</div></div>
-        <span class="mov-estado">${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'} · ${esc(fmtFechaCorta(day))}</span>
+        <span class="mov-estado">${s.cerrado ? 'Día cerrado ✔' : (s.caja && s.caja.day_key === day) ? 'Día abierto' : 'Caja cerrada'} · ${esc(fmtFechaCorta(day))}</span>
       </div>
       <div class="mov-div"></div>
       <div class="mov-balance-label">BALANCE</div>
@@ -1679,15 +1757,17 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
         </div></div>
         <button class="btn primary big" type="submit">Guardar movimiento</button>
       </form>
-    </div>` : '<div class="card"><p class="muted">Este día ya está cerrado o no es el día actual: los movimientos quedan solo de consulta. La caja del siguiente día de corte abre en $0.</p></div>'}
+    </div>` : '<div class="card"><p class="muted">Este día no es el de la caja abierta (o ya se cerró): los movimientos quedan solo de consulta. La caja de cada día de corte abre en $0.</p></div>'}
   `));
 });
 
 app.post('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = todayKey();
+  // El movimiento manual entra al día de la caja abierta; sin caja, no.
+  const day = stats.diaDeTrabajo(portfolio.id);
   const destino = `/cartera/${portfolio.id}/movimientos`;
+  if (!day) return res.redirect(back(destino, { err: MSJ_SIN_CAJA }));
   if (diaCerradoDb(portfolio.id, day)) return res.redirect(back(destino, { err: 'El día ya está cerrado; no se pueden agregar movimientos.' }));
   const tipo = req.body.tipo === 'egreso' ? 'egreso' : 'ingreso';
   const monto = parsePesosToCents(req.body.monto);
@@ -1696,7 +1776,6 @@ app.post('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   if (!descripcion) return res.redirect(back(destino, { err: 'Escribe la descripción: qué ingreso o egreso es.' }));
   db.prepare('INSERT INTO movimientos (portfolio_id, day_key, tipo, monto_cents, descripcion, user_id, username) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(portfolio.id, day, tipo, monto, descripcion, req.user.id, req.user.username);
-  registrarApertura(portfolio.id, day, req.user);
   logActividad(req.user, tipo === 'ingreso' ? 'Registró un ingreso' : 'Registró un egreso', `${descripcion}: ${fmtMoney(monto)} (${portfolio.name})`, { portfolioId: portfolio.id });
   res.redirect(back(destino, { msg: 'Movimiento agregado.' }));
 });
@@ -1707,8 +1786,8 @@ app.post('/movimiento/:id/eliminar', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, m.portfolio_id);
   if (!portfolio) return;
   const destino = `/cartera/${portfolio.id}/movimientos`;
-  if (m.day_key !== todayKey() || diaCerradoDb(portfolio.id, m.day_key)) {
-    return res.redirect(back(destino, { err: 'Solo se pueden quitar movimientos del día actual mientras está abierto.' }));
+  if (m.day_key !== stats.diaDeTrabajo(portfolio.id) || diaCerradoDb(portfolio.id, m.day_key)) {
+    return res.redirect(back(destino, { err: 'Solo se pueden quitar movimientos del día de la caja abierta, mientras siga abierta.' }));
   }
   db.prepare('DELETE FROM movimientos WHERE id = ?').run(m.id);
   logActividad(req.user, 'Quitó un movimiento', `${m.descripcion}: ${fmtMoney(m.monto_cents)} (${portfolio.name})`, { portfolioId: portfolio.id });
@@ -1723,7 +1802,7 @@ function listaNombres(items, render) {
 app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = validDay(req);
+  const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
   const cuadre = cuadreCaja(portfolio.id, day, s);
   req.drawerData = { portfolio, s };
@@ -1773,7 +1852,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/corte.pdf?day=${day}" data-share-title="Corte del día — ${esc(portfolio.name)}">Enviar PDF de corte por WhatsApp</button>
       ${s.desembolsos.length ? `<a class="btn" href="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}">Descargar PDF de desembolsos</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}" data-share-title="Desembolsos — ${esc(portfolio.name)}">Enviar PDF de desembolsos por WhatsApp</button>` : ''}
-      ${!s.cerrado ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día?')">${csrfField(req)}<button class="btn warn" type="submit">Cerrar el día</button></form>` : ''}
+      ${!s.cerrado && req.user.role === 'admin' ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" class="inline" onsubmit="return confirm('¿Cerrar el día?')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><button class="btn warn" type="submit">Cerrar el día</button></form>` : ''}
     </div>
   `));
 });
@@ -1783,7 +1862,7 @@ app.get('/cartera/:id/semana', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
   stats.ensureWeeklySnapshots();
-  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, todayKey()) };
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, stats.diaDeTrabajo(portfolio.id) || todayKey()) };
   const actual = stats.semanaActual(portfolio.id);
   const historial = stats.historialSemanas(portfolio.id);
   const fila = (w, etiqueta) => `<tr>
@@ -1847,7 +1926,7 @@ app.get('/cartera/:id/resumen-ayer', auth.requireLogin, (req, res) => {
     return res.send(layout(req, 'Tu resumen de ayer', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
     <h1>Tu resumen de ayer — ${esc(portfolio.name)}</h1>
-    <div class="card"><p class="muted">Todavía no hay un día cerrado de esta cartera para resumir. Cuando cierres el día, al día siguiente te llegará el aviso con tu resumen.</p></div>
+    <div class="card"><p class="muted">Todavía no hay un día cerrado de esta cartera para resumir. Cuando se cierre el día, al día siguiente te llegará el aviso con tu resumen.</p></div>
   `));
   }
   const r = stats.resumenAsesor(portfolio.id, ultimo.d);
@@ -1884,7 +1963,7 @@ app.get('/cartera/:id/resumen-ayer', auth.requireLogin, (req, res) => {
 app.get('/cartera/:id/lista', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = todayKey();
+  const day = stats.diaDeTrabajo(portfolio.id) || todayKey();
   const s = stats.statsCartera(portfolio, day);
   req.drawerData = { portfolio, s };
   const clientes = stats.clientesActivosAlInicio(portfolio.id, day);
@@ -1921,7 +2000,7 @@ app.get('/cartera/:id/lista', auth.requireLogin, (req, res) => {
 app.get('/cartera/:id/lista.pdf', auth.requireLogin, async (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = todayKey();
+  const day = stats.diaDeTrabajo(portfolio.id) || todayKey();
   const clientes = stats.clientesActivosAlInicio(portfolio.id, day);
   const buf = await pdfs.listaPDF({
     portfolioName: portfolio.name, dayKey: day,
@@ -1947,7 +2026,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   const q = String(req.query.q || '').trim().toLowerCase();
   const todos = db.prepare('SELECT * FROM clients WHERE portfolio_id = ? ORDER BY name COLLATE NOCASE ASC').all(portfolio.id);
-  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, todayKey()) };
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, stats.diaDeTrabajo(portfolio.id) || todayKey()) };
   const clientes = todos.filter(c => !q || c.name.toLowerCase().includes(q));
   const sinDato = '<span class="muted">Sin registrar</span>';
   const filas = clientes.map(c => {
@@ -2018,7 +2097,7 @@ function resumenTexto(portfolio, day, s) {
 app.get('/cartera/:id/mapa', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, todayKey()) };
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, stats.diaDeTrabajo(portfolio.id) || todayKey()) };
   const activos = stats.clientesActivos(portfolio.id);
   const conUbi = activos.filter(c => c.lat && c.lng);
   const sinUbi = activos.filter(c => !c.lat || !c.lng);
@@ -2098,7 +2177,7 @@ app.get('/bitacora', auth.requireAdmin, (req, res) => {
 app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = validDay(req);
+  const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
   req.drawerData = { portfolio, s };
   const pct = Math.min(100, Math.max(0, s.pctCobrado));
@@ -2117,6 +2196,10 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
     <div data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
       <div class="progress big"><div class="fill" data-fill style="width:0%"></div></div>
       <p class="motivador" data-motivador></p>
+    </div>
+    <div class="grid stats-grid">
+      ${req.user.role === 'admin' ? `<div class="card stat"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b><small>total de la cartera · solo cuenta maestra</small></div>` : ''}
+      <div class="card stat${s.moraSaldoCents ? ' mora-on' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? s.pctMoraSaldo.toFixed(1) : '0'}%</b><small>${s.moraSaldoCents ? `${fmtMoney(s.moraSaldoCents)} en mora · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'} (saldo completo, semáforo)` : 'Sin mora'}</small></div>
     </div>
     <div class="card"><h2>Ya pagaron (${s.pagos.length})</h2>
       ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}</div>
@@ -2400,7 +2483,7 @@ app.get('/pago/:id/recibo.pdf', auth.requireLogin, async (req, res) => {
 app.get('/cartera/:id/corte.pdf', auth.requireLogin, async (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = validDay(req);
+  const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
   s.cuadre = cuadreCaja(portfolio.id, day, s);
   const buf = await pdfs.cortePDF({ portfolioName: portfolio.name, dayKey: day, stats: s });
@@ -2411,7 +2494,7 @@ app.get('/cartera/:id/corte.pdf', auth.requireLogin, async (req, res) => {
 app.get('/cartera/:id/desembolsos.pdf', auth.requireLogin, async (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = validDay(req);
+  const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
   const buf = await pdfs.desembolsosPDF({ portfolioName: portfolio.name, dayKey: day, stats: s });
   res.setHeader('Content-Type', 'application/pdf');
@@ -2421,12 +2504,139 @@ app.get('/cartera/:id/desembolsos.pdf', auth.requireLogin, async (req, res) => {
 app.get('/cartera/:id/resumen.pdf', auth.requireLogin, async (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const day = validDay(req);
+  const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
   const buf = await pdfs.resumenPDF({ portfolioName: portfolio.name, dayKey: day, stats: s });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="resumen-${portfolio.id}-${day}.pdf"`);
   res.send(buf);
+});
+
+// ================= Resumen de carteras (panel de cajas, solo maestra) =================
+// Panel de control de cajas de Víctor (2026-12-02, estilo la app de
+// referencia): lista todas las carteras con el estado de su caja y su
+// saldo de caja del momento, y el detalle de cada una con el resumen
+// completo de su caja. ABRIR Y CERRAR SOLO SE HACE DESDE AQUÍ (las rutas
+// /abrir-caja y /cerrar-dia siguen siendo solo-admin). Los asesores ni
+// ven el enlace (solo va en la navegación de la cuenta maestra) ni
+// pueden entrar: requireAdmin les devuelve 403.
+function asesorDeCartera(portfolioId) {
+  const rows = db.prepare(`SELECT u.display_name FROM user_portfolios up
+    JOIN users u ON u.id = up.user_id
+    WHERE up.portfolio_id = ? AND u.role != 'admin' ORDER BY u.display_name`).all(portfolioId);
+  return rows.length ? rows.map(r => r.display_name).join(', ') : 'Sin asesor asignado';
+}
+// Día que resume el panel para una cartera: el de su caja abierta; si
+// está cerrada, el de su última caja (para ver cómo quedó al cerrar);
+// si nunca ha tenido caja, el día calendario.
+function diaPanel(portfolio) {
+  const ult = stats.ultimaCaja(portfolio.id);
+  return { ult, day: stats.diaDeTrabajo(portfolio.id) || (ult ? ult.day_key : todayKey()) };
+}
+
+app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const tarjetas = portfolios.map(p => {
+    const { day } = diaPanel(p);
+    const s = stats.statsCartera(p, day);
+    const cuadre = cuadreCaja(p.id, day, s);
+    const abierta = !!s.caja;
+    return `<div class="card rc-card">
+      <div class="rc-head"><h2>${esc(p.name)}</h2><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span></div>
+      <div class="rc-rows">
+        <div class="drow"><span>Asesor</span><b>${esc(asesorDeCartera(p.id))}</b></div>
+        <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(p)}</b></div>
+        <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
+        ${abierta ? `<div class="drow"><span>🟢 Apertura</span><b>${esc(fmtFechaHora(s.caja.opened_at))} · por ${esc(stats.nombreUsuario(s.caja.opened_by) || '')}</b></div>` : ''}
+        <div class="drow"><span>💰 Saldo de caja</span><b class="${cuadre.saldo < 0 ? 'rc-neg' : 'rc-pos'}">${fmtMoney(cuadre.saldo)}</b></div>
+      </div>
+      <div class="rc-actions">
+        <a class="btn" href="/resumen-carteras/${p.id}">Ver resumen</a>
+        ${abierta
+          ? `<form method="post" action="/cartera/${p.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(p.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><button class="btn danger" type="submit">🔴 Cerrar caja</button></form>`
+          : `<form method="post" action="/cartera/${p.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(p.name)}?')">${csrfField(req)}<button class="btn primary" type="submit">🟢 Abrir caja</button></form>`}
+      </div>
+    </div>`;
+  }).join('');
+  res.send(layout(req, 'Resumen de carteras', `
+    <h1>🧾 Resumen de carteras</h1>
+    <p class="muted">Panel de cajas de la cuenta maestra: desde aquí se abre y se cierra la caja de cada cartera. Toca «Ver resumen» para el detalle completo de una caja.</p>
+    ${tarjetas}
+  `));
+});
+
+app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const { ult, day } = diaPanel(portfolio);
+  const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
+  const cuadre = cuadreCaja(portfolio.id, day, s);
+  const abierta = !!s.caja;
+  const cajaRef = s.caja || ult; // la caja que se está resumiendo
+  const aperturaTxt = cajaRef
+    ? `${fmtFechaHora(cajaRef.opened_at)} · por ${esc(stats.nombreUsuario(cajaRef.opened_by) || '—')}`
+    : 'sin registro';
+  const cierreTxt = cajaRef && cajaRef.closed_at
+    ? `${fmtFechaHora(cajaRef.closed_at)} · por ${esc(stats.nombreUsuario(cajaRef.closed_by) || '—')}`
+    : (s.cierre ? `${fmtFechaHora(s.cierre.closed_at)}${s.cierre.usuario ? ` · por ${esc(s.cierre.usuario)}` : ''}` : null);
+  const bandasTotales = `
+      <div class="rc-dinero">
+        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudado</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+        ${cuadre.ingMan ? `<div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
+        <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado</span><b>${fmtMoney(s.desembolsado)}</b></div>
+        ${cuadre.egrMan ? `<div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Otros egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
+        ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
+        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
+      </div>`;
+  res.send(layout(req, `Resumen de cartera — ${portfolio.name}`, `
+    <p><a href="/resumen-carteras">← Resumen de carteras</a></p>
+    <h1>Resumen de cartera — ${esc(portfolio.name)}</h1>
+    <p class="rc-chips"><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span> <span class="rc-chip info">Día de cobranza: ${diaCobranzaNombre(portfolio)}</span> <span class="rc-chip info">Día de la caja: ${esc(fmtFechaCorta(day))}</span></p>
+    ${abierta
+      ? `<p class="muted">🟢 Apertura: <b>${aperturaTxt}</b></p>`
+      : cierreTxt
+        ? `<p class="muted">🔴 Último cierre: <b>${cierreTxt}</b></p>`
+        : '<p class="muted">Esta cartera aún no tiene caja registrada.</p>'}
+    <div class="rc-actions">
+      <a class="btn" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">⬇️ Exportar</a>
+      <a class="btn" href="/cartera/${portfolio.id}/corte?day=${day}">✂️ Ver corte del día</a>
+    </div>
+    ${abierta
+      ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><button class="btn danger big" type="submit">🔴 Cerrar</button></form>`
+      : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<button class="btn primary big" type="submit">🟢 Abrir caja</button></form>`}
+    <div class="rc-bandas">
+      <div class="rc-banda verde"><span>RECAUDO</span><b>${fmtMoney(s.recaudado)}</b></div>
+      <div class="rc-banda roja"><span>DESEMBOLSOS</span><b>${fmtMoney(s.desembolsado)}</b></div>
+      <div class="rc-banda total${cuadre.saldo < 0 ? ' neg' : ''}"><span>TOTAL CAJA</span><b>${fmtMoney(cuadre.saldo)}</b></div>
+    </div>
+    <div class="card">
+      <h2>Resumen de caja</h2>
+      <h3>Información</h3>
+      <div class="rc-rows">
+        <div class="drow"><span>Fecha y hora de apertura</span><b>${aperturaTxt}</b></div>
+        <div class="drow"><span>Abierta por</span><b>${cajaRef ? esc(stats.nombreUsuario(cajaRef.opened_by) || '—') : '—'}</b></div>
+        ${cierreTxt ? `<div class="drow"><span>Fecha y hora de cierre</span><b>${cierreTxt}</b></div>` : ''}
+        <div class="drow"><span>Asesor</span><b>${esc(asesorDeCartera(portfolio.id))}</b></div>
+        <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(portfolio)}</b></div>
+        <div class="drow"><span>Estado</span><b>${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</b></div>
+      </div>
+      <h3>Operativo</h3>
+      <div class="rc-rows">
+        <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
+        <div class="drow"><span>Clientes nuevos de la caja</span><b>${s.conteos.desembolsaron}</b></div>
+        <div class="drow"><span>Pagaron</span><b>${s.conteos.pagaron}</b></div>
+        <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
+        <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
+        <div class="drow"><span>Pagos en efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="drow"><span>Pagos por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+      </div>
+      <h3>Totales de caja</h3>
+      ${bandasTotales}
+    </div>
+  `));
 });
 
 // ================= Resumen general (solo cuenta maestra) =================
@@ -2472,7 +2682,7 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
   const tarjetaAnillos = s => {
     const pctVisitas = s.conteos.aVisitar > 0 ? (s.conteos.visitados / s.conteos.aVisitar) * 100 : 0;
     return `<div class="rg-ring-card">
-      <div class="rg-ring-head"><b>${esc(s.portfolio.name)}</b><span class="rg-estado${s.cerrado ? ' cerrado' : ''}">${s.cerrado ? 'Día cerrado' : 'Día abierto'}</span></div>
+      <div class="rg-ring-head"><b>${esc(s.portfolio.name)}</b><span class="rg-estado${s.cerrado ? ' cerrado' : ''}">${s.cerrado ? 'Día cerrado' : s.caja ? 'Día abierto' : 'Caja cerrada'}</span></div>
       ${anillo(pctVisitas, '#1d9e4b', 'Visitas hoy', `${s.conteos.visitados} de ${s.conteos.aVisitar} clientes`)}
       ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
     </div>`;
@@ -2484,7 +2694,7 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
       <td class="num">${s.pctCobrado.toFixed(0)}%</td>
       <td class="num">${fmtMoney(s.moraCents)}</td>
       <td class="num">${s.conteos.sinRegistrar}</td>
-      <td>${s.cerrado ? 'Cerrado' : 'Abierto'}</td>
+      <td>${s.cerrado ? 'Cerrado' : s.caja ? 'Abierto' : 'Caja cerrada'}</td>
     </tr>`;
   const filaConciliacion = (nombre, s) => `<tr>
       <td><b>${esc(nombre)}</b></td>

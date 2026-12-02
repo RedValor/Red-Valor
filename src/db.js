@@ -291,16 +291,21 @@ CREATE INDEX IF NOT EXISTS idx_condonaciones_client ON condonaciones (client_id)
   if (!ccols.includes('termino_motivo')) db.exec('ALTER TABLE clients ADD COLUMN termino_motivo TEXT');
 }
 
-// Adelantos (Víctor, 2026-12-02): dinero que el cliente deja pagado HOY
-// pero que NO es pago del día: al registrarlo el saldo y las cuotas NO se
-// mueven y no cuenta en el recaudo ni en la conciliación de ese día; el
-// dinero SÍ entra a la caja del día como ingreso (para que el cuadre
-// cierre al peso). El adelanto queda «pendiente» y se APLICA al abrir la
-// siguiente caja de la cartera cuyo day_key sea POSTERIOR al día de
-// registro: ahí el saldo baja con las mismas reglas de un pago y el
-// cliente queda pagado ese día «con adelanto». Cada renglón guarda el
-// saldo y las cuotas de ANTES de aplicarlo, para poder revertir la
-// aplicación exacta (igual que los pagos y las condonaciones).
+// Adelantos (Víctor, 2026-12-02; modelo corregido el mismo día): el
+// adelanto es SOLO UNA MARCA DE CONTROL, sin dinero. Sirve para anotar
+// que a un cliente NO le toca pagar en el siguiente día de cobro de su
+// cartera, porque su pago ya se registró antes por otro lado (el pago
+// normal del día del desembolso, o un pago doble). Al registrarlo no se
+// captura monto ni forma de pago, no se mueve el saldo ni las cuotas,
+// no entra a la caja ni a ningún total. La marca queda «pendiente» y se
+// APLICA al abrir la siguiente caja de la cartera cuyo day_key sea
+// POSTERIOR al día de registro: ese día el cliente queda CUBIERTO
+// («Pagado con adelanto»), su cuota sale de lo esperado y no cuenta
+// como sin registrar ni como no pago; su saldo tampoco se mueve. La
+// marca se consume con ese día. Las columnas amount_cents, metodo,
+// lat/lng y saldo/cuotas antes de aplicar son del primer modelo (con
+// dinero) y ya NO se usan: los renglones viejos guardados con monto se
+// interpretan igual que las marcas nuevas, como $0 (ver stats.js).
 db.exec(`
 CREATE TABLE IF NOT EXISTS adelantos (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

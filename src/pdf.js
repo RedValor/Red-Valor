@@ -148,24 +148,21 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   }
 
   if (stats.adelantos && stats.adelantos.length) {
-    // Apartado propio de los adelantos del día: no son recaudo de este
-    // día (se aplican en el siguiente cobro del cliente), pero el dinero
-    // sí entró a la caja de hoy y lleva su renglón en los totales.
+    // Apartado propio de los adelantos registrados hoy: son marcas de
+    // control sin dinero (el cliente no paga el próximo cobro).
     seccion(doc, `Adelantos (${stats.adelantos.length})`, NARANJA);
     for (const a of stats.adelantos) {
-      fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, fmtMoney(a.amount_cents));
+      fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, 'No paga');
     }
-    fila(doc, 'Total de adelantos', fmtMoney(stats.adelantosCents || 0));
-    nota(doc, 'No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente.');
+    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
   }
 
   if (stats.adelantosAplicados && stats.adelantosAplicados.length) {
-    seccion(doc, `Pagados con adelanto (${stats.adelantosAplicados.length})`, NARANJA);
+    seccion(doc, `Cubiertos por adelanto (${stats.adelantosAplicados.length})`, NARANJA);
     for (const a of stats.adelantosAplicados) {
-      fila(doc, a.client_name, fmtMoney(a.amount_cents));
+      fila(doc, a.client_name, 'Hoy no paga');
     }
-    fila(doc, 'Total aplicado', fmtMoney(stats.adelantosAplicadosCents || 0));
-    nota(doc, 'Este dinero entró a la caja el día en que se registró el adelanto; hoy solo se aplicó al saldo.');
+    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
   }
 
   if (stats.cuadre && stats.cuadre.manuales.length) {
@@ -180,14 +177,9 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   fila(doc, 'En efectivo', fmtMoney(stats.recaudadoEfectivo || 0));
   fila(doc, 'Por transferencia', fmtMoney(stats.recaudadoTransferencia || 0));
   fila(doc, 'Efectivo en mano (efectivo − desembolsos)', fmtMoney((stats.recaudadoEfectivo || 0) - stats.desembolsado));
-  if (stats.adelantosCents) {
-    fila(doc, 'Adelantos del día (entran a caja; no son recaudo)', fmtMoney(stats.adelantosCents));
-    fila(doc, 'Adelantos en efectivo', fmtMoney(stats.adelantosEfectivo || 0));
-    fila(doc, 'Adelantos por transferencia', fmtMoney(stats.adelantosTransferencia || 0));
-  }
   fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
   if (stats.cuadre) {
-    fila(doc, 'Ingresos totales (pagos + adelantos + otros ingresos)', fmtMoney(stats.cuadre.ingresos));
+    fila(doc, 'Ingresos totales (pagos + otros ingresos)', fmtMoney(stats.cuadre.ingresos));
     fila(doc, 'Egresos totales (desembolsos + otros egresos)', fmtMoney(stats.cuadre.egresos));
     fila(doc, 'Saldo de caja del día', fmtMoney(stats.cuadre.saldo));
   }
@@ -267,22 +259,21 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
     fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
   }
 
-  seccion(doc, `Adelantos de hoy (${stats.adelantos ? stats.adelantos.length : 0})`, NARANJA);
+  seccion(doc, `Adelantos (${stats.adelantos ? stats.adelantos.length : 0})`, NARANJA);
   if (!stats.adelantos || !stats.adelantos.length) nota(doc, 'Ninguno.');
   for (const a of (stats.adelantos || [])) {
-    fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, fmtMoney(a.amount_cents));
+    fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, 'No paga');
   }
   if (stats.adelantos && stats.adelantos.length) {
-    fila(doc, 'Total de adelantos', fmtMoney(stats.adelantosCents || 0));
-    nota(doc, 'No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente.');
+    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
   }
 
   if (stats.adelantosAplicados && stats.adelantosAplicados.length) {
-    seccion(doc, `Pagaron con adelanto (${stats.adelantosAplicados.length})`, NARANJA);
+    seccion(doc, `Cubiertos por adelanto (${stats.adelantosAplicados.length})`, NARANJA);
     for (const a of stats.adelantosAplicados) {
-      fila(doc, a.client_name, fmtMoney(a.amount_cents));
+      fila(doc, a.client_name, 'Hoy no paga');
     }
-    nota(doc, 'Este dinero entró a la caja el día del adelanto; hoy solo se aplicó al saldo.');
+    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
   }
   return toBuffer(doc);
 }
@@ -387,11 +378,12 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     eventos.push({ fecha: cd.day_key, concepto: 'Deuda condonada', monto: -cd.amount_cents, orden: 2, descripcion: cd.descripcion || null, notaLabel: 'Motivo' });
   }
   for (const a of adelantos) {
-    // El adelanto se anota el día del registro (en naranja, sin bajar el
-    // saldo) y otra vez el día en que se aplica (ahí sí baja el saldo).
-    eventos.push({ fecha: a.day_key, concepto: 'Adelanto (se aplica en su siguiente cobro)', monto: a.amount_cents, orden: 3, naranja: true, descripcion: a.descripcion || null, notaLabel: 'Nota' });
+    // El adelanto es una nota de control sin dinero: se anota el día del
+    // registro y otra vez el día en que el cliente quedó cubierto. Nunca
+    // lleva monto ni mueve el saldo.
+    eventos.push({ fecha: a.day_key, concepto: 'Adelanto registrado — no paga el próximo cobro', monto: null, orden: 3, naranja: true, descripcion: a.descripcion || null, notaLabel: 'Nota' });
     if (a.estado === 'aplicado' && a.applied_day_key) {
-      eventos.push({ fecha: a.applied_day_key, concepto: 'Adelanto aplicado', monto: -a.amount_cents, orden: 3, naranja: true });
+      eventos.push({ fecha: a.applied_day_key, concepto: 'Cubierto por adelanto', monto: null, orden: 3, naranja: true });
     }
   }
   eventos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));

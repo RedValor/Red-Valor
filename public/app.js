@@ -750,7 +750,6 @@
     if (!form || !sheetEl) return;
     mostrarVistaHoja('adelanto');
     encabezadoHojaPantalla('Nuevo adelanto');
-    pintarGpsEstado(form);
   }
   function hojaCondonarForm() {
     var body = document.getElementById('sheet-body');
@@ -948,7 +947,6 @@
       efectivo: st.recaudadoEfectivo,
       transferencia: st.recaudadoTransferencia,
       desembolsado: st.desembolsado,
-      adelantos: st.adelantosCents,
       ingman: st.ingMan,
       egrman: st.egrMan,
       saldo: st.saldoCaja
@@ -1032,10 +1030,10 @@
   });
 
   // ---------- Registrar adelanto sin recargar la página ----------
-  // El adelanto es dinero que entra hoy a la caja pero NO es pago del
-  // día: el saldo del cliente no se mueve hasta que se aplica, al abrir
-  // la siguiente caja de la cartera. El envío en vivo y el modo sin
-  // conexión funcionan igual que con los pagos.
+  // El adelanto es solo una marca de control (sin dinero): anota que el
+  // cliente no paga el próximo cobro. No lleva monto ni forma de pago.
+  // El envío en vivo y el modo sin conexión funcionan igual que con los
+  // pagos.
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form.classList || !form.classList.contains('adelanto-form')) return;
@@ -1043,12 +1041,6 @@
     var card = form.closest('.client-card');
     if (!card && form.getAttribute('data-cliente')) {
       card = document.querySelector('.client-card[data-client-id="' + form.getAttribute('data-cliente') + '"]');
-    }
-    var latInput = form.querySelector('.pago-lat');
-    var lngInput = form.querySelector('.pago-lng');
-    if (latInput && lngInput) {
-      if (geoCache) { latInput.value = geoCache.lat; lngInput.value = geoCache.lng; }
-      if (!geoCache || Date.now() - geoCache.t > 5 * 60 * 1000) pedirUbicacion();
     }
     var datos = new URLSearchParams(new FormData(form));
     datos.set('ajax', '1');
@@ -1170,19 +1162,16 @@
   }
   // El adelanto guardado sin conexión viaja en la misma cola, con las
   // mismas reglas (id único; si al sincronizar la caja ya cerró, el
-  // servidor lo rechaza con el aviso de siempre). Como el adelanto NO
-  // marca al cliente pagado hoy, la tarjeta no cambia de estado: solo se
+  // servidor lo rechaza con el aviso de siempre). Es solo la marca de
+  // control: no lleva monto ni forma de pago. Como el adelanto NO marca
+  // al cliente pagado hoy, la tarjeta no cambia de estado: solo se
   // avisa con el toast y la barra de pendientes.
   function guardarAdelantoOffline(form, datos, card) {
     encolar({
       tipo: 'adelanto',
       clientId: Number(form.getAttribute('data-cliente') || (card && card.getAttribute('data-client-id')) || 0),
       clientName: nombreDeTarjeta(card),
-      montoCents: Math.round(parseFloat(datos.get('monto') || '0') * 100) || null,
-      metodo: datos.get('metodo') === 'transferencia' ? 'transferencia' : 'efectivo',
       descripcion: (datos.get('descripcion') || '').trim().slice(0, 200) || null,
-      lat: parseFloat(datos.get('lat')) || null,
-      lng: parseFloat(datos.get('lng')) || null,
     });
     cerrarHojaCliente();
     mostrarAnimacion('guardado');

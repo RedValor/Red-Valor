@@ -220,6 +220,12 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
   seccion(doc, `Desembolsaron hoy (${stats.desembolsos.length})`);
   if (!stats.desembolsos.length) nota(doc, 'Ninguno.');
   for (const d of stats.desembolsos) fila(doc, d.client_name, fmtMoney(d.monto_cents));
+
+  seccion(doc, `Condonados hoy (${stats.condonaciones ? stats.condonaciones.length : 0})`);
+  if (!stats.condonaciones || !stats.condonaciones.length) nota(doc, 'Ninguno.');
+  for (const cd of (stats.condonaciones || [])) {
+    fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
+  }
   return toBuffer(doc);
 }
 

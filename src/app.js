@@ -290,7 +290,7 @@ function clienteCardHtml(req, c, s) {
   } else if (condonadoHoyCents > 0) {
     condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
   }
-  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === todayKey() ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
@@ -705,6 +705,11 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const nSinRegistrar = s.sinRegistrar.length;
   const nCriticos = activos.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
   const nNuevos = activos.filter(c => c.created_at === day).length;
+  // Conteo del filtro «Condonaciones»: clientes de la lista con alguna
+  // condonación registrada hoy (parcial o total). Se cuenta solo sobre la
+  // lista visible, igual que el reconteo del navegador (data-cond).
+  const idsLista = new Set(listaClientes.map(c => c.id));
+  const nCondonaciones = new Set(s.condonaciones.filter(cd => idsLista.has(cd.client_id)).map(cd => cd.client_id)).size;
   // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra ve el formulario.
   const agregarClienteHtml = req.user.role !== 'admin' ? '' : `
     <details class="card">
@@ -790,10 +795,11 @@ ${agregarClienteHtml}
       </div>
       <div class="chips-row" id="chips-filtro">
         <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${listaClientes.length}</b></button>
-        <button type="button" class="fchip nuevo" data-filter="nuevos">Nuevos <b data-count="nuevos">${nNuevos}</b></button>
         <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
         <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
         <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
+        <button type="button" class="fchip nuevo" data-filter="nuevos">Nuevos <b data-count="nuevos">${nNuevos}</b></button>
+        <button type="button" class="fchip cond" data-filter="condonaciones">Condonaciones <b data-count="condonaciones">${nCondonaciones}</b></button>
         <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
       </div>
     </div>
@@ -1920,6 +1926,9 @@ function resumenTexto(portfolio, day, s) {
   L.push('');
   L.push(`DESEMBOLSARON HOY (${s.desembolsos.length}):`);
   for (const d of s.desembolsos) L.push(`- ${d.client_name}: ${fmtMoney(d.monto_cents)}`);
+  L.push('');
+  L.push(`CONDONADOS HOY (${s.condonaciones.length}):`);
+  for (const cd of s.condonaciones) L.push(`- ${cd.client_name}: ${fmtMoney(cd.amount_cents)}`);
   const cuadre = cuadreCaja(portfolio.id, day, s);
   L.push('');
   L.push('CUADRE DE CAJA:');
@@ -2040,6 +2049,8 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
       ${listaNombres(s.marcas, m => `<li>${esc(m.client_name)} — ${m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}</li>`)}</div>
     <div class="card"><h2>Desembolsaron hoy (${s.desembolsos.length})</h2>
       ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — <b>${fmtMoney(d.monto_cents)}</b></li>`)}</div>
+    <div class="card"><h2>Condonados hoy (${s.condonaciones.length})</h2>
+      ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}</div>
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/resumen.pdf?day=${day}">Descargar PDF</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/resumen.pdf?day=${day}" data-share-title="Resumen del día — ${esc(portfolio.name)}">Enviar PDF por WhatsApp</button>
@@ -2348,6 +2359,7 @@ function tarjetaResumen(titulo, s, esGlobal) {
     <ul class="plain-list">
       <li>Se iba a recuperar: <b>${fmtMoney(s.seIbaARecuperar)}</b></li>
       <li>− Desembolsos (cuotas liquidadas): <b>${fmtMoney(s.ajusteDesembolsos)}</b></li>
+      ${s.ajusteCondonaciones ? `<li>− Condonaciones (cuotas de ventas condonadas hoy): <b>${fmtMoney(s.ajusteCondonaciones)}</b></li>` : ''}
       <li>= Lo esperado: <b>${fmtMoney(s.esperado)}</b></li>
       <li>− No dieron pago: <b>${fmtMoney(s.moraCents)}</b></li>
       <li>− Sin registrar: <b>${fmtMoney(s.sinRegistrarCents)}</b></li>
@@ -2401,6 +2413,7 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
       <td><b>${esc(nombre)}</b></td>
       <td class="num">${fmtMoney(s.seIbaARecuperar)}</td>
       <td class="num">− ${fmtMoney(s.ajusteDesembolsos)}</td>
+      <td class="num">${s.ajusteCondonaciones ? '− ' + fmtMoney(s.ajusteCondonaciones) : '—'}</td>
       <td class="num">${fmtMoney(s.esperado)}</td>
       <td class="num">− ${fmtMoney(s.moraCents)}</td>
       <td class="num">− ${fmtMoney(s.sinRegistrarCents)}</td>
@@ -2444,7 +2457,7 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
     <div class="card">
       <h2>Conciliación del día</h2>
       <div class="tabla-wrap"><table class="tabla">
-        <thead><tr><th>Cartera</th><th class="num">Se iba a recuperar</th><th class="num">Desembolsos</th><th class="num">Esperado</th><th class="num">No pagos</th><th class="num">Sin registrar</th><th class="num">Recuperado</th></tr></thead>
+        <thead><tr><th>Cartera</th><th class="num">Se iba a recuperar</th><th class="num">Desembolsos</th><th class="num">Condonaciones</th><th class="num">Esperado</th><th class="num">No pagos</th><th class="num">Sin registrar</th><th class="num">Recuperado</th></tr></thead>
         <tbody>
           ${porCartera.map(s => filaConciliacion(s.portfolio.name, s)).join('')}
           ${filaConciliacion('Total', global)}
@@ -2458,7 +2471,7 @@ app.get('/resumen-general', auth.requireAdmin, (req, res) => {
         <li><b>Porcentaje cobrado:</b> lo recaudado hoy entre lo esperado hoy.</li>
         <li><b>Visitas de hoy:</b> clientes ya registrados hoy (pagaron, no dieron pago o desembolsaron de nuevo) entre los clientes por visitar de la cartera. El círculo de recaudo usa el mismo porcentaje cobrado.</li>
         <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
-        <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
+        <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y las de las ventas condonadas ese día (esa deuda ya no se debe), y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
       </ul>
     </details>
   `));

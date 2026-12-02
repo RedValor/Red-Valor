@@ -66,12 +66,29 @@ function statsCartera(portfolio, dayKey) {
   const terminadosHoy = terminados.filter(c => c.termino_day_key === dayKey);
   const condonaciones = condonacionesDelDia(pid, dayKey);
   const condonadoCents = condonaciones.reduce((s, cd) => s + cd.amount_cents, 0);
+  // Clientes cuyo crédito terminó ESE día por una condonación total: esa
+  // venta ya quedó cerrada (Víctor, 2026-12-01), así que no cuentan como
+  // «sin registrar» en ningún lado ni su cuota entra en lo esperado del
+  // día, con el mismo criterio que quien desembolsó hoy.
+  const condonadosTotalHoy = terminadosHoy.filter(c => c.termino_motivo === 'condonacion');
 
   const sumaCuotasInicio = activosInicio.reduce((s, c) => s + c.cuota_cents, 0);
   const deltaDesembolsos = desembolsos.reduce((s, d) => s + (d.cuota_cents - (d.prev_cuota_cents || 0)), 0);
   const seIbaARecuperar = sumaCuotasInicio - deltaDesembolsos;
   const ajusteDesembolsos = desembolsos.reduce((s, d) => s + (d.prev_cuota_cents || 0), 0);
-  const esperado = seIbaARecuperar - ajusteDesembolsos;
+  // Cuotas que dejan de esperarse por las ventas condonadas hoy: solo las
+  // de clientes activos al inicio del día que no pagaron ni desembolsaron
+  // hoy (si pagó, su cuota sí se esperaba y se cobró; si desembolsó, su
+  // cuota ya salió de lo esperado con el ajuste de desembolsos). Así la
+  // conciliación sigue cerrando exacta: la cuota sale de lo esperado y
+  // también de «sin registrar» al mismo tiempo.
+  const idsActivosInicio = new Set(activosInicio.map(c => c.id));
+  const idsConPagoAjuste = new Set(pagos.map(p => p.client_id));
+  const idsConDesembolsoAjuste = new Set(desembolsos.map(d => d.client_id));
+  const ajusteCondonaciones = condonadosTotalHoy
+    .filter(c => idsActivosInicio.has(c.id) && !idsConPagoAjuste.has(c.id) && !idsConDesembolsoAjuste.has(c.id))
+    .reduce((s, c) => s + c.cuota_cents, 0);
+  const esperado = seIbaARecuperar - ajusteDesembolsos - ajusteCondonaciones;
 
   const recaudado = pagos.reduce((s, p) => s + p.amount_cents, 0);
   // Desglose por forma de pago: cuánto del día entró en efectivo y cuánto
@@ -110,7 +127,10 @@ function statsCartera(portfolio, dayKey) {
   // quedó atendido: no cuenta como «sin registrar», igual que su cuota no
   // entra en lo esperado del día (ver ajusteDesembolsos).
   const conDesembolso = new Set(desembolsos.map(d => d.client_id));
-  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id) && !conDesembolso.has(c.id));
+  // Quien quedó condonado por completo hoy tampoco es «sin registrar»:
+  // su venta ya se cerró con la condonación (ver condonadosTotalHoy).
+  const conCondonadoTotal = new Set(condonadosTotalHoy.map(c => c.id));
+  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id) && !conDesembolso.has(c.id) && !conCondonadoTotal.has(c.id));
   const sinRegistrarCents = sinRegistrar.reduce((s, c) => s + c.cuota_cents, 0);
 
   const saldoPorRecaudar = activosAhora.reduce((s, c) => s + c.saldo_cents, 0);
@@ -133,6 +153,8 @@ function statsCartera(portfolio, dayKey) {
     marcas,
     condonaciones,
     condonadoCents,
+    condonadosHoy: condonadosTotalHoy,
+    ajusteCondonaciones,
     sinPago,
     desembolsaron: marcas.filter(m => m.reason === 'nuevo_desembolso'),
     desembolsos,
@@ -166,6 +188,7 @@ function statsCartera(portfolio, dayKey) {
       noDieronPago: sinPago.length,
       sinRegistrar: sinRegistrar.length,
       desembolsaron: desembolsos.length,
+      condonadosHoy: condonadosTotalHoy.length,
     },
   };
 }
@@ -176,12 +199,12 @@ function resumenGeneral(dayKey) {
   const g = {
     name: 'Todas las carteras',
     saldoPorRecaudar: 0, capitalPorRecaudar: 0, interesPorRecaudar: 0,
-    seIbaARecuperar: 0, ajusteDesembolsos: 0, esperado: 0, recaudado: 0,
+    seIbaARecuperar: 0, ajusteDesembolsos: 0, ajusteCondonaciones: 0, esperado: 0, recaudado: 0,
     desembolsado: 0, moraCents: 0, sinRegistrarCents: 0,
-    conteos: { total: 0, activos: 0, aVisitar: 0, visitados: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0 },
+    conteos: { total: 0, activos: 0, aVisitar: 0, visitados: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0, condonadosHoy: 0 },
   };
   for (const s of porCartera) {
-    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents']) {
+    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'ajusteCondonaciones', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents']) {
       g[k] += s[k];
     }
     for (const k of Object.keys(g.conteos)) g.conteos[k] += s.conteos[k];

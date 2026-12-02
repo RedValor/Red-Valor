@@ -1030,10 +1030,10 @@
   });
 
   // ---------- Registrar adelanto sin recargar la página ----------
-  // El adelanto es solo una marca de control (sin dinero): anota que el
-  // cliente no paga el próximo cobro. No lleva monto ni forma de pago.
-  // El envío en vivo y el modo sin conexión funcionan igual que con los
-  // pagos.
+  // El adelanto es solo una marca de control (sin dinero): cubre al
+  // cliente el mismo día de la caja abierta (hoy no paga). No lleva
+  // monto ni forma de pago. El envío en vivo y el modo sin conexión
+  // funcionan igual que con los pagos.
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form.classList || !form.classList.contains('adelanto-form')) return;
@@ -1163,9 +1163,10 @@
   // El adelanto guardado sin conexión viaja en la misma cola, con las
   // mismas reglas (id único; si al sincronizar la caja ya cerró, el
   // servidor lo rechaza con el aviso de siempre). Es solo la marca de
-  // control: no lleva monto ni forma de pago. Como el adelanto NO marca
-  // al cliente pagado hoy, la tarjeta no cambia de estado: solo se
-  // avisa con el toast y la barra de pendientes.
+  // control: no lleva monto ni forma de pago. Mientras no se sincroniza,
+  // la tarjeta aún no muestra la cobertura de hoy: solo se avisa con el
+  // toast y la barra de pendientes; al enviarse, la marca entra con el
+  // día de la caja y el cliente queda cubierto ese día.
   function guardarAdelantoOffline(form, datos, card) {
     encolar({
       tipo: 'adelanto',

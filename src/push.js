@@ -197,15 +197,15 @@ function avisarPagosSincronizados({ portfolioId, portfolioNombre, cantidad, tota
 
 // Aviso de adelanto en vivo: igual que con los pagos, cada adelanto que
 // un asesor registra le llega a la cuenta maestra. El adelanto es solo
-// una marca de control (sin dinero): avisa que ese cliente no paga el
-// próximo cobro de su cartera.
+// una marca de control (sin dinero): avisa que ese cliente no paga hoy,
+// el día de la caja abierta en que se registró la marca.
 function avisarAdelanto({ portfolioId, portfolioNombre, clienteNombre, usuarioQueRegistro }) {
   const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND id != ?")
     .all(usuarioQueRegistro.id).map(r => r.id);
   if (!admins.length) return Promise.resolve(0);
   return enviarAUsuarios(admins, {
     title: `Adelanto registrado — ${portfolioNombre}`,
-    body: `${usuarioQueRegistro.display_name} · ${clienteNombre} · no paga el próximo cobro`,
+    body: `${usuarioQueRegistro.display_name} · ${clienteNombre} · no paga hoy`,
     url: `/cartera/${portfolioId}`,
   });
 }

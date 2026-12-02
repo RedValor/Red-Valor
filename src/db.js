@@ -291,21 +291,23 @@ CREATE INDEX IF NOT EXISTS idx_condonaciones_client ON condonaciones (client_id)
   if (!ccols.includes('termino_motivo')) db.exec('ALTER TABLE clients ADD COLUMN termino_motivo TEXT');
 }
 
-// Adelantos (Víctor, 2026-12-02; modelo corregido el mismo día): el
-// adelanto es SOLO UNA MARCA DE CONTROL, sin dinero. Sirve para anotar
-// que a un cliente NO le toca pagar en el siguiente día de cobro de su
-// cartera, porque su pago ya se registró antes por otro lado (el pago
-// normal del día del desembolso, o un pago doble). Al registrarlo no se
-// captura monto ni forma de pago, no se mueve el saldo ni las cuotas,
-// no entra a la caja ni a ningún total. La marca queda «pendiente» y se
-// APLICA al abrir la siguiente caja de la cartera cuyo day_key sea
-// POSTERIOR al día de registro: ese día el cliente queda CUBIERTO
-// («Pagado con adelanto»), su cuota sale de lo esperado y no cuenta
-// como sin registrar ni como no pago; su saldo tampoco se mueve. La
-// marca se consume con ese día. Las columnas amount_cents, metodo,
-// lat/lng y saldo/cuotas antes de aplicar son del primer modelo (con
-// dinero) y ya NO se usan: los renglones viejos guardados con monto se
-// interpretan igual que las marcas nuevas, como $0 (ver stats.js).
+// Adelantos (Víctor, 2026-12-02; modelo corregido el mismo día dos
+// veces): el adelanto es SOLO UNA MARCA DE CONTROL, sin dinero. Sirve
+// para anotar que a un cliente NO le toca pagar en el día de cobro de
+// la caja abierta, porque su pago ya se registró antes por otro lado
+// (el pago normal del día del desembolso, o un pago doble). Al
+// registrarlo no se captura monto ni forma de pago, no se mueve el
+// saldo ni las cuotas, no entra a la caja ni a ningún total, y el
+// cliente queda CUBIERTO DE INMEDIATO ese mismo día («Pagado con
+// adelanto»): su cuota sale de lo esperado de ese día y no cuenta como
+// sin registrar ni como no pago. La marca cubre SOLO su day_key de
+// registro (corrección final de Víctor: «el que no paga es el del día
+// que está abierto la caja, no el siguiente»): no se aplica en
+// aperturas futuras y pasado ese día queda como nota histórica. Las
+// columnas amount_cents, metodo, lat/lng, estado, applied_day_key y
+// saldo/cuotas antes de aplicar son de los modelos anteriores y ya NO
+// se usan: los renglones viejos se interpretan igual que las marcas
+// nuevas, por su puro day_key y como $0 (ver stats.js).
 db.exec(`
 CREATE TABLE IF NOT EXISTS adelantos (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

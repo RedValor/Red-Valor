@@ -50,31 +50,21 @@ function condonacionesDelDia(portfolioId, dayKey) {
      WHERE cd.portfolio_id = ? AND cd.day_key = ? ORDER BY cd.id ASC`
   ).all(portfolioId, dayKey);
 }
-// Adelantos REGISTRADOS un día: marcas de control (sin dinero) que se
-// anotaron ese día; se muestran en la sección «Adelantos» del Resumen y
-// del Corte de ese día como los pendientes («no paga el próximo cobro»).
+// Adelantos de un día: marcas de control (sin dinero) registradas ESE
+// día de caja. La marca cubre al cliente EL MISMO DÍA en que se registra
+// (corrección de Víctor, 2026-12-02: «el que no paga es el del día que
+// está abierto la caja, no el siguiente»): ese día el cliente queda
+// CUBIERTO («Pagado con adelanto»): su cuota sale de lo esperado, no
+// cuenta como sin registrar ni como no pago, y su saldo NO se mueve (el
+// adelanto es solo control, sin dinero). La marca no se arrastra a
+// ningún día posterior: pasado su día queda solo como nota histórica.
+// Las columnas estado/applied_day_key son del modelo anterior (la marca
+// se aplicaba al abrir la siguiente caja) y ya NO se usan.
 function adelantosDelDia(portfolioId, dayKey) {
   return db.prepare(
     `SELECT a.*, c.name AS client_name FROM adelantos a JOIN clients c ON c.id = a.client_id
      WHERE a.portfolio_id = ? AND a.day_key = ? ORDER BY a.id ASC`
   ).all(portfolioId, dayKey);
-}
-// Adelantos APLICADOS un día (la marca se activó al abrir la caja de ese
-// día): el cliente queda CUBIERTO ese día («Pagado con adelanto»): su
-// cuota sale de lo esperado, no cuenta como sin registrar ni como no
-// pago, y su saldo NO se mueve (el adelanto es solo control, sin dinero).
-function adelantosAplicadosDelDia(portfolioId, dayKey) {
-  return db.prepare(
-    `SELECT a.*, c.name AS client_name FROM adelantos a JOIN clients c ON c.id = a.client_id
-     WHERE a.portfolio_id = ? AND a.applied_day_key = ? AND a.estado = 'aplicado' ORDER BY a.id ASC`
-  ).all(portfolioId, dayKey);
-}
-// Adelantos aún pendientes de aplicar de la cartera (para la nota naranja
-// de la tarjeta del cliente).
-function adelantosPendientes(portfolioId) {
-  return db.prepare(
-    `SELECT * FROM adelantos WHERE portfolio_id = ? AND estado = 'pendiente' ORDER BY id ASC`
-  ).all(portfolioId);
 }
 function diaCerrado(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
@@ -187,16 +177,14 @@ function statsCartera(portfolio, dayKey) {
     .filter(c => idsActivosInicio.has(c.id) && !idsConPagoAjuste.has(c.id) && !idsConDesembolsoAjuste.has(c.id))
     .reduce((s, c) => s + c.cuota_cents, 0);
   // ---------- Adelantos (marca de control, sin dinero) ----------
-  // Registrados hoy (pendientes de aplicar en el siguiente cobro) y
-  // aplicados hoy al abrir la caja: quien quedó cubierto hoy NO debía
+  // Los registrados HOY cubren HOY: quien tiene su marca hoy NO debía
   // pagar este día, así que su cuota sale de lo esperado con el mismo
   // criterio de los ajustes de arriba (solo si no pagó, no desembolsó
   // ni quedó condonado hoy: en esos casos su cuota ya se trató por otra
   // vía). Así la conciliación sigue cerrando exacta: la cuota sale de
   // lo esperado y el cliente también sale de «sin registrar».
   const adelantos = adelantosDelDia(pid, dayKey);
-  const aplicados = adelantosAplicadosDelDia(pid, dayKey);
-  const idsCubiertos = new Set(aplicados.map(a => a.client_id));
+  const idsCubiertos = new Set(adelantos.map(a => a.client_id));
   const idsCondonadosTotal = new Set(condonadosTotalHoy.map(c => c.id));
   const ajusteAdelantos = activosInicio
     .filter(c => idsCubiertos.has(c.id) && !idsConPagoAjuste.has(c.id) && !idsConDesembolsoAjuste.has(c.id) && !idsCondonadosTotal.has(c.id))
@@ -210,13 +198,10 @@ function statsCartera(portfolio, dayKey) {
   const recaudadoEfectivo = recaudado - recaudadoTransferencia;
   const desembolsado = desembolsos.reduce((s, d) => s + d.monto_cents, 0);
 
-  // Adelantos (continuación): los pendientes de aplicar de la cartera
-  // (para la nota naranja de la tarjeta) y los clientes cubiertos hoy.
-  // Un cliente queda «Pagado con adelanto» hoy si una marca suya se
-  // aplicó al abrir la caja de hoy y él era cliente activo al inicio
+  // Adelantos (continuación): un cliente queda «Pagado con adelanto»
+  // hoy si su marca se registró hoy y él era cliente activo al inicio
   // del día. El adelanto NO es dinero: lo recuperado del día es solo lo
   // recaudado en pagos.
-  const pendientes = adelantosPendientes(pid);
   const pagoPorCliente = {};
   for (const p of pagos) pagoPorCliente[p.client_id] = (pagoPorCliente[p.client_id] || 0) + p.amount_cents;
   const pagadosConAdelanto = activosInicio.filter(c => idsCubiertos.has(c.id)).map(c => c.id);
@@ -285,8 +270,6 @@ function statsCartera(portfolio, dayKey) {
     condonaciones,
     condonadoCents,
     adelantos,
-    adelantosPendientes: pendientes,
-    adelantosAplicados: aplicados,
     ajusteAdelantos,
     pagadosConAdelanto,
     recuperado,
@@ -537,7 +520,7 @@ function resumenAsesor(portfolioId, cierreDay) {
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia,
-  adelantosDelDia, adelantosAplicadosDelDia, adelantosPendientes, diaCerrado,
+  adelantosDelDia, diaCerrado,
   cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,

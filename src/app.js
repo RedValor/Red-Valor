@@ -357,14 +357,12 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   const condonadoHoyCents = (s.condonaciones || []).filter(cd => cd.client_id === c.id).reduce((a, cd) => a + cd.amount_cents, 0);
   const condonadaHoy = c.termino_day_key === day && c.termino_motivo === 'condonacion';
   const condonacionesHoyCliente = (s.condonaciones || []).filter(cd => cd.client_id === c.id);
-  // Adelantos del cliente (marca de control, sin dinero): si tiene uno
-  // pendiente de aplicar lleva la nota naranja en la tarjeta; si uno se
-  // aplicó hoy al abrir la caja, hoy está cubierto («Pagado con
-  // adelanto»): no le toca pagar este día.
-  const tieneAdelantoPendiente = (s.adelantosPendientes || []).some(a => a.client_id === c.id);
+  // Adelantos del cliente (marca de control, sin dinero): la marca
+  // cubre EL MISMO DÍA en que se registra, así que si tiene una marca
+  // del día en pantalla, hoy está cubierto («Pagado con adelanto»): no
+  // le toca pagar este día, y su tarjeta lleva la nota naranja.
   const pagadoConAdelanto = (s.pagadosConAdelanto || []).includes(c.id);
-  const adelantosHoyCliente = (s.adelantos || []).filter(a => a.client_id === c.id && a.estado === 'pendiente');
-  const aplicadosHoyCliente = (s.adelantosAplicados || []).filter(a => a.client_id === c.id);
+  const adelantosHoyCliente = (s.adelantos || []).filter(a => a.client_id === c.id);
   // Estado de hoy para los filtros: pagó / no pagó / desembolsó / sin registrar.
   let status = 'sin-registrar';
   if (pagosHoy.length) status = 'pagado';
@@ -404,21 +402,20 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   } else if (condonadoHoyCents > 0) {
     condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
   }
-  // Nota naranja del adelanto, bajo la barra de estado: mientras tenga
-  // una marca sin aplicar se avisa que no paga el próximo cobro.
+  // Nota naranja del adelanto, bajo la barra de estado: si su marca es
+  // de hoy, hoy no paga (la cobertura es del mismo día del registro).
   let adelantoNota = '';
-  if (tieneAdelantoPendiente) {
-    adelantoNota = `<div class="cc-adelanto-nota">🟠 Adelanto: no paga el próximo cobro</div>`;
+  if (adelantosHoyCliente.length) {
+    adelantoNota = `<div class="cc-adelanto-nota">🟠 Adelanto: no paga hoy</div>`;
   }
-  // Grupos extra de la hoja del cliente: los adelantos de hoy (registrados
-  // y aún pendientes, o ya aplicados al abrir la caja) con su «Quitar
-  // adelanto», y las condonaciones de hoy con su «Quitar condonación»
-  // (solo la cuenta maestra). Quitar sigue la regla de siempre: solo con
-  // la caja de ese día abierta y sin cerrar.
+  // Grupos extra de la hoja del cliente: los adelantos de hoy (la marca
+  // registrada hoy ya lo cubre hoy) con su «Quitar adelanto», y las
+  // condonaciones de hoy con su «Quitar condonación» (solo la cuenta
+  // maestra). Quitar sigue la regla de siempre: solo con la caja de ese
+  // día abierta y sin cerrar.
   const puedeQuitar = !soloLectura && !s.cerrado;
   const adelantoGrupoFilas = [
-    ...adelantosHoyCliente.map(a => `<span class="sheet-group-title">Adelanto de hoy:</span> no paga el próximo cobro${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar este adelanto? Solo se quita la marca de control.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
-    ...aplicadosHoyCliente.map(a => `<span class="sheet-group-title">Pagado con adelanto hoy:</span> cubierto, hoy no paga${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar la cobertura de adelanto de hoy? El cliente vuelve a contar como sin registrar hoy.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
+    ...adelantosHoyCliente.map(a => `<span class="sheet-group-title">Adelanto de hoy:</span> cubierto, hoy no paga${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar el adelanto de hoy? El cliente vuelve a contar como sin registrar hoy.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
   ];
   const adelantoSheetHtml = adelantoGrupoFilas.length ? `<div class="sheet-group">${adelantoGrupoFilas.join('<br>')}</div>` : '';
   const condSheetHtml = condonacionesHoyCliente.length ? `<div class="sheet-group"><span class="sheet-group-title">Condonación de hoy:</span> ${condonacionesHoyCliente.map(cd => `${fmtMoney(cd.amount_cents)}${req.user.role === 'admin' && puedeQuitar ? ` <form method="post" action="/condonacion/${cd.id}/cancelar" class="inline" onsubmit="return confirm('¿Quitar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar condonación</button></form>` : ''}`).join(' · ')}</div>` : '';
@@ -544,7 +541,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
           <div class="campo-card">
             <div class="campo-ico">🟠</div>
             <div class="campo-main">
-              <div class="campo-ayuda">Este cliente <b>NO pagará en el siguiente día de cobro</b> de la cartera. El dinero ya se registró antes; esto es solo el control.</div>
+              <div class="campo-ayuda">Este cliente <b>NO pagará en este día de cobro</b> (el de la caja abierta). El dinero ya se registró antes; esto es solo el control.</div>
             </div>
           </div>
           <div class="campo-card">
@@ -552,7 +549,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
             <div class="campo-main">
               <div class="campo-label">Fecha del adelanto</div>
               <div class="campo-valor">${fmtFechaLarga(day)}</div>
-              <div class="campo-ayuda">Se registra en el día de la caja abierta. En el siguiente día de cobro de la cartera el cliente queda cubierto y no paga.</div>
+              <div class="campo-ayuda">Se registra en el día de la caja abierta y cubre al cliente ese mismo día: hoy no paga.</div>
             </div>
           </div>
           <div class="campo-card">
@@ -1564,14 +1561,16 @@ app.post('/cliente/:id/condonar', auth.requireLogin, (req, res) => {
 // ya está; solo es para llevar el control de que la persona no le toca
 // pagar ese día»). Se usa cuando al desembolsar se le descuenta el
 // primer pago (ese pago se registra normal) o cuando un día el cliente
-// paga doble: la marca anota que en el siguiente día de cobro NO le
-// toca pagar. Al registrarla: no se captura monto ni forma de pago, el
-// saldo y las cuotas NO se mueven, no entra a la caja ni a ningún total
-// y el cliente NO queda pagado hoy. La marca queda pendiente y se
-// aplica al abrir la siguiente caja de la cartera (ver
-// aplicarAdelantosAlAbrir): ese día el cliente queda cubierto. Lo
-// registran asesor y cuenta maestra, como los pagos, y viaja en la
-// cola del modo sin conexión con sus reglas.
+// paga doble. Corrección final de Víctor (2026-12-02 13:59): «el que no
+// paga es el del día que está abierto la caja, no el siguiente» — la
+// marca cubre al cliente EL MISMO DÍA de la caja en que se registra:
+// al guardarla, el cliente queda cubierto de inmediato para ese día
+// («Pagado con adelanto»), su cuota sale de lo esperado del día y no
+// cuenta como sin registrar ni como no pago. Al registrarla: no se
+// captura monto ni forma de pago, el saldo y las cuotas NO se mueven,
+// no entra a la caja ni a ningún total. La marca no se arrastra a días
+// posteriores. Lo registran asesor y cuenta maestra, como los pagos, y
+// viaja en la cola del modo sin conexión con sus reglas.
 app.post('/cliente/:id/adelanto', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
@@ -1585,11 +1584,13 @@ app.post('/cliente/:id/adelanto', auth.requireLogin, (req, res) => {
   if (!day) return fail(MSJ_SIN_CAJA);
   if (c.termino_day_key) return fail('Este cliente ya terminó de pagar.');
   const descripcion = String(req.body.descripcion || '').trim().slice(0, 200) || null;
-  // Solo nace la marca «pendiente» de aplicar: amount_cents queda en 0
-  // (la columna es del primer modelo y ya no se usa para nada).
+  // Solo nace la marca del día: amount_cents queda en 0 y las columnas
+  // estado/applied_day_key quedan con su valor por omisión (son de los
+  // modelos anteriores y ya no se usan para nada). La cobertura es del
+  // mismo day_key del registro: no hay aplicación posterior.
   const info = db.prepare('INSERT INTO adelantos (client_id, portfolio_id, day_key, amount_cents, metodo, descripcion, user_id, lat, lng) VALUES (?, ?, ?, 0, NULL, ?, ?, NULL, NULL)')
     .run(c.id, c.portfolio_id, day, descripcion, req.user.id);
-  logActividad(req.user, 'Adelanto registrado', `${c.name}: no paga el próximo cobro`, { portfolioId: c.portfolio_id, clientId: c.id });
+  logActividad(req.user, 'Adelanto registrado', `${c.name}: no paga hoy`, { portfolioId: c.portfolio_id, clientId: c.id });
   const carteraAdelanto = db.prepare('SELECT name FROM portfolios WHERE id = ?').get(c.portfolio_id);
   push.avisarAdelanto({ portfolioId: c.portfolio_id, portfolioNombre: carteraAdelanto ? carteraAdelanto.name : 'Cartera', clienteNombre: c.name, usuarioQueRegistro: req.user }).catch(() => {});
   if (wantsJson) {
@@ -1600,7 +1601,7 @@ app.post('/cliente/:id/adelanto', auth.requireLogin, (req, res) => {
     return res.json({
       ok: true,
       adelantoId: Number(info.lastInsertRowid),
-      msg: `¡Adelanto registrado! ${c.name}: no paga el próximo cobro`,
+      msg: `¡Adelanto registrado! ${c.name}: no paga hoy`,
       cardHtml: clienteCardHtml(req, actualizado, s),
       stats: {
         recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
@@ -1613,7 +1614,7 @@ app.post('/cliente/:id/adelanto', auth.requireLogin, (req, res) => {
       },
     });
   }
-  res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Adelanto registrado: ${c.name} no paga el próximo cobro.` }));
+  res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Adelanto registrado: ${c.name} no paga hoy.` }));
 });
 
 app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
@@ -1717,13 +1718,11 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
 });
 
 // Quitar un adelanto (marca de control, sin dinero): como la marca no
-// mueve saldos ni caja, quitarla es solo borrar el renglón.
-//  · Pendiente: solo el mismo día de su registro y con la caja de ese
-//    día abierta; la marca simplemente desaparece.
-//  · Aplicado (el cliente está cubierto hoy): solo mientras la caja del
-//    día de aplicación sigue abierta; al borrar la marca el cliente
-//    vuelve a contar como «sin registrar» de ese día, igual que al
-//    quitar una marca de no pago.
+// mueve saldos ni caja, quitarla es solo borrar el renglón. Ya no hay
+// distinción pendiente/aplicado: la marca cubre el mismo día de su
+// registro, así que solo se puede quitar ese día y mientras la caja de
+// ese día siga abierta; al borrarla el cliente vuelve a contar como
+// «sin registrar» de hoy, igual que al quitar una marca de no pago.
 app.post('/adelanto/:id/quitar', auth.requireLogin, (req, res) => {
   const a = db.prepare('SELECT * FROM adelantos WHERE id = ?').get(Number(req.params.id));
   if (!a) return res.status(404).send('Adelanto no encontrado');
@@ -1732,21 +1731,12 @@ app.post('/adelanto/:id/quitar', auth.requireLogin, (req, res) => {
   const nombreAd = cliAd ? cliAd.name : 'Cliente';
   const destino = `/cartera/${a.portfolio_id}`;
   const day = stats.diaDeTrabajo(a.portfolio_id);
-  if (a.estado === 'pendiente') {
-    if (!day || a.day_key !== day || stats.diaCerrado(a.portfolio_id, day)) {
-      return res.redirect(back(destino, { err: 'Ese adelanto ya quedó en una caja cerrada; no se puede quitar.' }));
-    }
-    db.prepare('DELETE FROM adelantos WHERE id = ?').run(a.id);
-    logActividad(req.user, 'Quitó un adelanto', nombreAd, { portfolioId: a.portfolio_id, clientId: a.client_id });
-    return res.redirect(back(destino, { msg: 'Adelanto quitado.' }));
-  }
-  // Aplicado: se revierte la cobertura de hoy borrando la marca.
-  if (!day || a.applied_day_key !== day || stats.diaCerrado(a.portfolio_id, day)) {
-    return res.redirect(back(destino, { err: 'Ese adelanto ya quedó aplicado en una caja cerrada; no se puede quitar.' }));
+  if (!day || a.day_key !== day || stats.diaCerrado(a.portfolio_id, day)) {
+    return res.redirect(back(destino, { err: 'Ese adelanto ya quedó en una caja cerrada; no se puede quitar.' }));
   }
   db.prepare('DELETE FROM adelantos WHERE id = ?').run(a.id);
-  logActividad(req.user, 'Revirtió un adelanto aplicado', `${nombreAd}: vuelve a contar como sin registrar hoy`, { portfolioId: a.portfolio_id, clientId: a.client_id });
-  res.redirect(back(destino, { msg: 'Adelanto retirado: el cliente vuelve a contar como sin registrar hoy.' }));
+  logActividad(req.user, 'Quitó un adelanto', `${nombreAd}: vuelve a contar como sin registrar hoy`, { portfolioId: a.portfolio_id, clientId: a.client_id });
+  res.redirect(back(destino, { msg: 'Adelanto quitado: el cliente vuelve a contar como sin registrar hoy.' }));
 });
 
 // Cancelar una condonación (Víctor, 2026-12-02): SOLO la cuenta maestra
@@ -1821,10 +1811,10 @@ app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
     return res.status(403).send(auth.forbiddenPage());
   }
   const reason = req.body.reason === 'nuevo_desembolso' ? 'nuevo_desembolso' : 'sin_pago';
-  // Un cliente cubierto por adelanto hoy no puede contar como «No dio
-  // pago»: ese día no le tocaba pagar.
+  // Un cliente cubierto por adelanto hoy (su marca se registró hoy) no
+  // puede contar como «No dio pago»: ese día no le tocaba pagar.
   if (reason === 'sin_pago') {
-    const cubierto = db.prepare("SELECT 1 AS ok FROM adelantos WHERE client_id = ? AND estado = 'aplicado' AND applied_day_key = ?").get(c.id, day);
+    const cubierto = db.prepare('SELECT 1 AS ok FROM adelantos WHERE client_id = ? AND day_key = ?').get(c.id, day);
     if (cubierto) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: `${c.name} está cubierto por adelanto hoy; no se puede marcar como no pago.` }));
   }
   db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, ?)
@@ -1943,10 +1933,10 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
       } else if (op.tipo === 'adelanto') {
         // El adelanto viaja en la cola con las mismas reglas de los pagos
         // (id único anti-duplicados y rechazo si la caja ya cerró, en las
-        // revisiones de arriba). Es solo una marca de control: nace
-        // «pendiente» y no lleva monto ni forma de pago (las operaciones
-        // guardadas por versiones anteriores de la app pueden traerlos;
-        // se ignoran).
+        // revisiones de arriba). Es solo una marca de control del día de
+        // la caja (dayKey): cubre al cliente ese mismo día y no lleva
+        // monto ni forma de pago (las operaciones guardadas por versiones
+        // anteriores de la app pueden traerlos; se ignoran).
         if (c.termino_day_key) throw new Error('Este cliente ya terminó de pagar.');
         const createdAt = fecha.toISOString().slice(0, 19).replace('T', ' ');
         const descripcionSync = String(op.descripcion || '').trim().slice(0, 200) || null;
@@ -1955,14 +1945,14 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
             .run(c.id, c.portfolio_id, dayKey, descripcionSync, req.user.id, createdAt);
           marcarAplicada();
         });
-        logActividad(req.user, 'Adelanto registrado (sin conexión)', `${c.name}: no paga el próximo cobro`, { portfolioId: c.portfolio_id, clientId: c.id });
+        logActividad(req.user, 'Adelanto registrado (sin conexión)', `${c.name}: no paga hoy`, { portfolioId: c.portfolio_id, clientId: c.id });
         const accAd = adelantosSync.get(c.portfolio_id) || { cantidad: 0 };
         accAd.cantidad++;
         adelantosSync.set(c.portfolio_id, accAd);
       } else if (op.tipo === 'sin_pago') {
         const pago = db.prepare('SELECT 1 FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, dayKey);
         if (pago) throw new Error('Ese cliente ya tiene un pago ese día.');
-        const cubiertoSync = db.prepare("SELECT 1 AS ok FROM adelantos WHERE client_id = ? AND estado = 'aplicado' AND applied_day_key = ?").get(c.id, dayKey);
+        const cubiertoSync = db.prepare('SELECT 1 AS ok FROM adelantos WHERE client_id = ? AND day_key = ?').get(c.id, dayKey);
         if (cubiertoSync) throw new Error('Ese cliente está cubierto por adelanto ese día; no cuenta como no pago.');
         db.tx(() => {
           db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, 'sin_pago')
@@ -2027,32 +2017,9 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Nuevo crédito registrado para ${c.name}: saldo ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}.` }));
 });
 
-// Aplica los adelantos pendientes de una cartera al abrir su caja
-// (Víctor, 2026-12-02): corre ANTES de cualquier registro del día. GUARDA
-// de su ejemplo real: solo se aplican los adelantos registrados en un
-// day_key ANTERIOR al de la caja que se abre (day_key < día de la caja):
-// si la misma caja se cierra y se reabre el mismo día, los adelantos de
-// ese día NO se aplican todavía, porque el cliente debe pagar en su
-// siguiente día de cobro, no en el mismo. Aplicar es solo activar la
-// marca: el cliente queda CUBIERTO ese día («Pagado con adelanto») y su
-// saldo y cuotas NO se mueven, porque el adelanto es control sin
-// dinero. La marca se consume con ese día y queda en bitácora como
-// «Adelanto aplicado».
-function aplicarAdelantosAlAbrir(portfolio, nuevoDayKey, user) {
-  const pendientes = db.prepare(`SELECT a.* FROM adelantos a JOIN clients c ON c.id = a.client_id
-    WHERE a.portfolio_id = ? AND a.estado = 'pendiente' AND a.day_key < ? AND c.termino_day_key IS NULL
-    ORDER BY a.id ASC`).all(portfolio.id, nuevoDayKey);
-  let cantidad = 0;
-  for (const a of pendientes) {
-    const c = db.prepare('SELECT * FROM clients WHERE id = ?').get(a.client_id);
-    if (!c || c.termino_day_key) continue;
-    db.prepare("UPDATE adelantos SET estado = 'aplicado', applied_day_key = ?, saldo_antes_aplicar_cents = NULL, cuotas_antes_aplicar = NULL WHERE id = ?")
-      .run(nuevoDayKey, a.id);
-    cantidad++;
-    logActividad(user, 'Adelanto aplicado', `${c.name}: cubierto hoy, no paga este cobro (registrado el ${fmtFechaCorta(a.day_key)})`, { portfolioId: portfolio.id, clientId: c.id });
-  }
-  return { cantidad };
-}
+// (Ya no hay «aplicación» de adelantos al abrir la caja: la marca cubre
+// el MISMO día en que se registra — ver la ruta del adelanto —, así que
+// abrir o reabrir una caja no activa ni arrastra ninguna cobertura.)
 
 // ================= Abrir la caja (solo cuenta maestra) =================
 // La caja de una cartera la abre SOLO Víctor: crea el renglón en cajas
@@ -2079,20 +2046,11 @@ app.post('/cartera/:id/abrir-caja', auth.requireLogin, (req, res) => {
       db.prepare('DELETE FROM day_closes WHERE portfolio_id = ? AND day_key = ?').run(portfolio.id, hoy);
     });
     logActividad(req.user, 'Reabrió la caja', `${portfolio.name} · día ${hoy}`, { portfolioId: portfolio.id });
-    // Al reabrir también se aplican los adelantos pendientes de días
-    // ANTERIORES a hoy (la guarda day_key < hoy deja fuera los de hoy).
-    const apRe = aplicarAdelantosAlAbrir(portfolio, hoy, req.user);
-    const extraRe = apRe.cantidad ? ` Se aplicaron ${apRe.cantidad} adelanto${apRe.cantidad === 1 ? '' : 's'} pendiente${apRe.cantidad === 1 ? '' : 's'}: esos clientes quedan cubiertos hoy.` : '';
-    return res.redirect(back(destino, { msg: `Caja reabierta: ${portfolio.name} sigue trabajando el día ${fmtFechaCorta(hoy)}.${extraRe}` }));
+    return res.redirect(back(destino, { msg: `Caja reabierta: ${portfolio.name} sigue trabajando el día ${fmtFechaCorta(hoy)}.` }));
   }
   db.prepare('INSERT INTO cajas (portfolio_id, day_key, opened_by) VALUES (?, ?, ?)').run(portfolio.id, hoy, req.user.id);
   logActividad(req.user, 'Abrió la caja', `${portfolio.name} · día ${hoy}`, { portfolioId: portfolio.id });
-  // Antes de cualquier registro del día nuevo se aplican los adelantos
-  // pendientes registrados en días anteriores (ver la guarda en
-  // aplicarAdelantosAlAbrir).
-  const apNueva = aplicarAdelantosAlAbrir(portfolio, hoy, req.user);
-  const extraNueva = apNueva.cantidad ? ` Se aplicaron ${apNueva.cantidad} adelanto${apNueva.cantidad === 1 ? '' : 's'} pendiente${apNueva.cantidad === 1 ? '' : 's'}: esos clientes quedan cubiertos hoy.` : '';
-  res.redirect(back(destino, { msg: `Caja abierta: ${portfolio.name} · día ${fmtFechaCorta(hoy)}.${extraNueva}` }));
+  res.redirect(back(destino, { msg: `Caja abierta: ${portfolio.name} · día ${fmtFechaCorta(hoy)}.` }));
 });
 
 // ================= Cerrar el día (solo cuenta maestra) =================
@@ -2337,11 +2295,10 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <p><b>Total condonado: ${fmtMoney(s.condonadoCents)}</b></p>
       <p class="muted">No es dinero en caja: no suma a lo recaudado ni al saldo de caja. La condonación solo baja la deuda del cliente; ese dinero nunca entró.</p>
     </div>` : ''}
-    ${(s.adelantos.length || s.adelantosAplicados.length) ? `<div class="card adelantos-card">
-      <h2 class="adelanto-titulo">Adelantos (${s.adelantos.length + s.adelantosAplicados.length})</h2>
-      ${s.adelantos.length ? listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — no paga el próximo cobro${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`) : ''}
-      ${s.adelantosAplicados.length ? listaNombres(s.adelantosAplicados, a => `<li>${esc(a.client_name)} — cubierto hoy por adelanto (hoy no paga)</li>`) : ''}
-      <p class="muted">Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.</p>
+    ${s.adelantos.length ? `<div class="card adelantos-card">
+      <h2 class="adelanto-titulo">Adelantos (${s.adelantos.length})</h2>
+      ${listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — cubierto por adelanto (hoy no paga)${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`)}
+      <p class="muted">Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.</p>
     </div>` : ''}
     <div class="card">
       <h2>Cuadre de caja</h2>
@@ -2758,10 +2715,9 @@ function resumenTexto(portfolio, day, s) {
   L.push(`CONDONADOS HOY (${s.condonaciones.length}):`);
   for (const cd of s.condonaciones) L.push(`- ${cd.client_name}: ${fmtMoney(cd.amount_cents)}`);
   L.push('');
-  L.push(`ADELANTOS (${s.adelantos.length + s.adelantosAplicados.length}):`);
-  for (const a of s.adelantos) L.push(`- ${a.client_name}: no paga el próximo cobro`);
-  for (const a of s.adelantosAplicados) L.push(`- ${a.client_name}: cubierto hoy por adelanto (hoy no paga)`);
-  if (s.adelantos.length || s.adelantosAplicados.length) L.push('(Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar)');
+  L.push(`ADELANTOS (${s.adelantos.length}):`);
+  for (const a of s.adelantos) L.push(`- ${a.client_name}: cubierto por adelanto (hoy no paga)`);
+  if (s.adelantos.length) L.push('(Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar)');
   const cuadre = cuadreCaja(portfolio.id, day, s);
   L.push('');
   L.push('CUADRE DE CAJA:');
@@ -2888,10 +2844,9 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
       ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — <b>${fmtMoney(d.monto_cents)}</b></li>`)}</div>
     <div class="card"><h2>Condonados hoy (${s.condonaciones.length})</h2>
       ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}</div>
-    ${(s.adelantos.length || s.adelantosAplicados.length) ? `<div class="card adelantos-card"><h2 class="adelanto-titulo">Adelantos (${s.adelantos.length + s.adelantosAplicados.length})</h2>
-      ${s.adelantos.length ? listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — no paga el próximo cobro${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`) : ''}
-      ${s.adelantosAplicados.length ? listaNombres(s.adelantosAplicados, a => `<li>${esc(a.client_name)} — cubierto hoy por adelanto (hoy no paga)</li>`) : ''}
-      <p class="muted">Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.</p></div>` : ''}
+    ${s.adelantos.length ? `<div class="card adelantos-card"><h2 class="adelanto-titulo">Adelantos (${s.adelantos.length})</h2>
+      ${listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — cubierto por adelanto (hoy no paga)${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`)}
+      <p class="muted">Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.</p></div>` : ''}
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/resumen.pdf?day=${day}">Descargar PDF</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/resumen.pdf?day=${day}" data-share-title="Resumen del día — ${esc(portfolio.name)}">Enviar PDF por WhatsApp</button>
@@ -2949,10 +2904,7 @@ function estadoTexto(clientId) {
     L.push('');
     L.push('ADELANTOS:');
     for (const a of adelantos) {
-      L.push(`- ${fmtFechaCorta(a.day_key)}: adelanto registrado — no paga el próximo cobro`);
-      if (a.estado === 'aplicado' && a.applied_day_key) {
-        L.push(`- ${fmtFechaCorta(a.applied_day_key)}: cubierto por adelanto`);
-      }
+      L.push(`- ${fmtFechaCorta(a.day_key)}: cubierto por adelanto — hoy no le toca pagar`);
     }
   }
   return L.join('\n');
@@ -2991,8 +2943,9 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   for (const d of desembolsos) eventos.push({ tipo: 'desembolso', fecha: d.day_key, id: d.id, d });
   for (const cd of condonaciones) eventos.push({ tipo: 'condonacion', fecha: cd.day_key, id: cd.id, cd });
   for (const a of adelantos) {
+    // Un solo evento, el mismo día del registro: ese día el cliente
+    // quedó cubierto por el adelanto (la marca no cubre otro día).
     eventos.push({ tipo: 'adelanto', fecha: a.day_key, id: a.id, a });
-    if (a.estado === 'aplicado' && a.applied_day_key) eventos.push({ tipo: 'adelanto-aplicado', fecha: a.applied_day_key, id: a.id, a });
   }
   eventos.sort((a, b) => (a.fecha > b.fecha ? -1 : a.fecha < b.fecha ? 1 : b.id - a.id));
   const itemHtml = (ev) => {
@@ -3043,21 +2996,9 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       return `<div class="tl-item">
         <div class="tl-node adelanto">🟠</div>
         <div class="tl-card">
-          <div class="tl-row"><b>Adelanto registrado — no paga el próximo cobro</b></div>
+          <div class="tl-row"><b>Cubierto por adelanto — hoy no le toca pagar</b></div>
           <div class="tl-sub">${fmtFechaCorta(a.day_key)}${hora ? ` · ${hora}` : ''} · Es solo el control, sin dinero: su pago ya se registró antes</div>
-          <div class="tl-div"></div>
-          <div class="tl-row"><span class="muted">Estado</span><b>${a.estado === 'aplicado' && a.applied_day_key ? `Cubierto el ${fmtFechaCorta(a.applied_day_key)}` : 'Pendiente de aplicar'}</b></div>
-          ${a.descripcion ? `<div class="tl-row"><span class="muted">Descripción</span><span>${esc(a.descripcion)}</span></div>` : ''}
-        </div>
-      </div>`;
-    }
-    if (ev.tipo === 'adelanto-aplicado') {
-      const a = ev.a;
-      return `<div class="tl-item">
-        <div class="tl-node adelanto">✔</div>
-        <div class="tl-card">
-          <div class="tl-row"><b>Cubierto por adelanto</b></div>
-          <div class="tl-sub">${fmtFechaCorta(a.applied_day_key)} · Este día no le tocó pagar (adelanto del ${fmtFechaCorta(a.day_key)})</div>
+          ${a.descripcion ? `<div class="tl-div"></div><div class="tl-row"><span class="muted">Descripción</span><span>${esc(a.descripcion)}</span></div>` : ''}
         </div>
       </div>`;
     }
@@ -3308,7 +3249,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
         <li><b>Visitas de hoy:</b> clientes ya registrados hoy (pagaron, no dieron pago o desembolsaron de nuevo) entre los clientes por visitar de la cartera. El círculo de recaudo usa el mismo porcentaje cobrado.</li>
         <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
         <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban), las de las ventas condonadas ese día (esa deuda ya no se debe) y las de los clientes cubiertos por adelanto (ese día no les tocaba pagar), y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
-        <li><b>Adelantos:</b> es solo una marca de control, sin dinero: anota que a un cliente no le toca pagar en el siguiente día de cobro de su cartera, porque su pago ya se registró antes (por ejemplo, el pago del día del desembolso o un pago doble). No entra a la caja ni al recaudo de ningún día y el saldo del cliente no se mueve. Al abrir la siguiente caja, la marca se aplica: ese día el cliente queda cubierto «Pagado con adelanto», su cuota sale de lo esperado y no cuenta como sin registrar ni como no pago.</li>
+        <li><b>Adelantos:</b> es solo una marca de control, sin dinero: anota que a un cliente no le toca pagar en el día de cobro de la caja abierta, porque su pago ya se registró antes (por ejemplo, el pago del día del desembolso o un pago doble). No entra a la caja ni al recaudo de ningún día y el saldo del cliente no se mueve. La marca cubre el mismo día en que se registra: ese día el cliente queda cubierto «Pagado con adelanto», su cuota sale de lo esperado y no cuenta como sin registrar ni como no pago. No se arrastra a días posteriores.</li>
       </ul>
     </details>`;
   res.send(layout(req, 'Resumen de carteras', `

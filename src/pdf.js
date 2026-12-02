@@ -148,21 +148,14 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   }
 
   if (stats.adelantos && stats.adelantos.length) {
-    // Apartado propio de los adelantos registrados hoy: son marcas de
-    // control sin dinero (el cliente no paga el próximo cobro).
+    // Apartado propio de los adelantos del día: son marcas de control
+    // sin dinero; la marca cubre al cliente el mismo día en que se
+    // registra (hoy no paga).
     seccion(doc, `Adelantos (${stats.adelantos.length})`, NARANJA);
     for (const a of stats.adelantos) {
-      fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, 'No paga');
+      fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, 'Hoy no paga');
     }
-    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
-  }
-
-  if (stats.adelantosAplicados && stats.adelantosAplicados.length) {
-    seccion(doc, `Cubiertos por adelanto (${stats.adelantosAplicados.length})`, NARANJA);
-    for (const a of stats.adelantosAplicados) {
-      fila(doc, a.client_name, 'Hoy no paga');
-    }
-    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
+    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.');
   }
 
   if (stats.cuadre && stats.cuadre.manuales.length) {
@@ -262,18 +255,10 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
   seccion(doc, `Adelantos (${stats.adelantos ? stats.adelantos.length : 0})`, NARANJA);
   if (!stats.adelantos || !stats.adelantos.length) nota(doc, 'Ninguno.');
   for (const a of (stats.adelantos || [])) {
-    fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, 'No paga');
+    fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, 'Hoy no paga');
   }
   if (stats.adelantos && stats.adelantos.length) {
-    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
-  }
-
-  if (stats.adelantosAplicados && stats.adelantosAplicados.length) {
-    seccion(doc, `Cubiertos por adelanto (${stats.adelantosAplicados.length})`, NARANJA);
-    for (const a of stats.adelantosAplicados) {
-      fila(doc, a.client_name, 'Hoy no paga');
-    }
-    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que ese día no le toca pagar.');
+    nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.');
   }
   return toBuffer(doc);
 }
@@ -378,13 +363,10 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     eventos.push({ fecha: cd.day_key, concepto: 'Deuda condonada', monto: -cd.amount_cents, orden: 2, descripcion: cd.descripcion || null, notaLabel: 'Motivo' });
   }
   for (const a of adelantos) {
-    // El adelanto es una nota de control sin dinero: se anota el día del
-    // registro y otra vez el día en que el cliente quedó cubierto. Nunca
-    // lleva monto ni mueve el saldo.
-    eventos.push({ fecha: a.day_key, concepto: 'Adelanto registrado — no paga el próximo cobro', monto: null, orden: 3, naranja: true, descripcion: a.descripcion || null, notaLabel: 'Nota' });
-    if (a.estado === 'aplicado' && a.applied_day_key) {
-      eventos.push({ fecha: a.applied_day_key, concepto: 'Cubierto por adelanto', monto: null, orden: 3, naranja: true });
-    }
+    // El adelanto es una nota de control sin dinero: un solo evento, el
+    // día del registro, que es el mismo día en que el cliente quedó
+    // cubierto. Nunca lleva monto ni mueve el saldo.
+    eventos.push({ fecha: a.day_key, concepto: 'Cubierto por adelanto — hoy no le toca pagar', monto: null, orden: 3, naranja: true, descripcion: a.descripcion || null, notaLabel: 'Nota' });
   }
   eventos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));
   if (!eventos.length) nota(doc, 'Sin pagos ni marcas registrados en la aplicación.');

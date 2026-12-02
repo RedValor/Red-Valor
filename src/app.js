@@ -391,9 +391,95 @@ function clienteCardHtml(req, c, s) {
             <button class="btn warn" type="submit">Registrar nuevo crédito</button>
           </form>
         </details>` : ''}
+        <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
+        <div class="sheet-view sheet-view-mas" hidden>
+          <button type="button" class="sheet-opt-btn volver-opciones">‹ Atrás</button>
+          <button type="button" class="sheet-opt-btn abrir-info">ℹ️ Información de la venta</button>
+          ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
+          ${req.user.role === 'admin' && !c.termino_day_key ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
+        </div>
+        <div class="sheet-view sheet-view-info" hidden>
+          <button type="button" class="sheet-opt-btn volver-mas">‹ Atrás</button>
+          ${infoVentaHtml(c, s)}
+        </div>
+        ${req.user.role === 'admin' && !c.termino_day_key ? `<div class="sheet-view sheet-view-condonar" hidden>
+        <form method="post" action="/cliente/${c.id}/condonar" class="condonar-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
+          ${csrfField(req)}
+          <div class="pago-resumen">
+            <div><span>Cuotas</span><b>${progresoTxt}/8</b></div>
+            <div><span>Cuota</span><b>${fmtMoney(c.cuota_cents)}</b></div>
+            <div><span>Saldo</span><b>${fmtMoney(c.saldo_cents)}</b></div>
+            <div><span>Progreso</span><b>${pctProgreso}%</b></div>
+            <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">💙</div>
+            <div class="campo-main">
+              <div class="campo-label">Monto a condonar *</div>
+              <div class="cond-atajos" role="group" aria-label="Atajos de condonación">
+                <button type="button" class="cond-atajo" data-cond="1">1 pago</button>
+                <button type="button" class="cond-atajo" data-cond="2">2 pagos</button>
+                <button type="button" class="cond-atajo activo" data-cond="todo">Todo el saldo</button>
+              </div>
+              <input class="campo-input condonar-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(c.saldo_cents / 100).toFixed(2)}">
+              <div class="campo-ayuda">La deuda baja por este monto en el momento. Si queda en $0, el cliente termina hoy.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📝</div>
+            <div class="campo-main">
+              <div class="campo-label">Descripción / motivo</div>
+              <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Motivo de la condonación (opcional)" autocomplete="off">
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">ℹ️</div>
+            <div class="campo-main">
+              <div class="campo-ayuda">Este dinero <b>no entró a la caja</b>: la condonación solo baja la deuda. No cuenta como pago ni como recaudado, y queda guardada en el historial del cliente.</div>
+            </div>
+          </div>
+          <button class="btn primary big condonar-guardar" type="submit">Guardar condonación</button>
+        </form>
+        </div>` : ''}
       </div>
     </div>`;
+}
+
+// ---------- Información de la venta (panel «Más opciones» de la hoja) ----------
+// Los datos completos del crédito del cliente, como la pantalla de la app
+// de referencia que mostró Víctor: capital, total, interés, cuota, pagos
+// hechos y por cobrar, pagado, saldo, estado y datos de contacto.
+function infoVentaHtml(c, s) {
+  // Totales reales del historial: lo pagado de verdad y lo condonado se
+  // consultan aparte, para que el «total pagado» no incluya condonaciones.
+  const pagadoTotal = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM payments WHERE client_id = ?').get(c.id).t;
+  const condonadoTotal = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM condonaciones WHERE client_id = ?').get(c.id).t;
+  const totalCredito = pagadoTotal + condonadoTotal + c.saldo_cents;
+  const capital = c.monto_otorgado_cents != null ? c.monto_otorgado_cents : Math.round(totalCredito / 1.44);
+  const interes = Math.max(0, totalCredito - capital);
+  const progreso = Math.min(8, Math.max(0, 8 - (Number(c.cuotas_restantes) || 0)));
+  const estado = !c.termino_day_key ? 'Activo'
+    : c.termino_motivo === 'condonacion' ? 'Crédito condonado' : 'Terminó de pagar';
+  const fila = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
+  return `<div class="info-venta">
+    ${fila('Cliente', esc(c.name))}
+    ${fila('Cartera', esc(s.portfolio.name))}
+    ${fila('Fecha de desembolso', fmtFechaCorta(c.fecha_desembolso))}
+    ${fila('Monto otorgado (capital)', fmtMoney(capital))}
+    ${fila('Total del crédito', fmtMoney(totalCredito))}
+    ${fila('Interés', fmtMoney(interes))}
+    ${fila('Cuota semanal', fmtMoney(c.cuota_cents))}
+    ${fila('Pagos realizados', `${fmtCuotas(Math.round(progreso * 100) / 100)} de 8`)}
+    ${fila('Pagos por cobrar', fmtCuotas(c.cuotas_restantes))}
+    ${fila('Total pagado', fmtMoney(pagadoTotal))}
+    ${condonadoTotal ? fila('Deuda condonada', fmtMoney(condonadoTotal)) : ''}
+    ${fila('Saldo actual', fmtMoney(c.saldo_cents))}
+    ${fila('Estado', estado)}
+    ${c.direccion ? fila('Dirección', esc(c.direccion)) : ''}
+    ${c.phone ? fila('WhatsApp', esc(c.phone)) : ''}
+    ${c.referencia_nombre ? fila('Referencia', esc(c.referencia_nombre) + (c.referencia_telefono ? ` · ${esc(c.referencia_telefono)}` : '')) : ''}
+  </div>`;
 }
 
 // ---------- Bloque de avance del día (barra animada + mensaje motivador) ----------
@@ -594,7 +680,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </details>`;
   const terminadosHtml = s.terminados.length ? `
     <h2>Ya terminaron</h2>
-    ${s.terminados.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— terminó el ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
+    ${s.terminados.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/">← Carteras</a></p>
@@ -912,6 +998,64 @@ function aplicarPagoAlCliente(c, amount, dayKey) {
   return { saldoAntes, cuotasAntes };
 }
 
+// Aplica una condonación al saldo del cliente EN EL MOMENTO, con la misma
+// mecánica de un pago (el saldo baja por el monto sin pasar de $0 y las
+// cuotas que faltan se recalculan del saldo), pero el dinero NUNCA entró:
+// no se crea ningún pago ni movimiento de caja. Si el saldo llega a $0 el
+// cliente termina ese día y su término queda marcado como condonación,
+// para que el estado lo muestre «Crédito condonado» y no «terminó de
+// pagar». Devuelve el saldo y las cuotas de ANTES, que se guardan en el
+// renglón de la condonación.
+function aplicarCondonacionAlCliente(c, amount, dayKey) {
+  const saldoAntes = c.saldo_cents;
+  const cuotasAntes = c.cuotas_restantes;
+  const saldo = Math.max(0, saldoAntes - amount);
+  const cuotas = saldo === 0 ? 0 : Math.round((saldo / c.cuota_cents) * 100) / 100;
+  if (saldo === 0) {
+    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ?, termino_motivo = ? WHERE id = ?')
+      .run(saldo, cuotas, dayKey, 'condonacion', c.id);
+  } else {
+    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ? WHERE id = ?')
+      .run(saldo, cuotas, c.id);
+  }
+  return { saldoAntes, cuotasAntes };
+}
+
+// Condonar deuda (Víctor, 2026-12-01): sirve para sacar una venta cuando
+// al cliente se le descuenta un pago o dos de su nuevo desembolso. La
+// deuda baja (o queda en 0) pero ese dinero no entró, así que la
+// condonación vive en su propia tabla y NO cuenta en lo recaudado, en el
+// desglose efectivo/transferencia, en la caja ni en la conciliación. El
+// cliente condonado a $0 sale de las ventas activas al cerrar el día,
+// como cualquier cliente terminado, y su historial queda guardado igual.
+// Requiere internet (no entra al modo sin conexión), como los desembolsos.
+app.post('/cliente/:id/condonar', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  // Condonar deuda es facultad solo de la cuenta maestra (Víctor lo
+  // confirmó el 2026-12-01), igual que registrar desembolsos: el asesor
+  // ni ve la opción en la hoja ni puede usar la ruta directamente.
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const day = todayKey();
+  const destino = `/cartera/${c.portfolio_id}`;
+  if (c.termino_day_key) return res.redirect(back(destino, { err: 'Este cliente ya terminó; no tiene deuda que condonar.' }));
+  let amount = parsePesosToCents(req.body.monto);
+  if (!amount || amount <= 0) return res.redirect(back(destino, { err: 'Escribe el monto a condonar.' }));
+  if (amount > c.saldo_cents) amount = c.saldo_cents;
+  const descripcion = String(req.body.descripcion || '').trim().slice(0, 200) || null;
+  let saldoDespues = 0;
+  db.tx(() => {
+    const antes = aplicarCondonacionAlCliente(c, amount, day);
+    saldoDespues = Math.max(0, c.saldo_cents - amount);
+    db.prepare('INSERT INTO condonaciones (client_id, portfolio_id, day_key, amount_cents, descripcion, user_id, saldo_antes_cents, cuotas_antes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(c.id, c.portfolio_id, day, amount, descripcion, req.user.id, antes.saldoAntes, antes.cuotasAntes);
+  });
+  // Igual que un pago: condonar quita la marca de «No dio pago» de hoy.
+  db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, day);
+  logActividad(req.user, 'Condonó deuda', `${c.name}: ${fmtMoney(amount)}${descripcion ? ` · ${descripcion}` : ''}`, { portfolioId: c.portfolio_id, clientId: c.id });
+  res.redirect(back(destino, { msg: `Deuda condonada a ${c.name}: ${fmtMoney(amount)}. Su saldo quedó en ${fmtMoney(saldoDespues)} (ese dinero no entró a la caja).` }));
+});
+
 app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
@@ -994,7 +1138,7 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
   const posterior = db.prepare('SELECT 1 AS ok FROM payments WHERE client_id = ? AND id > ?').get(p.client_id, p.id);
   if (posterior) return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Este cliente tiene un pago más reciente; quita primero ese.' }));
   db.tx(() => {
-    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = NULL WHERE id = ?')
+    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = NULL, termino_motivo = NULL WHERE id = ?')
       .run(p.saldo_antes_cents, p.cuotas_antes, p.client_id);
     db.prepare('DELETE FROM payments WHERE id = ?').run(p.id);
   });
@@ -1160,7 +1304,7 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
     db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
       .run(c.id, c.portfolio_id, day, monto, nc.saldoCents, nc.cuotaCents, nc.cuotas, fecha, c.cuota_cents, c.saldo_cents);
-    db.prepare(`UPDATE clients SET saldo_cents = ?, cuota_cents = ?, cuotas_restantes = ?, fecha_desembolso = ?, monto_otorgado_cents = ?, termino_day_key = NULL WHERE id = ?`)
+    db.prepare(`UPDATE clients SET saldo_cents = ?, cuota_cents = ?, cuotas_restantes = ?, fecha_desembolso = ?, monto_otorgado_cents = ?, termino_day_key = NULL, termino_motivo = NULL WHERE id = ?`)
       .run(nc.saldoCents, nc.cuotaCents, nc.cuotas, fecha, monto, c.id);
     db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, 'nuevo_desembolso')
                 ON CONFLICT(client_id, day_key) DO UPDATE SET reason = 'nuevo_desembolso'`)
@@ -1364,6 +1508,12 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — desembolso <b>${fmtMoney(d.monto_cents)}</b> · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}</li>`)}
       <p><b>Total desembolsado: ${fmtMoney(s.desembolsado)}</b></p>
     </div>
+    ${s.condonaciones.length ? `<div class="card">
+      <h2>Condonaciones de hoy (${s.condonaciones.length})</h2>
+      ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}
+      <p><b>Condonaciones de hoy: ${fmtMoney(s.condonadoCents)} (no es dinero en caja)</b></p>
+      <p class="muted">La condonación solo baja la deuda del cliente: ese dinero nunca entró, así que no suma a lo recaudado ni al saldo de caja.</p>
+    </div>` : ''}
     <div class="card">
       <h2>Cuadre de caja</h2>
       <p>Ingresos: pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ingresos ${fmtMoney(cuadre.ingMan)}` : ''} = <b>${fmtMoney(cuadre.ingresos)}</b><br>
@@ -1375,7 +1525,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <h2>Sin registrar (${s.sinRegistrar.length})</h2>
       ${listaNombres(s.sinRegistrar, c => `<li>${esc(c.name)}</li>`)}
       <h2>Terminaron de pagar hoy (${s.terminadosHoy.length})</h2>
-      ${listaNombres(s.terminadosHoy, c => `<li>${esc(c.name)}</li>`)}
+      ${listaNombres(s.terminadosHoy, c => `<li>${esc(c.name)}${c.termino_motivo === 'condonacion' ? ' <span class="muted">(deuda condonada)</span>' : ''}</li>`)}
     </div>
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">Descargar PDF de corte</a>
@@ -1747,15 +1897,17 @@ function estadoDatos(clientId) {
   const pagos = db.prepare('SELECT * FROM payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const marcas = db.prepare('SELECT * FROM no_payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const desembolsos = db.prepare('SELECT * FROM disbursements WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
+  const condonaciones = db.prepare('SELECT * FROM condonaciones WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const totalPagado = pagos.reduce((s, p) => s + p.amount_cents, 0);
+  const totalCondonado = condonaciones.reduce((s, cd) => s + cd.amount_cents, 0);
   // Faltas de los últimos 30 días: la base del semáforo del estado de cuenta,
   // la misma regla que el semáforo de las tarjetas.
   const faltas30 = db.prepare("SELECT COUNT(*) AS n FROM no_payments WHERE client_id = ? AND reason = 'sin_pago' AND day_key >= ?")
     .get(clientId, addDaysKey(todayKey(), -30)).n;
-  return { c, portfolio, pagos, marcas, desembolsos, totalPagado, faltas30 };
+  return { c, portfolio, pagos, marcas, desembolsos, condonaciones, totalPagado, totalCondonado, faltas30 };
 }
 function estadoTexto(clientId) {
-  const { c, portfolio, pagos, desembolsos, totalPagado } = estadoDatos(clientId);
+  const { c, portfolio, pagos, desembolsos, condonaciones, totalPagado } = estadoDatos(clientId);
   const L = [];
   L.push('ESTADO DE CUENTA — RED VALOR');
   L.push(`Cliente: ${c.name}`);
@@ -1775,16 +1927,24 @@ function estadoTexto(clientId) {
       L.push(`- ${fmtFechaCorta(d.fecha_desembolso)}: monto entregado ${fmtMoney(d.monto_cents)} · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)}`);
     }
   }
+  if (condonaciones.length) {
+    L.push('');
+    L.push('CONDONACIONES:');
+    for (const cd of condonaciones) {
+      L.push(`- ${fmtFechaCorta(cd.day_key)}: deuda condonada ${fmtMoney(cd.amount_cents)}${cd.descripcion ? ` · ${cd.descripcion}` : ''}`);
+    }
+  }
   return L.join('\n');
 }
 app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  const { portfolio, pagos, marcas, desembolsos, totalPagado, faltas30 } = estadoDatos(c.id);
+  const { portfolio, pagos, marcas, desembolsos, condonaciones, totalPagado, totalCondonado, faltas30 } = estadoDatos(c.id);
   // Tarjeta resumen estilo «Lista de Pagos»: saldo, avance, total/pagado y el
   // desglose capital/interés (capital = total ÷ 1.44, o el monto otorgado
-  // real cuando el crédito se registró por desembolso).
-  const totalCredito = totalPagado + c.saldo_cents;
+  // real cuando el crédito se registró por desembolso). El total del
+  // crédito incluye lo condonado: fue deuda real aunque no se pagó.
+  const totalCredito = totalPagado + totalCondonado + c.saldo_cents;
   const capital = c.monto_otorgado_cents != null ? c.monto_otorgado_cents : Math.round(totalCredito / 1.44);
   const interes = Math.max(0, totalCredito - capital);
   const pctInteres = capital > 0 ? (interes / capital) * 100 : 0;
@@ -1801,6 +1961,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   for (const p of pagos) eventos.push({ tipo: 'pago', fecha: p.day_key, id: p.id, p });
   for (const m of marcas) if (m.reason === 'sin_pago') eventos.push({ tipo: 'nopago', fecha: m.day_key, id: m.id, m });
   for (const d of desembolsos) eventos.push({ tipo: 'desembolso', fecha: d.day_key, id: d.id, d });
+  for (const cd of condonaciones) eventos.push({ tipo: 'condonacion', fecha: cd.day_key, id: cd.id, cd });
   eventos.sort((a, b) => (a.fecha > b.fecha ? -1 : a.fecha < b.fecha ? 1 : b.id - a.id));
   const itemHtml = (ev) => {
     if (ev.tipo === 'pago') {
@@ -1823,6 +1984,18 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
         <div class="tl-card">
           <div class="tl-row"><b class="tl-nopago-txt">No dio pago</b></div>
           <div class="tl-sub">${fmtFechaCorta(ev.m.day_key)}</div>
+        </div>
+      </div>`;
+    }
+    if (ev.tipo === 'condonacion') {
+      const cd = ev.cd;
+      const hora = fmtHora(cd.created_at);
+      return `<div class="tl-item">
+        <div class="tl-node condonacion">💙</div>
+        <div class="tl-card">
+          <div class="tl-row"><b>Deuda condonada</b><span class="tl-monto cond">−${fmtMoney(cd.amount_cents)}</span></div>
+          <div class="tl-sub">${fmtFechaCorta(cd.day_key)}${hora ? ` · ${hora}` : ''} · No es dinero en caja</div>
+          ${cd.descripcion ? `<div class="tl-div"></div><div class="tl-row"><span class="muted">Motivo</span><span>${esc(cd.descripcion)}</span></div>` : ''}
         </div>
       </div>`;
     }
@@ -1851,7 +2024,8 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       <div class="venta-row"><span>Cuota semanal</span><b>${fmtMoney(c.cuota_cents)}</b></div>
       <div class="venta-row"><span>Pagos que le restan</span><b>${fmtCuotas(c.cuotas_restantes)}</b></div>
       <div class="venta-row"><span>Fecha de desembolso</span><b>${fmtFechaCorta(c.fecha_desembolso)}</b></div>
-      ${c.termino_day_key ? `<div class="venta-row"><span>Crédito terminado</span><b>${fmtFechaCorta(c.termino_day_key)}</b></div>` : ''}
+      ${totalCondonado ? `<div class="venta-row"><span>Deuda condonada</span><b>${fmtMoney(totalCondonado)}</b></div>` : ''}
+      ${c.termino_day_key ? `<div class="venta-row"><span>${c.termino_motivo === 'condonacion' ? 'Crédito condonado' : 'Crédito terminado'}</span><b>${fmtFechaCorta(c.termino_day_key)}</b></div>` : ''}
       <div class="sem-chip ${sem.cls}"><span class="sem-dot"></span>${sem.label} · ${sem.detalle}</div>
       <div class="venta-btns">
         <a class="btn primary" href="/cliente/${c.id}/estado.pdf">Descargar estado PDF</a>

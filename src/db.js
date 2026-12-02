@@ -231,6 +231,36 @@ CREATE TABLE IF NOT EXISTS avisos_enviados (
 );
 `);
 
+// Condonaciones de deuda (Víctor, 2026-12-01): cuando a un cliente se le
+// descuenta un pago o dos de su nuevo desembolso, la deuda baja o queda en
+// 0 sin que ese dinero haya entrado: NO es un pago, así que vive en su
+// propia tabla y nunca suma a lo recaudado, al desglose por forma de pago,
+// a la caja (Movimientos) ni a la conciliación. Cada renglón guarda el
+// saldo y las cuotas de ANTES, igual que los pagos, y quién la registró.
+// La columna clients.termino_motivo distingue cómo terminó un crédito:
+// NULL = terminó pagando; 'condonacion' = terminó porque se le condonó
+// el saldo que le quedaba (el estado se muestra «Crédito condonado»).
+db.exec(`
+CREATE TABLE IF NOT EXISTS condonaciones (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  descripcion TEXT,
+  user_id INTEGER,
+  saldo_antes_cents INTEGER,
+  cuotas_antes REAL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_condonaciones_day ON condonaciones (portfolio_id, day_key);
+CREATE INDEX IF NOT EXISTS idx_condonaciones_client ON condonaciones (client_id);
+`);
+{
+  const ccols = db.prepare('PRAGMA table_info(clients)').all().map(r => r.name);
+  if (!ccols.includes('termino_motivo')) db.exec('ALTER TABLE clients ADD COLUMN termino_motivo TEXT');
+}
+
 // Mora semanal por cartera (para el «Resumen de ayer» del asesor): al
 // guardarse el corte de una semana se guarda también su % de mora (regla
 // del semáforo, por saldo) y sus conteos, para poder comparar semanas y

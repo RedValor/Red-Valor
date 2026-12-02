@@ -41,6 +41,15 @@ function desembolsosDelDia(portfolioId, dayKey) {
      WHERE d.portfolio_id = ? AND d.day_key = ? ORDER BY d.id ASC`
   ).all(portfolioId, dayKey);
 }
+// Condonaciones del día: bajan la deuda del cliente pero ese dinero nunca
+// entró, así que NO forman parte de pagos, recaudado ni caja. Se consultan
+// aparte solo para mostrarlas en el Corte y en el estado de cuenta.
+function condonacionesDelDia(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT cd.*, c.name AS client_name FROM condonaciones cd JOIN clients c ON c.id = cd.client_id
+     WHERE cd.portfolio_id = ? AND cd.day_key = ? ORDER BY cd.id ASC`
+  ).all(portfolioId, dayKey);
+}
 function diaCerrado(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
 }
@@ -55,6 +64,8 @@ function statsCartera(portfolio, dayKey) {
   const activosAhora = clientesActivos(pid);
   const terminados = clientesTerminados(pid);
   const terminadosHoy = terminados.filter(c => c.termino_day_key === dayKey);
+  const condonaciones = condonacionesDelDia(pid, dayKey);
+  const condonadoCents = condonaciones.reduce((s, cd) => s + cd.amount_cents, 0);
 
   const sumaCuotasInicio = activosInicio.reduce((s, c) => s + c.cuota_cents, 0);
   const deltaDesembolsos = desembolsos.reduce((s, d) => s + (d.cuota_cents - (d.prev_cuota_cents || 0)), 0);
@@ -120,6 +131,8 @@ function statsCartera(portfolio, dayKey) {
     terminadosHoy,
     pagos,
     marcas,
+    condonaciones,
+    condonadoCents,
     sinPago,
     desembolsaron: marcas.filter(m => m.reason === 'nuevo_desembolso'),
     desembolsos,
@@ -356,7 +369,7 @@ function resumenAsesor(portfolioId, cierreDay) {
 
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
-  pagosDelDia, marcasDelDia, desembolsosDelDia, diaCerrado,
+  pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia, diaCerrado,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
   moraAlDia, moraSemana, resumenAsesor,

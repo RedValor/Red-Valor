@@ -11,6 +11,11 @@
   --border: #d7dee8;
 }
 * { box-sizing: border-box; }
+/* Nada debe desbordar de lado: la página y las pantallas completas quedan
+   fijas al ancho del celular, sin desplazamiento horizontal ni espacios
+   laterales (bug del video de Víctor, 2026-12-01). Se usa «clip» y no
+   «hidden» para no romper el encabezado pegajoso (position: sticky). */
+html, body { overflow-x: clip; max-width: 100%; }
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
 a { color: var(--navy2); }
 .container { max-width: 880px; margin: 0 auto; padding: 16px 14px 48px; }
@@ -84,6 +89,12 @@ input[type="checkbox"] { width: auto; margin-right: 6px; }
 .client-meta b { color: var(--text); }
 .pay-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .pay-form input { flex: 1; min-width: 130px; width: auto; margin-top: 0; }
+/* Los radios, checkboxes y campos ocultos NO son campos de texto: si
+   heredan el flex/min-width de arriba, la fila de «Tipo de pago» se hace
+   más ancha que la pantalla, la píldora de Transferencia queda cortada
+   fuera y toda la hoja se puede arrastrar de lado (bug del video). */
+.pay-form input[type="radio"], .pay-form input[type="checkbox"], .pay-form input[type="hidden"] { flex: none; min-width: 0; width: auto; }
+.pay-form > *, .condonar-form > * { min-width: 0; max-width: 100%; }
 .client-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; align-items: flex-start; }
 .inline-details { display: inline-block; }
 .inline-details summary { list-style: none; cursor: pointer; }
@@ -205,8 +216,9 @@ details.card summary { cursor: pointer; }
 /* Barra del modo sin conexión: avisa registros guardados por enviar. */
 .offline-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1200; background: #263238; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: .95rem; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 92vw; text-align: center; cursor: pointer; }
 /* Selector de forma de pago (efectivo / transferencia) en la hoja del cliente. */
-.sheet-metodo { display: flex; gap: 8px; margin-top: 10px; }
-.sheet-metodo label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 1.5px solid var(--border, #ccd4dd); border-radius: 10px; font-weight: 600; cursor: pointer; background: var(--card, #fff); }
+.sheet-metodo { display: flex; gap: 8px; margin-top: 10px; max-width: 100%; }
+.sheet-metodo label { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 1.5px solid var(--border, #ccd4dd); border-radius: 10px; font-weight: 600; cursor: pointer; background: var(--card, #fff); }
+.sheet-metodo label input { flex: none; min-width: 0; width: auto; margin: 0; }
 .sheet-metodo label:has(input:checked) { border-color: var(--navy); background: #eaf1f9; }
 .sheet-metodo input { accent-color: var(--navy); }
 /* Campo de descripción opcional del pago en la hoja del cliente. */
@@ -375,7 +387,7 @@ body.drawer-open { overflow: hidden; }
 .client-card.cc { cursor: pointer; }
 .cc-tap { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 6px 0 2px; }
 .sheet-overlay { position: fixed; inset: 0; background: rgba(13, 43, 82, .45); z-index: 68; }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 69; background: var(--card); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(13, 43, 82, .25); padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); max-height: 86vh; overflow-y: auto; animation: sheet-up .18s ease-out; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 69; background: var(--card); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(13, 43, 82, .25); padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); max-height: 86vh; overflow-y: auto; overflow-x: hidden; width: 100%; max-width: 100vw; animation: sheet-up .18s ease-out; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
 .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 6px; }
 .sheet-title { font-weight: 800; font-size: 1.05rem; }
@@ -451,7 +463,7 @@ details.card summary { cursor: pointer; }
 .pago-resumen b { color: var(--navy); font-size: .95rem; }
 
 /* ----- Tarjetas de campo (formularios de pago y de movimiento) ----- */
-.campo-card { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(13, 43, 82, .05); }
+.campo-card { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(13, 43, 82, .05); max-width: 100%; min-width: 0; }
 .campo-ico { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
 .campo-main { flex: 1; min-width: 0; }
 .campo-label { color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
@@ -484,6 +496,13 @@ details.card summary { cursor: pointer; }
 .step-u { color: var(--muted); font-size: .8rem; letter-spacing: .06em; margin-top: 3px; }
 .step-total { text-align: center; margin-top: 10px; color: var(--muted); font-size: .95rem; }
 .step-total b, .step-total { font-variant-numeric: tabular-nums; }
+/* En pantallas angostas el stepper se compacta para que nunca empuje el
+   contenido fuera del ancho de la pantalla. */
+@media (max-width: 380px) {
+  .stepper { gap: 12px; }
+  .step-btn { width: 46px; height: 46px; }
+  .step-centro { min-width: 58px; }
+}
 
 /* ----- Movimientos: encabezado con balance ----- */
 .mov-head { padding: 18px; }
@@ -531,7 +550,7 @@ details.card summary { cursor: pointer; }
 /* ----- Botón flotante + y formulario de nuevo movimiento ----- */
 .fab { position: fixed; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 60; width: 58px; height: 58px; border-radius: 50%; border: none; background: var(--navy); color: #fff; font-size: 2rem; font-weight: 300; cursor: pointer; box-shadow: 0 6px 18px rgba(13, 43, 82, .4); line-height: 1; font-family: inherit; }
 .fab:active { transform: scale(.95); }
-.mov-overlay { position: fixed; inset: 0; z-index: 70; background: var(--bg); overflow-y: auto; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); }
+.mov-overlay { position: fixed; inset: 0; z-index: 70; background: var(--bg); overflow-y: auto; overflow-x: hidden; width: 100%; max-width: 100vw; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); }
 .mov-form-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--navy); color: #fff; margin: 0 -14px 14px; padding: 14px; position: sticky; top: 0; z-index: 2; }
 .mov-form-head .sheet-head-btn { color: #cfe0f4; }
 .mov-form-head .sheet-save { color: #fff; }
@@ -543,3 +562,15 @@ details.card summary { cursor: pointer; }
 .sheet.pago-mode .sheet-sub { color: #cfe0f4; }
 .sheet.pago-mode .sheet-head-btn { color: #cfe0f4; }
 .sheet.pago-mode .sheet-save { color: #fff; }
+
+/* ----- «Más opciones»: información de la venta y condonación (2026-12-01) ----- */
+.info-venta { padding: 2px 0 4px; }
+.info-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 9px 4px; border-bottom: 1px solid var(--border); font-size: .98rem; }
+.info-row span { color: var(--muted); flex: none; }
+.info-row b { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.cond-atajos { display: flex; gap: 8px; margin: 2px 0 8px; max-width: 100%; }
+.cond-atajo { flex: 1 1 0; min-width: 0; padding: 10px 4px; border: 1.5px solid var(--border, #ccd4dd); border-radius: 10px; background: var(--card, #fff); font-weight: 700; font-size: .92rem; color: var(--text); cursor: pointer; font-family: inherit; }
+.cond-atajo.activo { border-color: var(--navy); background: #eaf1f9; color: var(--navy); }
+.condonar-form { display: block; }
+.tl-node.condonacion { background: #2a7f8f; }
+.tl-monto.cond { color: #2a7f8f; }

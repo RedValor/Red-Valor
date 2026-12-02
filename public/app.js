@@ -343,42 +343,21 @@
     if (tg) tg.checked = monto >= saldo;
     form.setAttribute('data-n-cuotas', n);
   }
-  function entrarVistaPago() {
-    var form = hojaPagoForm();
-    if (!form || !sheetEl) return;
+  // La hoja tiene varias vistas: opciones (la inicial), pago y condonar
+  // (pantallas completas con encabezado azul), y los paneles «Más
+  // opciones» e «Información de la venta». vistaHoja dice cuál se ve.
+  var vistaHoja = 'opciones';
+  function mostrarVistaHoja(nombre) {
     var body = document.getElementById('sheet-body');
-    var vPago = body.querySelector('.sheet-view-pago');
-    var vOp = body.querySelector('.sheet-view-opciones');
-    if (vPago) vPago.hidden = false;
-    if (vOp) vOp.hidden = true;
-    sheetEl.classList.add('pago-mode');
-    sheetEl.scrollTop = 0;
-    var titulo = document.getElementById('sheet-title');
-    var sub = document.getElementById('sheet-sub');
-    if (titulo && !sheetEl.getAttribute('data-titulo-opciones')) {
-      sheetEl.setAttribute('data-titulo-opciones', titulo.textContent || '');
-      sheetEl.setAttribute('data-sub-opciones', sub ? sub.textContent || '' : '');
+    if (!body) return;
+    var vistas = body.querySelectorAll('.sheet-view');
+    for (var i = 0; i < vistas.length; i++) {
+      vistas[i].hidden = !vistas[i].classList.contains('sheet-view-' + nombre);
     }
-    if (titulo) titulo.textContent = 'Nuevo pago';
-    if (sub) sub.textContent = sheetEl.getAttribute('data-titulo-opciones') || '';
-    var back = document.getElementById('sheet-back');
-    var save = document.getElementById('sheet-save');
-    var close = document.getElementById('sheet-close');
-    if (back) back.hidden = false;
-    if (save) save.hidden = false;
-    if (close) close.hidden = true;
-    sincronizarStepper(form, Number(form.getAttribute('data-n-cuotas')) || 1);
-    pintarGpsEstado(form);
+    vistaHoja = nombre;
   }
-  function salirVistaPago() {
+  function encabezadoHojaNormal() {
     if (!sheetEl) return;
-    var body = document.getElementById('sheet-body');
-    if (body) {
-      var vPago = body.querySelector('.sheet-view-pago');
-      var vOp = body.querySelector('.sheet-view-opciones');
-      if (vPago) vPago.hidden = true;
-      if (vOp) vOp.hidden = false;
-    }
     sheetEl.classList.remove('pago-mode');
     var titulo = document.getElementById('sheet-title');
     var sub = document.getElementById('sheet-sub');
@@ -391,10 +370,92 @@
     if (save) save.hidden = true;
     if (close) close.hidden = false;
   }
+  function encabezadoHojaPantalla(tituloTxt) {
+    if (!sheetEl) return;
+    var titulo = document.getElementById('sheet-title');
+    var sub = document.getElementById('sheet-sub');
+    if (titulo && !sheetEl.getAttribute('data-titulo-opciones')) {
+      sheetEl.setAttribute('data-titulo-opciones', titulo.textContent || '');
+      sheetEl.setAttribute('data-sub-opciones', sub ? sub.textContent || '' : '');
+    }
+    sheetEl.classList.add('pago-mode');
+    sheetEl.scrollTop = 0;
+    if (titulo) titulo.textContent = tituloTxt;
+    if (sub) sub.textContent = sheetEl.getAttribute('data-titulo-opciones') || '';
+    var back = document.getElementById('sheet-back');
+    var save = document.getElementById('sheet-save');
+    var close = document.getElementById('sheet-close');
+    if (back) back.hidden = false;
+    if (save) save.hidden = false;
+    if (close) close.hidden = true;
+  }
+  function entrarVistaPago() {
+    var form = hojaPagoForm();
+    if (!form || !sheetEl) return;
+    mostrarVistaHoja('pago');
+    encabezadoHojaPantalla('Nuevo pago');
+    sincronizarStepper(form, Number(form.getAttribute('data-n-cuotas')) || 1);
+    pintarGpsEstado(form);
+  }
+  function salirVistaPago() {
+    if (!sheetEl) return;
+    mostrarVistaHoja('opciones');
+    encabezadoHojaNormal();
+  }
+  function entrarVistaMas() {
+    if (!sheetEl) return;
+    mostrarVistaHoja('mas');
+    encabezadoHojaNormal();
+    sheetEl.scrollTop = 0;
+  }
+  function entrarVistaInfo() {
+    if (!sheetEl) return;
+    mostrarVistaHoja('info');
+    encabezadoHojaNormal();
+    sheetEl.scrollTop = 0;
+  }
+  function hojaCondonarForm() {
+    var body = document.getElementById('sheet-body');
+    return body ? body.querySelector('.condonar-form') : null;
+  }
+  function entrarVistaCondonar() {
+    var form = hojaCondonarForm();
+    if (!form || !sheetEl) return;
+    mostrarVistaHoja('condonar');
+    encabezadoHojaPantalla('Condonar deuda');
+  }
+  // Atajos de la condonación: 1 pago, 2 pagos o todo el saldo cargan el
+  // monto; escribir el valor a mano quita la marca de los atajos.
+  function pintarAtajoCondonar(form, cual) {
+    var botones = form.querySelectorAll('.cond-atajo');
+    botones.forEach(function (b) { b.classList.toggle('activo', b.getAttribute('data-cond') === cual); });
+  }
+  function aplicarAtajoCondonar(form, cual) {
+    var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
+    var saldo = Number(form.getAttribute('data-saldo-cents')) || 0;
+    var monto = cual === '1' ? Math.min(cuota, saldo)
+      : cual === '2' ? Math.min(2 * cuota, saldo)
+      : saldo;
+    var inp = form.querySelector('.condonar-monto');
+    if (inp) inp.value = (monto / 100).toFixed(2);
+    pintarAtajoCondonar(form, cual);
+  }
   var btnBackHoja = document.getElementById('sheet-back');
-  if (btnBackHoja) btnBackHoja.addEventListener('click', salirVistaPago);
+  if (btnBackHoja) btnBackHoja.addEventListener('click', function () {
+    // Desde «Condonar deuda» se vuelve a «Más opciones»; desde «Nuevo
+    // pago», a las opciones del cliente.
+    if (vistaHoja === 'condonar') entrarVistaMas();
+    else salirVistaPago();
+  });
   var btnSaveHoja = document.getElementById('sheet-save');
   if (btnSaveHoja) btnSaveHoja.addEventListener('click', function () {
+    if (vistaHoja === 'condonar') {
+      var formC = hojaCondonarForm();
+      if (!formC) return;
+      var btnC = formC.querySelector('.condonar-guardar');
+      if (btnC) btnC.click();
+      return;
+    }
     var form = hojaPagoForm();
     if (!form) return;
     var btn = form.querySelector('.pago-guardar');
@@ -403,11 +464,28 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('.abrir-pago')) { entrarVistaPago(); return; }
+    if (e.target.closest('.abrir-mas')) { entrarVistaMas(); return; }
+    if (e.target.closest('.abrir-info')) { entrarVistaInfo(); return; }
+    if (e.target.closest('.abrir-condonar')) { entrarVistaCondonar(); return; }
+    if (e.target.closest('.volver-opciones')) { salirVistaPago(); return; }
+    if (e.target.closest('.volver-mas')) { entrarVistaMas(); return; }
+    var atajo = e.target.closest('.cond-atajo');
+    if (atajo) {
+      var formA = atajo.closest('.condonar-form');
+      if (formA) aplicarAtajoCondonar(formA, atajo.getAttribute('data-cond'));
+      return;
+    }
     var step = e.target.closest('.step-btn');
     if (step) {
       var form = step.closest('.pay-form');
       if (form) sincronizarStepper(form, (Number(form.getAttribute('data-n-cuotas')) || 1) + Number(step.getAttribute('data-step')));
     }
+  });
+  document.addEventListener('input', function (e) {
+    var inp = e.target;
+    if (!inp.classList || !inp.classList.contains('condonar-monto')) return;
+    var form = inp.closest('.condonar-form');
+    if (form) pintarAtajoCondonar(form, '');
   });
   document.addEventListener('change', function (e) {
     var tg = e.target;

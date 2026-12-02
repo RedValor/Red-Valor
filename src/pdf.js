@@ -122,6 +122,16 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   }
   if (stats.desembolsos.length) fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
 
+  if (stats.condonaciones && stats.condonaciones.length) {
+    // Sección informativa: la condonación baja la deuda pero ese dinero
+    // nunca entró; no suma a lo recaudado ni a la caja.
+    seccion(doc, `Condonaciones de hoy (${stats.condonaciones.length})`);
+    for (const cd of stats.condonaciones) {
+      fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
+    }
+    fila(doc, 'Total condonado (no es dinero en caja)', fmtMoney(stats.condonadoCents || 0));
+  }
+
   if (stats.cuadre && stats.cuadre.manuales.length) {
     seccion(doc, `Movimientos adicionales (${stats.cuadre.manuales.length})`);
     for (const m of stats.cuadre.manuales) {
@@ -224,7 +234,7 @@ function semaforoEstado(faltas) {
   if (faltas === 1) return { color: '#e6a700', label: 'En observación', detalle: '1 falta en los últimos 30 días.' };
   return { color: '#c62828', label: 'Requiere atención', detalle: `${faltas} faltas en los últimos 30 días.` };
 }
-function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, faltas30, fechaEmision }) {
+function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [], totalPagado, totalCondonado = 0, faltas30, fechaEmision }) {
   const doc = makeDoc();
   const ancho = doc.page.width - 96;
   header(doc, 'Estado de cuenta');
@@ -246,15 +256,17 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
   doc.y = ySem + 56;
   doc.fillColor('#111');
 
-  // Resumen del crédito
-  const totalCredito = totalPagado + c.saldo_cents;
+  // Resumen del crédito (el total incluye lo condonado: fue deuda real
+  // aunque ese dinero no se pagó ni entró a la caja).
+  const totalCredito = totalPagado + totalCondonado + c.saldo_cents;
   doc.x = 48;
   seccion(doc, 'Resumen del crédito');
   fila(doc, 'Total del crédito', fmtMoney(totalCredito));
   fila(doc, 'Total pagado', fmtMoney(totalPagado));
+  if (totalCondonado) fila(doc, 'Deuda condonada', fmtMoney(totalCondonado));
   fila(doc, 'Cuota semanal', fmtMoney(c.cuota_cents));
   fila(doc, 'Pagos que le restan', fmtCuotas(c.cuotas_restantes));
-  if (c.termino_day_key) fila(doc, 'Crédito terminado', fmtFechaCorta(c.termino_day_key));
+  if (c.termino_day_key) fila(doc, c.termino_motivo === 'condonacion' ? 'Crédito condonado' : 'Crédito terminado', fmtFechaCorta(c.termino_day_key));
   doc.moveDown(0.2);
   doc.font('Helvetica-Bold').fontSize(15).fillColor(NAVY)
     .text(`Cuánto resta: ${fmtMoney(c.saldo_cents)}`, 48, doc.y);
@@ -306,6 +318,9 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
   for (const m of marcas) {
     eventos.push({ fecha: m.day_key, concepto: m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo', monto: null, orden: 1 });
   }
+  for (const cd of condonaciones) {
+    eventos.push({ fecha: cd.day_key, concepto: 'Deuda condonada', monto: -cd.amount_cents, orden: 2, descripcion: cd.descripcion || null, notaLabel: 'Motivo' });
+  }
   eventos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));
   if (!eventos.length) nota(doc, 'Sin pagos ni marcas registrados en la aplicación.');
   for (const ev of eventos) {
@@ -315,13 +330,14 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, totalPagado, falt
     doc.font('Helvetica').fontSize(11).fillColor(esNoPago ? '#c62828' : '#111')
       .text(`${fmtFechaCorta(ev.fecha)} · ${ev.concepto}`, 48, yFila, { width: ancho - 130 });
     doc.font('Helvetica-Bold').fillColor(esNoPago ? '#c62828' : '#111')
-      .text(ev.monto !== null ? fmtMoney(ev.monto) : '—', doc.page.width - 168, yFila, { width: 120, align: 'right' });
+      .text(ev.monto !== null ? (ev.monto < 0 ? '−' + fmtMoney(-ev.monto) : fmtMoney(ev.monto)) : '—', doc.page.width - 168, yFila, { width: 120, align: 'right' });
     doc.y = yFila + 17;
     if (ev.descripcion) {
-      // Nota interna del asesor junto al pago («pagó la mitad…»).
+      // Nota interna del asesor junto al pago («pagó la mitad…») o el
+      // motivo junto a la condonación.
       if (doc.y > doc.page.height - 90) doc.addPage();
       doc.font('Helvetica-Oblique').fontSize(10).fillColor('#555')
-        .text(`Nota: ${ev.descripcion}`, 48, doc.y, { width: ancho - 130 });
+        .text(`${ev.notaLabel || 'Nota'}: ${ev.descripcion}`, 48, doc.y, { width: ancho - 130 });
       doc.y += 14;
       doc.fillColor('#111');
     }

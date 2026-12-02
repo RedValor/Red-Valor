@@ -28,8 +28,8 @@
 
   // ---------- Nueva Venta: seleccionar cliente, crear cliente y resumen en vivo ----------
   // El «+» de la cartera abre la pantalla «Nueva Venta»: primero se
-  // SELECCIONA al cliente en su propia pantalla (buscador sobre TODAS
-  // las personas de /api/personas, con la tarjeta «Crear cliente» que
+  // SELECCIONA al cliente en su propia pantalla (buscador sobre las
+  // personas DE ESTA CARTERA de /api/personas?cartera=…, con la tarjeta «Crear cliente» que
   // abre el formulario de datos personales y deja a la persona creada y
   // seleccionada vía POST /api/personas), y solo se captura el crédito
   // (monto y fecha de la venta). El resumen del pie se calcula en vivo
@@ -111,7 +111,7 @@
       if (todasPersonas) pintarSel();
       else {
         selLista.innerHTML = '<p class="muted">Cargando clientes…</p>';
-        fetch('/api/personas?q=', { headers: { 'Accept': 'application/json' } })
+        fetch('/api/personas?cartera=' + encodeURIComponent(crearForm.getAttribute('data-cartera') || '') + '&q=', { headers: { 'Accept': 'application/json' } })
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (lista) { todasPersonas = lista || []; pintarSel(); })
           .catch(function () { selLista.innerHTML = '<p class="muted">Sin conexión: no se pudo cargar la lista de clientes.</p>'; });

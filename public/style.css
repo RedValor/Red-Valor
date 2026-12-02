@@ -728,3 +728,16 @@ details.card summary { cursor: pointer; }
 .sel-sub { font-size: .86rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sel-estado { font-size: .84rem; color: var(--muted); }
 .sel-estado.alerta { color: #a06a00; font-weight: 600; }
+
+/* Selector de cartera en Ventas (2026-12-02): el nombre de la cartera
+   despliega las carteras a las que el usuario tiene acceso; al tocar
+   otra se va a ella y queda como su última cartera. */
+.cartera-switch { position: relative; margin: 10px 0 6px; }
+.cartera-switch-btn { cursor: pointer; list-style: none; display: inline-flex; align-items: baseline; gap: 7px; }
+.cartera-switch-btn::-webkit-details-marker { display: none; }
+.cartera-switch-nombre { font-size: 1.45rem; font-weight: 700; color: var(--navy); }
+.cartera-switch-flecha { color: var(--muted); font-size: 1.05rem; }
+.cartera-switch-lista { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 250px; max-width: 92vw; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(13, 43, 82, .20); padding: 6px; }
+.cartera-switch-item { display: block; padding: 11px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
+a.cartera-switch-item:hover { background: var(--bg); }
+.cartera-switch-item.actual { color: var(--navy); background: var(--bg); cursor: default; }

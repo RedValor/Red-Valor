@@ -134,7 +134,7 @@ function drawerHtml(req) {
     </div>
     ${seccion}
     <nav class="drawer-nav">
-      <a href="/">Carteras</a>
+      <a href="/carteras">Carteras</a>
       ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
       <a href="/cartera/${d.portfolio.id}">🛒 Ventas</a>
       <a href="/cartera/${d.portfolio.id}/directorio">👤 Clientes</a>
@@ -160,7 +160,7 @@ function layout(req, title, body, extra = '') {
     <header class="topbar">
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
-        <a class="nav-pill" href="/">🗂️ Carteras</a>
+        <a class="nav-pill" href="/carteras">🗂️ Carteras</a>
         ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
         <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
         <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="nav-pill salir" type="submit">🚪 Salir (${esc(user.display_name)})</button></form>
@@ -752,7 +752,20 @@ function anillo(pct, color, etiqueta, detalle) {
 }
 
 // ================= Inicio: carteras =================
+// Entrada a la app: directo a la última cartera que el usuario abrió
+// (users.last_portfolio_id, se guarda al entrar a su Ventas); si aún
+// no tiene ninguna registrada o ya no tiene acceso a ella, entra a la
+// PRIMERA de su lista. La lista completa de carteras vive en /carteras.
 app.get('/', auth.requireLogin, (req, res) => {
+  const portfolios = auth.accessiblePortfolios(req.user);
+  if (!portfolios.length) return res.redirect('/carteras');
+  const ultima = req.user.last_portfolio_id
+    ? portfolios.find(p => p.id === req.user.last_portfolio_id)
+    : null;
+  res.redirect(`/cartera/${(ultima || portfolios[0]).id}`);
+});
+
+app.get('/carteras', auth.requireLogin, (req, res) => {
   stats.ensureWeeklySnapshots();
   const day = todayKey();
   const portfolios = auth.accessiblePortfolios(req.user);
@@ -791,6 +804,12 @@ app.get('/', auth.requireLogin, (req, res) => {
 app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
+  // Última cartera del usuario: queda guardada para que la próxima
+  // vez que entre a la app abra directo aquí (ver la ruta «/»).
+  if (req.user.last_portfolio_id !== portfolio.id) {
+    db.prepare('UPDATE users SET last_portfolio_id = ? WHERE id = ?').run(portfolio.id, req.user.id);
+    req.user.last_portfolio_id = portfolio.id;
+  }
   stats.ensureWeeklySnapshots();
   // El día de trabajo de la cartera es el de su caja abierta: la caja NO
   // rueda a medianoche, así que con la caja abierta desde ayer esta
@@ -917,8 +936,15 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     ${terminadosLista.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
 
   res.send(layout(req, portfolio.name, `
-    <p><a href="/">← Carteras</a></p>
-    <h1>${esc(portfolio.name)}</h1>
+    <p><a href="/carteras">← Carteras</a></p>
+    <details class="cartera-switch">
+      <summary class="cartera-switch-btn" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></summary>
+      <div class="cartera-switch-lista">
+        ${auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
+          ? `<span class="cartera-switch-item actual">✓ ${esc(p.name)} <span class="muted">(actual)</span></span>`
+          : `<a class="cartera-switch-item" href="/cartera/${p.id}">${esc(p.name)}</a>`).join('')}
+      </div>
+    </details>
     <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${caja ? `<b>🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</b>` : s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>🔒 Caja cerrada</b>'}</p>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
@@ -1000,15 +1026,27 @@ function personaBuscador(p) {
   };
 }
 // Buscador de personas ya registradas: filtra en vivo por nombre (sin
-// acentos ni mayúsculas) o por teléfono, entre TODAS las carteras. Solo
-// la cuenta maestra: es parte del alta. Sin texto (q vacío) devuelve la
-// lista COMPLETA: es la que pinta la pantalla «Seleccionar cliente».
+// acentos ni mayúsculas) o por teléfono. Solo la cuenta maestra: es
+// parte del alta. Sin texto (q vacío) devuelve la lista COMPLETA: es
+// la que pinta la pantalla «Seleccionar cliente». Con ?cartera=:id la
+// lista se limita a las personas DE ESA CARTERA (las que tienen al
+// menos un crédito ahí, más las «sin crédito» registradas desde esa
+// cartera): es el alcance que usa «Nueva Venta», para que al vender en
+// una cartera no salgan las personas exclusivas de otra.
 app.get('/api/personas', auth.requireLogin, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Solo la cuenta maestra.' });
   const crudo = String(req.query.q || '');
   const q = normalizarTexto(crudo);
   const qTel = crudo.replace(/\D/g, '');
-  const personas = db.prepare('SELECT * FROM personas ORDER BY nombre COLLATE NOCASE ASC').all();
+  let personas = db.prepare('SELECT * FROM personas ORDER BY nombre COLLATE NOCASE ASC').all();
+  const carteraId = Number(req.query.cartera) || null;
+  if (carteraId) {
+    personas = personas.filter(p => {
+      const creditos = creditosDePersona(p.id, 0);
+      if (creditos.some(cr => cr.portfolio_id === carteraId)) return true;
+      return creditos.length === 0 && p.portfolio_id === carteraId;
+    });
+  }
   if (!crudo.trim()) return res.json(personas.slice(0, 500).map(personaBuscador));
   if (q.length < 2 && qTel.length < 3) return res.json([]);
   const salida = [];

@@ -366,6 +366,14 @@ CREATE TABLE IF NOT EXISTS personas (
   }
 }
 
+// Migración: última cartera que cada usuario abrió (2026-12-02). Al
+// entrar a la app se le abre directo esa cartera; NULL = todavía no
+// abre ninguna y entra a la primera de su lista.
+{
+  const ucols = db.prepare('PRAGMA table_info(users)').all().map(r => r.name);
+  if (!ucols.includes('last_portfolio_id')) db.exec('ALTER TABLE users ADD COLUMN last_portfolio_id INTEGER');
+}
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

@@ -843,6 +843,27 @@
     if (fE && typeof st.recaudadoEfectivo === 'number') fE.textContent = fmtCents(st.recaudadoEfectivo);
     var fT = document.querySelector('[data-forma="transferencia"]');
     if (fT && typeof st.recaudadoTransferencia === 'number') fT.textContent = fmtCents(st.recaudadoTransferencia);
+    // Bloque «DINERO DEL DÍA» del menú lateral: las bandas de colores se
+    // refrescan en vivo con el pago (recaudado, efectivo, transferencia,
+    // desembolsado, movimientos manuales y saldo de caja).
+    var dineroMapa = {
+      recaudado: st.recaudado,
+      efectivo: st.recaudadoEfectivo,
+      transferencia: st.recaudadoTransferencia,
+      desembolsado: st.desembolsado,
+      ingman: st.ingMan,
+      egrman: st.egrMan,
+      saldo: st.saldoCaja
+    };
+    Object.keys(dineroMapa).forEach(function (k) {
+      var v = dineroMapa[k];
+      if (typeof v !== 'number') return;
+      var el = document.querySelector('[data-dinero="' + k + '"]');
+      if (el) animarDinero(el, Number(el.dataset.currentCents || 0), v, 700);
+    });
+    // La banda del total cambia de color si el saldo de caja queda negativo.
+    var bandaTotal = document.querySelector('.dband.total');
+    if (bandaTotal && typeof st.saldoCaja === 'number') bandaTotal.classList.toggle('neg', st.saldoCaja < 0);
   }
 
   document.addEventListener('submit', function (e) {

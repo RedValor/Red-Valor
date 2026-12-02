@@ -375,6 +375,25 @@ body.drawer-open { overflow: hidden; }
 .drow.total { background: #eef4fb; border: 1px solid #d7e3f2; border-radius: 9px; padding: 9px 10px; margin-top: 8px; }
 .drow.total span { color: var(--navy); font-weight: 700; }
 .drow.total b { color: var(--navy); font-size: 1.08rem; }
+/* Bloque «DINERO DEL DÍA» del menú lateral: cada renglón es una banda de
+   color según el tipo de dinero (verde entra, rojo sale, gris el detalle)
+   con icono, etiqueta a la izquierda y monto a la derecha, para que el
+   dinero no se pierda entre los conteos. El saldo de caja cierra el
+   bloque como banda resaltada con borde. */
+.drawer-dinero { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.drawer-dinero .drawer-label { margin-bottom: 2px; }
+.dband { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; font-size: .95rem; }
+.dband-ico { flex-shrink: 0; font-size: 1rem; line-height: 1; }
+.dband-txt { flex: 1; min-width: 0; font-weight: 600; }
+.dband b { font-weight: 800; white-space: nowrap; }
+.dband.entra { background: #e6f4ec; color: #14663a; }
+.dband.sale { background: #fdeeee; color: #a02c22; }
+.dband.det { background: #f1f4f8; color: var(--muted); font-size: .9rem; padding-top: 6px; padding-bottom: 6px; }
+.dband.det b { color: var(--text); font-weight: 700; }
+.dband.total { background: #e6f4ec; border: 1.5px solid #4da56d; color: #14663a; margin-top: 4px; padding: 11px 10px; }
+.dband.total .dband-txt { font-weight: 800; font-size: 1rem; }
+.dband.total b { font-size: 1.18rem; }
+.dband.total.neg { background: #fdeeee; border-color: #d3837d; color: #a02c22; }
 .drawer-progress { margin: 12px 0 4px; }
 .drawer-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .drawer-nav { padding: 10px 14px 18px; display: flex; flex-direction: column; }

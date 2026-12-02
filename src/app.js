@@ -73,16 +73,20 @@ function drawerHtml(req) {
         <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaron}</b></div>
         <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
         <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
-        <div class="drow ok"><span>+ Recaudado hoy</span><b>${fmtMoney(s.recaudado)}</b></div>
         <div class="drow"><span>Esperado hoy</span><b>${fmtMoney(s.esperado)}</b></div>
-        <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
-        <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
-        <div class="drow out"><span>− Desembolsado hoy</span><b>${fmtMoney(s.desembolsado)}</b></div>
-        ${cuadre.ingMan ? `<div class="drow ok"><span>+ Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
-        ${cuadre.egrMan ? `<div class="drow out"><span>− Otros egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
         <div class="drow mora"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)} · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'}` : 'Sin mora'}</b></div>
         ${user.role === 'admin' ? `<div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
-        <div class="drow total"><span>Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
+      </div>
+      <div class="drawer-dinero">
+        <span class="drawer-label">DINERO DEL DÍA</span>
+        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudado hoy</span><b data-dinero="recaudado" data-current-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b data-dinero="efectivo" data-current-cents="${s.recaudadoEfectivo}">${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b data-dinero="transferencia" data-current-cents="${s.recaudadoTransferencia}">${fmtMoney(s.recaudadoTransferencia)}</b></div>
+        ${cuadre.ingMan ? `<div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Otros ingresos</span><b data-dinero="ingman" data-current-cents="${cuadre.ingMan}">${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
+        <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado hoy</span><b data-dinero="desembolsado" data-current-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
+        ${cuadre.egrMan ? `<div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Otros egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
+        ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
+        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>
       </div>
       <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini drawer-progress"><div class="fill" data-fill style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
@@ -1262,6 +1266,9 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
     // cliente ya actualizada, sin recargar la página.
     const portfolio = db.prepare('SELECT * FROM portfolios WHERE id = ?').get(c.portfolio_id);
     const s = stats.statsCartera(portfolio, day);
+    // Cuadre de caja del día: alimenta las bandas «DINERO DEL DÍA» del menú
+    // lateral (saldo de caja y movimientos manuales) en la vista en vivo.
+    const cuadrePago = cuadreCaja(portfolio.id, day, s);
     const actualizado = db.prepare('SELECT * FROM clients WHERE id = ?').get(c.id);
     return res.json({
       ok: true,
@@ -1271,6 +1278,7 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
       stats: {
         recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
         recaudadoEfectivo: s.recaudadoEfectivo, recaudadoTransferencia: s.recaudadoTransferencia,
+        saldoCaja: cuadrePago.saldo, ingMan: cuadrePago.ingMan, egrMan: cuadrePago.egrMan,
         // El saldo total por recaudar de la cartera solo viaja a la cuenta maestra.
         ...(req.user.role === 'admin' ? { saldoPorRecaudar: s.saldoPorRecaudar } : {}),
         pctCobrado: s.pctCobrado, cerrado: s.cerrado,

@@ -195,9 +195,38 @@ function avisarPagosSincronizados({ portfolioId, portfolioNombre, cantidad, tota
   });
 }
 
+// Aviso de adelanto en vivo: igual que con los pagos, cada adelanto que
+// un asesor registra le llega a la cuenta maestra. El adelanto no es un
+// pago del día (se aplica en el siguiente cobro del cliente), pero el
+// dinero sí entró a la caja y Víctor lo sigue en vivo.
+function avisarAdelanto({ portfolioId, portfolioNombre, clienteNombre, monto, metodo, usuarioQueRegistro }) {
+  const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND id != ?")
+    .all(usuarioQueRegistro.id).map(r => r.id);
+  if (!admins.length) return Promise.resolve(0);
+  return enviarAUsuarios(admins, {
+    title: `Adelanto registrado — ${portfolioNombre}`,
+    body: `${usuarioQueRegistro.display_name} · ${clienteNombre} · ${fmtMoney(monto)} · ${metodo === 'transferencia' ? 'Transferencia' : 'Efectivo'}`,
+    url: `/cartera/${portfolioId}`,
+  });
+}
+
+// Los adelantos guardados sin conexión llegan en lote al sincronizar: un
+// solo aviso por cartera, como con los pagos sincronizados.
+function avisarAdelantosSincronizados({ portfolioId, portfolioNombre, cantidad, total, usuario }) {
+  const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND id != ?")
+    .all(usuario.id).map(r => r.id);
+  if (!admins.length || !cantidad) return Promise.resolve(0);
+  return enviarAUsuarios(admins, {
+    title: `Adelantos sincronizados — ${portfolioNombre}`,
+    body: `${usuario.display_name} tenía ${cantidad} adelanto${cantidad === 1 ? '' : 's'} sin conexión por ${fmtMoney(total)}; ya se registraron`,
+    url: `/cartera/${portfolioId}`,
+  });
+}
+
 module.exports = {
   clavePublica, guardarSuscripcion, quitarSuscripcion,
   enviarAUsuarios, enviarASuscripcion, avisarCierreDia, iniciarRecordatorios,
   enviarResumenesAyer, revisarResumenesAyer,
   avisarPago, avisarPagosSincronizados,
+  avisarAdelanto, avisarAdelantosSincronizados,
 };

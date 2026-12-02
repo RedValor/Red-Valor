@@ -105,6 +105,7 @@ function drawerHtml(req) {
         <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>
         <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
         ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
+        ${s.adelantosCents ? `<div class="dband adel"><span class="dband-ico">🟠</span><span class="dband-txt">Adelantos (entran a caja)</span><b data-dinero="adelantos" data-current-cents="${s.adelantosCents}">${fmtMoney(s.adelantosCents)}</b></div>` : ''}
         <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>
       </div>
       <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
@@ -356,9 +357,19 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   // la cartera). Si la condonación fue parcial, solo va una nota discreta.
   const condonadoHoyCents = (s.condonaciones || []).filter(cd => cd.client_id === c.id).reduce((a, cd) => a + cd.amount_cents, 0);
   const condonadaHoy = c.termino_day_key === day && c.termino_motivo === 'condonacion';
+  const condonacionesHoyCliente = (s.condonaciones || []).filter(cd => cd.client_id === c.id);
+  // Adelantos del cliente (Víctor, 2026-12-02): los que siguen pendientes
+  // de aplicar (nota naranja en la tarjeta) y los que se aplicaron hoy al
+  // abrir la caja (el cliente queda «Pagado con adelanto»).
+  const adelantoPendienteCents = (s.adelantosPendientes || []).filter(a => a.client_id === c.id).reduce((a2, a) => a2 + a.amount_cents, 0);
+  const aplicadoHoyCents = (s.aplicadoPorCliente || {})[c.id] || 0;
+  const pagadoConAdelanto = (s.pagadosConAdelanto || []).includes(c.id);
+  const adelantosHoyCliente = (s.adelantos || []).filter(a => a.client_id === c.id && a.estado === 'pendiente');
+  const aplicadosHoyCliente = (s.adelantosAplicados || []).filter(a => a.client_id === c.id);
   // Estado de hoy para los filtros: pagó / no pagó / desembolsó / sin registrar.
   let status = 'sin-registrar';
   if (pagosHoy.length) status = 'pagado';
+  else if (pagadoConAdelanto) status = 'pagado';
   else if (marca) status = marca.reason === 'sin_pago' ? 'nopago' : 'desembolso';
   if (condonadaHoy) status = 'condonado';
   // Progreso del crédito: todos los créditos de Red Valor son a 8 cuotas.
@@ -383,6 +394,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   const reciboLinksVista = pagosHoy.map(p => `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>`).join(' ');
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
+  else if (pagadoConAdelanto) statusBar = `<div class="cc-status adelanto">🟠 Pagado con adelanto: ${fmtMoney(aplicadoHoyCents)}</div>`;
   else if (marca && marca.reason === 'sin_pago') statusBar = '<div class="cc-status nopago">✕ No dio pago</div>';
   else if (marca && marca.reason === 'nuevo_desembolso') statusBar = `<div class="cc-status desembolso">Desembolsó de nuevo${desembolsoHoy ? ': ' + fmtMoney(desembolsoHoy.monto_cents) : ''}</div>`;
   // Barra de la venta condonada (manda sobre las demás) y nota discreta de
@@ -393,6 +405,27 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   } else if (condonadoHoyCents > 0) {
     condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
   }
+  // Nota naranja del adelanto, bajo la barra de estado: mientras tenga un
+  // adelanto sin aplicar se avisa su monto; si hoy se le aplicó uno
+  // parcial (no cubrió la cuota), se avisa cuánto le falta de su cuota.
+  let adelantoNota = '';
+  if (adelantoPendienteCents > 0) {
+    adelantoNota = `<div class="cc-adelanto-nota">🟠 Adelanto pendiente: ${fmtMoney(adelantoPendienteCents)}</div>`;
+  } else if (aplicadoHoyCents > 0 && !pagosHoy.length && !pagadoConAdelanto) {
+    adelantoNota = `<div class="cc-adelanto-nota">🟠 Adelanto aplicado hoy: ${fmtMoney(aplicadoHoyCents)} · le falta ${fmtMoney(Math.max(0, c.cuota_cents - aplicadoHoyCents))} de su cuota</div>`;
+  }
+  // Grupos extra de la hoja del cliente: los adelantos de hoy (registrados
+  // y aún pendientes, o ya aplicados al abrir la caja) con su «Quitar
+  // adelanto», y las condonaciones de hoy con su «Quitar condonación»
+  // (solo la cuenta maestra). Quitar sigue la regla de siempre: solo con
+  // la caja de ese día abierta y sin cerrar.
+  const puedeQuitar = !soloLectura && !s.cerrado;
+  const adelantoGrupoFilas = [
+    ...adelantosHoyCliente.map(a => `<span class="sheet-group-title">Adelanto de hoy:</span> ${fmtMoney(a.amount_cents)} <span class="muted">(${metodoPagoLabel(a.metodo)})</span>${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar este adelanto? El dinero sale de la caja de hoy.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
+    ...aplicadosHoyCliente.map(a => `<span class="sheet-group-title">Pagado con adelanto hoy:</span> ${fmtMoney(a.amount_cents)}${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar este adelanto aplicado? El saldo del cliente se regresa a como estaba y el adelanto queda pendiente de nuevo.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
+  ];
+  const adelantoSheetHtml = adelantoGrupoFilas.length ? `<div class="sheet-group">${adelantoGrupoFilas.join('<br>')}</div>` : '';
+  const condSheetHtml = condonacionesHoyCliente.length ? `<div class="sheet-group"><span class="sheet-group-title">Condonación de hoy:</span> ${condonacionesHoyCliente.map(cd => `${fmtMoney(cd.amount_cents)}${req.user.role === 'admin' && puedeQuitar ? ` <form method="post" action="/condonacion/${cd.id}/cancelar" class="inline" onsubmit="return confirm('¿Quitar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar condonación</button></form>` : ''}`).join(' · ')}</div>` : '';
   // «Nuevo» para el filtro de la lista: dado de alta hoy O con un desembolso
   // de hoy (un redesembolso es de un cliente ya registrado: su created_at no
   // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
@@ -425,6 +458,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
       <div class="cc-tap">${soloLectura ? 'Toca la tarjeta para ver su información' : condonadaHoy ? 'Toca la tarjeta para ver sus opciones' : 'Toca la tarjeta para registrar el pago u otras opciones'}</div>
       ${statusBar}
       ${condNota}
+      ${adelantoNota}
       <div class="sheet-data" hidden>
         <div class="sheet-view sheet-view-pago" hidden>
         <form method="post" action="/cliente/${c.id}/pago" class="pay-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
@@ -501,12 +535,76 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
           <button class="btn primary big pago-guardar" type="submit" name="modo" value="monto">Guardar pago</button>
         </form>
         </div>
+        <div class="sheet-view sheet-view-adelanto" hidden>
+        <form method="post" action="/cliente/${c.id}/adelanto" class="adelanto-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
+          ${csrfField(req)}
+          <input type="hidden" name="lat" class="pago-lat">
+          <input type="hidden" name="lng" class="pago-lng">
+          <div class="pago-resumen">
+            <div><span>Cuotas</span><b>${progresoTxt}/8</b></div>
+            <div><span>Cuota</span><b>${fmtMoney(c.cuota_cents)}</b></div>
+            <div><span>Saldo</span><b>${fmtMoney(c.saldo_cents)}</b></div>
+            <div><span>Progreso</span><b>${pctProgreso}%</b></div>
+            <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">💳</div>
+            <div class="campo-main">
+              <div class="campo-label">Tipo de pago *</div>
+              <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
+                <label><input type="radio" name="metodo" value="efectivo" checked> 💵 Efectivo</label>
+                <label><input type="radio" name="metodo" value="transferencia"> 🏦 Transferencia</label>
+              </div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">🟠</div>
+            <div class="campo-main">
+              <div class="campo-label">Valor del adelanto *</div>
+              <input class="campo-input adelanto-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(Math.min(c.cuota_cents, c.saldo_cents) / 100).toFixed(2)}">
+              <div class="campo-ayuda">Normalmente es una cuota: se carga la cuota del cliente, pero puedes escribir otro monto.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📅</div>
+            <div class="campo-main">
+              <div class="campo-label">Fecha del adelanto</div>
+              <div class="campo-valor">${fmtFechaLarga(day)}</div>
+              <div class="campo-ayuda">Se registra en el día de la caja abierta y se aplica en el siguiente día de caja de la cartera.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📝</div>
+            <div class="campo-main">
+              <div class="campo-label">Descripción</div>
+              <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Descripción del adelanto (opcional)" autocomplete="off">
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📍</div>
+            <div class="campo-main">
+              <div class="campo-label">Ubicación GPS</div>
+              <div class="campo-valor gps-estado">Se guardará con el adelanto si el celular la comparte.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">ℹ️</div>
+            <div class="campo-main">
+              <div class="campo-ayuda">Este dinero <b>entra a la caja de hoy</b>, pero <b>no es pago del día</b>: el saldo del cliente no baja todavía. Se aplica a su saldo en su siguiente cobro.</div>
+            </div>
+          </div>
+          <button class="btn adelanto big adelanto-guardar" type="submit">Guardar adelanto</button>
+        </form>
+        </div>
         <div class="sheet-view sheet-view-opciones">
         ${soloLectura ? `<p class="muted">🔒 Caja cerrada: esta cartera está en modo de consulta. Víctor debe abrir la caja para registrar pagos o marcas.</p>`
         : condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
+        <button type="button" class="btn adelanto big abrir-adelanto">🟠 Adelanto</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="sheet-opt-btn" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="sheet-opt-btn danger" type="submit">No dio pago</button></form>`}`}
         ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${condonadaHoy || soloLectura ? reciboLinksVista : reciboLinks}</div>` : ''}
+        ${adelantoSheetHtml}
+        ${condSheetHtml}
         <a class="sheet-opt" href="/cliente/${c.id}/estado">Estado de cuenta</a>
         <a class="sheet-opt" href="/cliente/${c.id}/editar">Editar</a>
         ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
@@ -833,7 +931,8 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const idsCondonadosHoy = new Set(condonadosHoy.map(c => c.id));
   const listaClientes = activos.concat(condonadosHoy);
   const idsPagaron = new Set(s.pagos.map(p => p.client_id));
-  const nPagaron = activos.filter(c => idsPagaron.has(c.id)).length;
+  const idsPagaronAdelanto = new Set(s.pagadosConAdelanto || []);
+  const nPagaron = activos.filter(c => idsPagaron.has(c.id) || idsPagaronAdelanto.has(c.id)).length;
   const nNoPagaron = s.sinPago.length;
   const nSinRegistrar = s.sinRegistrar.length;
   const nCriticos = activos.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
@@ -945,6 +1044,36 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
           : `<a class="cartera-switch-item" href="/cartera/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('')}
       </div>
     </div>
+    <script>
+    // Selector de cartera: su enlace vive AQUÍ, en la propia página, y no
+    // en app.js (corrección 2026-12-02). Las páginas se sirven red-primero
+    // (siempre frescas), pero app.js viaja en el caché del service worker
+    // y puede llegar una versión vieja junto con el HTML nuevo: en el
+    // iPhone de Víctor el botón quedaba sin ningún enlace y los toques
+    // solo hacían el zoom de doble toque de iOS, sin desplegar la lista.
+    // Este script se enlaza ANTES que app.js y usa
+    // stopImmediatePropagation, así que aunque un app.js viejo en caché
+    // también enlace el botón, el estado cambia una sola vez por toque.
+    (function () {
+      var btn = document.getElementById('cartera-switch-btn');
+      var lista = document.getElementById('cartera-switch-lista');
+      var wrap = document.getElementById('cartera-switch');
+      if (!btn || !lista) return;
+      function poner(abrir) {
+        lista.hidden = !abrir;
+        btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        if (wrap) wrap.classList.toggle('abierto', abrir);
+      }
+      btn.addEventListener('click', function (e) {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+        poner(lista.hidden);
+      });
+      lista.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.addEventListener('click', function () { poner(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') poner(false); });
+    })();
+    </script>
     <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${caja ? `<b>🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</b>` : s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>🔒 Caja cerrada</b>'}</p>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
@@ -1460,6 +1589,66 @@ app.post('/cliente/:id/condonar', auth.requireLogin, (req, res) => {
   res.redirect(back(destino, { msg: `Deuda condonada a ${c.name}: ${fmtMoney(amount)}. Su saldo quedó en ${fmtMoney(saldoDespues)} (ese dinero no entró a la caja).` }));
 });
 
+// ================= Adelanto (Víctor, 2026-12-02) =================
+// Dinero que el cliente deja pagado HOY pero que NO es pago del día: se
+// usa cuando al desembolsar se le descuenta el primer pago, o cuando un
+// día paga doble y el siguiente cobro ya no le toca pagar. Al registrarlo:
+// el saldo y las cuotas NO se mueven, el cliente NO queda pagado hoy y el
+// monto NO cuenta en el recaudo ni en la conciliación del día; el dinero
+// SÍ entra a la caja del día como ingreso (Movimientos lo lista como
+// «Adelanto · {cliente}» y el cuadre lo suma). El adelanto queda pendiente
+// y se aplica al abrir la siguiente caja de la cartera (ver
+// aplicarAdelantosAlAbrir). Lo registran asesor y cuenta maestra, como
+// los pagos, y viaja en la cola del modo sin conexión con sus reglas.
+app.post('/cliente/:id/adelanto', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  const wantsJson = String(req.body.ajax || '') === '1' || String(req.headers.accept || '').includes('application/json');
+  const fail = (msg) => wantsJson
+    ? res.status(400).json({ ok: false, error: msg })
+    : res.redirect(back(`/cartera/${c.portfolio_id}`, { err: msg }));
+  // El adelanto se registra en el día de trabajo (el de la caja abierta);
+  // sin caja abierta no se registra nada, como los pagos.
+  const day = stats.diaDeTrabajo(c.portfolio_id);
+  if (!day) return fail(MSJ_SIN_CAJA);
+  if (c.termino_day_key) return fail('Este cliente ya terminó de pagar.');
+  let amount = parsePesosToCents(req.body.monto);
+  if (!amount || amount <= 0) return fail('Escribe el monto del adelanto.');
+  if (amount > c.saldo_cents) amount = c.saldo_cents;
+  const coords = coordsDe(req);
+  const metodo = req.body.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+  const descripcion = String(req.body.descripcion || '').trim().slice(0, 200) || null;
+  // El saldo NO se toca: el adelanto nace «pendiente» de aplicar.
+  const info = db.prepare('INSERT INTO adelantos (client_id, portfolio_id, day_key, amount_cents, metodo, descripcion, user_id, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(c.id, c.portfolio_id, day, amount, metodo, descripcion, req.user.id, coords.lat, coords.lng);
+  logActividad(req.user, 'Adelanto registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+  const carteraAdelanto = db.prepare('SELECT name FROM portfolios WHERE id = ?').get(c.portfolio_id);
+  push.avisarAdelanto({ portfolioId: c.portfolio_id, portfolioNombre: carteraAdelanto ? carteraAdelanto.name : 'Cartera', clienteNombre: c.name, monto: amount, metodo, usuarioQueRegistro: req.user }).catch(() => {});
+  if (wantsJson) {
+    const portfolio = db.prepare('SELECT * FROM portfolios WHERE id = ?').get(c.portfolio_id);
+    const s = stats.statsCartera(portfolio, day);
+    const cuadreAdelanto = cuadreCaja(portfolio.id, day, s);
+    const actualizado = db.prepare('SELECT * FROM clients WHERE id = ?').get(c.id);
+    return res.json({
+      ok: true,
+      adelantoId: Number(info.lastInsertRowid),
+      msg: `¡Adelanto registrado! ${c.name}: ${fmtMoney(amount)} (se aplica en su siguiente cobro)`,
+      cardHtml: clienteCardHtml(req, actualizado, s),
+      stats: {
+        recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
+        recaudadoEfectivo: s.recaudadoEfectivo, recaudadoTransferencia: s.recaudadoTransferencia,
+        adelantosCents: s.adelantosCents,
+        saldoCaja: cuadreAdelanto.saldo, ingMan: cuadreAdelanto.ingMan, egrMan: cuadreAdelanto.egrMan,
+        movimientosHtml: movManualesListaHtml(cuadreAdelanto),
+        ...(req.user.role === 'admin' ? { saldoPorRecaudar: s.saldoPorRecaudar } : {}),
+        pctCobrado: s.pctCobrado, cerrado: s.cerrado,
+        moraSaldoCents: s.moraSaldoCents, pctMoraSaldo: s.pctMoraSaldo, moraClientes: s.moraClientes,
+      },
+    });
+  }
+  res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Adelanto registrado: ${c.name}: ${fmtMoney(amount)} (se aplica en su siguiente cobro).` }));
+});
+
 app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
@@ -1514,6 +1703,7 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
       stats: {
         recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
         recaudadoEfectivo: s.recaudadoEfectivo, recaudadoTransferencia: s.recaudadoTransferencia,
+        adelantosCents: s.adelantosCents,
         saldoCaja: cuadrePago.saldo, ingMan: cuadrePago.ingMan, egrMan: cuadrePago.egrMan,
         movimientosHtml: movManualesListaHtml(cuadrePago),
         // El saldo total por recaudar de la cartera solo viaja a la cuenta maestra.
@@ -1558,6 +1748,114 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
   });
   logActividad(req.user, 'Pago eliminado', `${nombreCli}: ${fmtMoney(p.amount_cents)} (saldo revertido)`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
   res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado y saldo actualizado.' }));
+});
+
+// Quitar un adelanto (Víctor, 2026-12-02), con las mismas reglas de
+// «Quitar pago»:
+//  · Pendiente: solo el mismo día de su registro y con la caja de ese día
+//    abierta; se borra el renglón y su ingreso sale de la caja de hoy
+//    (el cuadre se calcula desde la tabla, así que cuadra solo).
+//  · Aplicado: solo mientras la caja del día de aplicación sigue abierta;
+//    el saldo y las cuotas vuelven a los valores guardados de ANTES de
+//    aplicarlo y el adelanto queda pendiente otra vez (se aplicará en el
+//    siguiente día de caja). Si ese día el cliente registró después un
+//    pago, una condonación o un redesembolso, primero hay que quitar eso.
+app.post('/adelanto/:id/quitar', auth.requireLogin, (req, res) => {
+  const a = db.prepare('SELECT * FROM adelantos WHERE id = ?').get(Number(req.params.id));
+  if (!a) return res.status(404).send('Adelanto no encontrado');
+  if (!auth.canAccessPortfolio(req.user, a.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
+  const cliAd = db.prepare('SELECT name FROM clients WHERE id = ?').get(a.client_id);
+  const nombreAd = cliAd ? cliAd.name : 'Cliente';
+  const destino = `/cartera/${a.portfolio_id}`;
+  const day = stats.diaDeTrabajo(a.portfolio_id);
+  if (a.estado === 'pendiente') {
+    if (!day || a.day_key !== day || stats.diaCerrado(a.portfolio_id, day)) {
+      return res.redirect(back(destino, { err: 'Ese adelanto ya quedó en una caja cerrada; no se puede quitar.' }));
+    }
+    db.prepare('DELETE FROM adelantos WHERE id = ?').run(a.id);
+    logActividad(req.user, 'Quitó un adelanto', `${nombreAd}: ${fmtMoney(a.amount_cents)}`, { portfolioId: a.portfolio_id, clientId: a.client_id, lat: a.lat, lng: a.lng });
+    return res.redirect(back(destino, { msg: 'Adelanto quitado: el dinero salió de la caja de hoy.' }));
+  }
+  // Aplicado: se revierte como el pago del día de aplicación.
+  if (!day || a.applied_day_key !== day || stats.diaCerrado(a.portfolio_id, day)) {
+    return res.redirect(back(destino, { err: 'Ese adelanto ya quedó aplicado en una caja cerrada; no se puede quitar.' }));
+  }
+  const pagoEseDia = db.prepare('SELECT 1 AS ok FROM payments WHERE client_id = ? AND day_key = ?').get(a.client_id, a.applied_day_key);
+  if (pagoEseDia) return res.redirect(back(destino, { err: 'Este cliente tiene un pago registrado ese día; quita primero ese pago.' }));
+  const otroAplicado = db.prepare("SELECT 1 AS ok FROM adelantos WHERE client_id = ? AND estado = 'aplicado' AND applied_day_key = ? AND id > ?").get(a.client_id, a.applied_day_key, a.id);
+  if (otroAplicado) return res.redirect(back(destino, { err: 'Este cliente tiene un adelanto aplicado más reciente; quita primero ese.' }));
+  const condEseDia = db.prepare('SELECT 1 AS ok FROM condonaciones WHERE client_id = ? AND day_key = ?').get(a.client_id, a.applied_day_key);
+  if (condEseDia) return res.redirect(back(destino, { err: 'Este cliente tiene una condonación ese día; quita primero la condonación.' }));
+  const desembolsoEseDia = db.prepare('SELECT 1 AS ok FROM disbursements WHERE client_id = ? AND day_key = ?').get(a.client_id, a.applied_day_key);
+  if (desembolsoEseDia) return res.redirect(back(destino, { err: 'Este cliente desembolsó de nuevo ese día; no se puede quitar el adelanto aplicado.' }));
+  db.tx(() => {
+    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = NULL, termino_motivo = NULL WHERE id = ?')
+      .run(a.saldo_antes_aplicar_cents, a.cuotas_antes_aplicar, a.client_id);
+    db.prepare("UPDATE adelantos SET estado = 'pendiente', applied_day_key = NULL, saldo_antes_aplicar_cents = NULL, cuotas_antes_aplicar = NULL WHERE id = ?")
+      .run(a.id);
+  });
+  logActividad(req.user, 'Revirtió un adelanto aplicado', `${nombreAd}: ${fmtMoney(a.amount_cents)} (saldo revertido; el adelanto quedó pendiente)`, { portfolioId: a.portfolio_id, clientId: a.client_id, lat: a.lat, lng: a.lng });
+  res.redirect(back(destino, { msg: 'Adelanto retirado: el saldo del cliente se regresó y el adelanto quedó pendiente de nuevo.' }));
+});
+
+// Cancelar una condonación (Víctor, 2026-12-02): SOLO la cuenta maestra
+// y SOLO mientras la caja del día de la condonación siga abierta. El
+// saldo y las cuotas vuelven EXACTO a los valores que la condonación
+// guardó de antes (la misma mecánica de «Quitar pago»); si el crédito
+// había terminado por esa condonación, el cliente vuelve a estar activo.
+// El renglón se borra: las cifras del día (sección Condonaciones, ajuste
+// de lo esperado, nota de la tarjeta) se calculan desde la tabla, así
+// que la condonación cancelada desaparece de todo como si no hubiera
+// existido y la conciliación sigue cerrando exacta. Se llega desde la
+// hoja del cliente en Ventas («Quitar condonación») o desde el estado de
+// cuenta («Cancelar condonación», con volver=estado).
+app.post('/condonacion/:id/cancelar', auth.requireLogin, (req, res) => {
+  const cd = db.prepare('SELECT * FROM condonaciones WHERE id = ?').get(Number(req.params.id));
+  if (!cd) return res.status(404).send('Condonación no encontrada');
+  if (!auth.canAccessPortfolio(req.user, cd.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const volverEstado = req.body.volver === 'estado';
+  const destino = volverEstado ? `/cliente/${cd.client_id}/estado` : `/cartera/${cd.portfolio_id}`;
+  const day = stats.diaDeTrabajo(cd.portfolio_id);
+  if (!day || cd.day_key !== day || stats.diaCerrado(cd.portfolio_id, day)) {
+    return res.redirect(back(destino, { err: 'La caja de ese día ya está cerrada; ya no se puede cancelar la condonación.' }));
+  }
+  const cli = db.prepare('SELECT * FROM clients WHERE id = ?').get(cd.client_id);
+  if (!cli) return res.status(404).send('Cliente no encontrado');
+  // Las condonaciones se cancelan de la más reciente a la más antigua, y
+  // tampoco puede haber un pago posterior a esta condonación (su saldo
+  // de antes se calculó ya con la condonación aplicada): primero hay que
+  // quitar lo posterior, igual que con los pagos.
+  const posteriorCond = db.prepare('SELECT 1 AS ok FROM condonaciones WHERE client_id = ? AND id > ?').get(cd.client_id, cd.id);
+  if (posteriorCond) return res.redirect(back(destino, { err: 'Este cliente tiene una condonación más reciente; cancela primero esa.' }));
+  const saldoTrasCond = cd.saldo_antes_cents != null ? Math.max(0, cd.saldo_antes_cents - cd.amount_cents) : null;
+  const pagoPosterior = db.prepare(`SELECT 1 AS ok FROM payments WHERE client_id = ? AND day_key = ?
+    AND (created_at > ? OR (created_at = ? AND saldo_antes_cents = ?))`)
+    .get(cd.client_id, cd.day_key, cd.created_at, cd.created_at, saldoTrasCond);
+  if (pagoPosterior) return res.redirect(back(destino, { err: 'Este cliente tiene un pago registrado después de la condonación; quita primero ese pago.' }));
+  let saldoRestaurado;
+  db.tx(() => {
+    // Si el término del cliente vino de ESTA condonación, se limpia: el
+    // cliente vuelve a estar activo. Cualquier otro término no se toca.
+    const limpiaTermino = cli.termino_day_key === cd.day_key && cli.termino_motivo === 'condonacion';
+    if (cd.saldo_antes_cents != null) {
+      saldoRestaurado = cd.saldo_antes_cents;
+      db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ?, termino_motivo = ? WHERE id = ?')
+        .run(cd.saldo_antes_cents, cd.cuotas_antes,
+          limpiaTermino ? null : cli.termino_day_key, limpiaTermino ? null : cli.termino_motivo, cd.client_id);
+    } else {
+      // Respaldo (la tabla siempre guarda los valores de antes): el saldo
+      // sube por el monto y las cuotas se recalculan desde el saldo.
+      saldoRestaurado = cli.saldo_cents + cd.amount_cents;
+      const cuotas = saldoRestaurado === 0 ? 0 : Math.round((saldoRestaurado / cli.cuota_cents) * 100) / 100;
+      db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ?, termino_motivo = ? WHERE id = ?')
+        .run(saldoRestaurado, cuotas,
+          limpiaTermino ? null : cli.termino_day_key, limpiaTermino ? null : cli.termino_motivo, cd.client_id);
+    }
+    db.prepare('DELETE FROM condonaciones WHERE id = ?').run(cd.id);
+  });
+  logActividad(req.user, 'Canceló una condonación', `${cli.name}: ${fmtMoney(cd.amount_cents)} (su saldo volvió a ${fmtMoney(saldoRestaurado)})`, { portfolioId: cd.portfolio_id, clientId: cd.client_id });
+  res.redirect(back(destino, { msg: `Condonación cancelada: ${cli.name} vuelve a deber ${fmtMoney(saldoRestaurado)}.` }));
 });
 
 app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
@@ -1631,6 +1929,7 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
   const ops = Array.isArray(req.body.ops) ? req.body.ops.slice(0, 200) : [];
   const resultados = [];
   const pagosSync = new Map(); // pagos aplicados por cartera, para el aviso push resumido
+  const adelantosSync = new Map(); // adelantos aplicados por cartera, para su aviso resumido
   for (const op of ops) {
     const opId = String((op && op.opId) || '');
     const r = { opId, status: 'rechazado', error: 'Operación no válida.' };
@@ -1684,6 +1983,26 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
         const accSync = pagosSync.get(c.portfolio_id) || { cantidad: 0, total: 0 };
         accSync.cantidad++; accSync.total += amount;
         pagosSync.set(c.portfolio_id, accSync);
+      } else if (op.tipo === 'adelanto') {
+        // El adelanto viaja en la cola con las mismas reglas de los pagos
+        // (id único anti-duplicados y rechazo si la caja ya cerró, en las
+        // revisiones de arriba). Nace «pendiente»: el saldo no se mueve.
+        if (c.termino_day_key) throw new Error('Este cliente ya terminó de pagar.');
+        let amount = Math.round(Number(op.montoCents));
+        if (!amount || amount <= 0) throw new Error('Monto no válido.');
+        if (amount > c.saldo_cents) amount = c.saldo_cents;
+        const createdAt = fecha.toISOString().slice(0, 19).replace('T', ' ');
+        const metodoSync = op.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+        const descripcionSync = String(op.descripcion || '').trim().slice(0, 200) || null;
+        db.tx(() => {
+          db.prepare('INSERT INTO adelantos (client_id, portfolio_id, day_key, amount_cents, metodo, descripcion, user_id, lat, lng, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(c.id, c.portfolio_id, dayKey, amount, metodoSync, descripcionSync, req.user.id, coords.lat, coords.lng, createdAt);
+          marcarAplicada();
+        });
+        logActividad(req.user, 'Adelanto registrado (sin conexión)', `${c.name}: ${fmtMoney(amount)}${metodoSync === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
+        const accAd = adelantosSync.get(c.portfolio_id) || { cantidad: 0, total: 0 };
+        accAd.cantidad++; accAd.total += amount;
+        adelantosSync.set(c.portfolio_id, accAd);
       } else if (op.tipo === 'sin_pago') {
         const pago = db.prepare('SELECT 1 FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, dayKey);
         if (pago) throw new Error('Ese cliente ya tiene un pago ese día.');
@@ -1714,6 +2033,10 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
   for (const [portfolioId, accSync] of pagosSync) {
     const pSync = db.prepare('SELECT name FROM portfolios WHERE id = ?').get(portfolioId);
     push.avisarPagosSincronizados({ portfolioId, portfolioNombre: pSync ? pSync.name : 'Cartera', cantidad: accSync.cantidad, total: accSync.total, usuario: req.user }).catch(() => {});
+  }
+  for (const [portfolioId, accAd] of adelantosSync) {
+    const pAd = db.prepare('SELECT name FROM portfolios WHERE id = ?').get(portfolioId);
+    push.avisarAdelantosSincronizados({ portfolioId, portfolioNombre: pAd ? pAd.name : 'Cartera', cantidad: accAd.cantidad, total: accAd.total, usuario: req.user }).catch(() => {});
   }
   res.json({ ok: true, resultados });
 });
@@ -1746,6 +2069,37 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Nuevo crédito registrado para ${c.name}: saldo ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}.` }));
 });
 
+// Aplica los adelantos pendientes de una cartera al abrir su caja
+// (Víctor, 2026-12-02): corre ANTES de cualquier registro del día. GUARDA
+// de su ejemplo real: solo se aplican los adelantos registrados en un
+// day_key ANTERIOR al de la caja que se abre (day_key < día de la caja):
+// si la misma caja se cierra y se reabre el mismo día, los adelantos de
+// ese día NO se aplican todavía, porque el cliente debe pagar en su
+// siguiente día de cobro, no en el mismo. Cada aplicación baja el saldo
+// con las mismas reglas de un pago (aplicarPagoAlCliente: puede terminar
+// el crédito si llega a $0), guarda los valores de antes para poder
+// revertirla y queda en bitácora como «Adelanto aplicado».
+function aplicarAdelantosAlAbrir(portfolio, nuevoDayKey, user) {
+  const pendientes = db.prepare(`SELECT a.* FROM adelantos a JOIN clients c ON c.id = a.client_id
+    WHERE a.portfolio_id = ? AND a.estado = 'pendiente' AND a.day_key < ? AND c.termino_day_key IS NULL
+    ORDER BY a.id ASC`).all(portfolio.id, nuevoDayKey);
+  let cantidad = 0;
+  let total = 0;
+  for (const a of pendientes) {
+    const c = db.prepare('SELECT * FROM clients WHERE id = ?').get(a.client_id);
+    if (!c || c.termino_day_key) continue;
+    db.tx(() => {
+      const antes = aplicarPagoAlCliente(c, a.amount_cents, nuevoDayKey);
+      db.prepare("UPDATE adelantos SET estado = 'aplicado', applied_day_key = ?, saldo_antes_aplicar_cents = ?, cuotas_antes_aplicar = ? WHERE id = ?")
+        .run(nuevoDayKey, antes.saldoAntes, antes.cuotasAntes, a.id);
+    });
+    cantidad++;
+    total += a.amount_cents;
+    logActividad(user, 'Adelanto aplicado', `${c.name}: ${fmtMoney(a.amount_cents)} (registrado el ${fmtFechaCorta(a.day_key)})`, { portfolioId: portfolio.id, clientId: c.id });
+  }
+  return { cantidad, total };
+}
+
 // ================= Abrir la caja (solo cuenta maestra) =================
 // La caja de una cartera la abre SOLO Víctor: crea el renglón en cajas
 // con el day_key de hoy (America/Chihuahua) y queda en la bitácora como
@@ -1771,11 +2125,20 @@ app.post('/cartera/:id/abrir-caja', auth.requireLogin, (req, res) => {
       db.prepare('DELETE FROM day_closes WHERE portfolio_id = ? AND day_key = ?').run(portfolio.id, hoy);
     });
     logActividad(req.user, 'Reabrió la caja', `${portfolio.name} · día ${hoy}`, { portfolioId: portfolio.id });
-    return res.redirect(back(destino, { msg: `Caja reabierta: ${portfolio.name} sigue trabajando el día ${fmtFechaCorta(hoy)}.` }));
+    // Al reabrir también se aplican los adelantos pendientes de días
+    // ANTERIORES a hoy (la guarda day_key < hoy deja fuera los de hoy).
+    const apRe = aplicarAdelantosAlAbrir(portfolio, hoy, req.user);
+    const extraRe = apRe.cantidad ? ` Se aplicaron ${apRe.cantidad} adelanto${apRe.cantidad === 1 ? '' : 's'} pendiente${apRe.cantidad === 1 ? '' : 's'} (${fmtMoney(apRe.total)}).` : '';
+    return res.redirect(back(destino, { msg: `Caja reabierta: ${portfolio.name} sigue trabajando el día ${fmtFechaCorta(hoy)}.${extraRe}` }));
   }
   db.prepare('INSERT INTO cajas (portfolio_id, day_key, opened_by) VALUES (?, ?, ?)').run(portfolio.id, hoy, req.user.id);
   logActividad(req.user, 'Abrió la caja', `${portfolio.name} · día ${hoy}`, { portfolioId: portfolio.id });
-  res.redirect(back(destino, { msg: `Caja abierta: ${portfolio.name} · día ${fmtFechaCorta(hoy)}.` }));
+  // Antes de cualquier registro del día nuevo se aplican los adelantos
+  // pendientes registrados en días anteriores (ver la guarda en
+  // aplicarAdelantosAlAbrir).
+  const apNueva = aplicarAdelantosAlAbrir(portfolio, hoy, req.user);
+  const extraNueva = apNueva.cantidad ? ` Se aplicaron ${apNueva.cantidad} adelanto${apNueva.cantidad === 1 ? '' : 's'} pendiente${apNueva.cantidad === 1 ? '' : 's'} (${fmtMoney(apNueva.total)}).` : '';
+  res.redirect(back(destino, { msg: `Caja abierta: ${portfolio.name} · día ${fmtFechaCorta(hoy)}.${extraNueva}` }));
 });
 
 // ================= Cerrar el día (solo cuenta maestra) =================
@@ -1849,9 +2212,13 @@ function cuadreCaja(portfolioId, dayKey, s) {
   const manuales = movimientosDelDia(portfolioId, dayKey);
   const ingMan = manuales.filter(m => m.tipo === 'ingreso').reduce((t, m) => t + m.monto_cents, 0);
   const egrMan = manuales.filter(m => m.tipo === 'egreso').reduce((t, m) => t + m.monto_cents, 0);
-  const ingresos = s.recaudado + ingMan;
+  // Los adelantos registrados hoy entran a la caja como ingreso (aunque
+  // no sean recaudo del día): sin sumarlos, el saldo de caja no cuadraría
+  // con el dinero que físicamente se tiene.
+  const adelantosCents = s.adelantosCents || 0;
+  const ingresos = s.recaudado + adelantosCents + ingMan;
   const egresos = s.desembolsado + egrMan;
-  return { manuales, ingMan, egrMan, ingresos, egresos, saldo: ingresos - egresos };
+  return { manuales, ingMan, egrMan, adelantosCents, ingresos, egresos, saldo: ingresos - egresos };
 }
 function diaCerradoDb(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
@@ -1868,6 +2235,9 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   const editable = !!s.caja && day === s.caja.day_key && !s.cerrado;
   const items = [];
   for (const p of s.pagos) items.push({ ts: p.created_at || '', tipo: 'ingreso', desc: `Pago de ${p.client_name}`, detalle: metodoPagoLabel(p.metodo), monto: p.amount_cents });
+  // Los adelantos registrados hoy son ingreso automático de la caja (no
+  // son pago del día, pero el dinero sí entró hoy).
+  for (const a of s.adelantos) items.push({ ts: a.created_at || '', tipo: 'ingreso', desc: `Adelanto · ${a.client_name}`, detalle: metodoPagoLabel(a.metodo), monto: a.amount_cents });
   for (const d of s.desembolsos) items.push({ ts: d.created_at || '', tipo: 'egreso', desc: `Desembolso a ${d.client_name}`, detalle: d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo', monto: d.monto_cents });
   for (const m of cuadre.manuales) items.push({ ts: m.created_at || '', tipo: m.tipo, desc: m.descripcion, detalle: `Registrado por ${m.username || '—'}`, monto: m.monto_cents, manualId: m.id });
   items.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
@@ -1900,7 +2270,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
       <div class="mov-count">${items.length} movimiento${items.length === 1 ? '' : 's'} · la caja abre en $0 cada día</div>
       <div class="mov-div"></div>
       <div class="mov-totales">
-        <div class="mov-total ing"><span class="mov-arrow ing">↑</span><div><span>Ingresos</span><b>${fmtMoney(cuadre.ingresos)}</b><small>pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ${fmtMoney(cuadre.ingMan)}` : ''}</small></div></div>
+        <div class="mov-total ing"><span class="mov-arrow ing">↑</span><div><span>Ingresos</span><b>${fmtMoney(cuadre.ingresos)}</b><small>pagos ${fmtMoney(s.recaudado)}${cuadre.adelantosCents ? ` + adelantos ${fmtMoney(cuadre.adelantosCents)}` : ''}${cuadre.ingMan ? ` + otros ${fmtMoney(cuadre.ingMan)}` : ''}</small></div></div>
         <div class="mov-total egr"><span class="mov-arrow egr">↓</span><div><span>Egresos</span><b>${fmtMoney(cuadre.egresos)}</b><small>desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros ${fmtMoney(cuadre.egrMan)}` : ''}</small></div></div>
       </div>
     </div>
@@ -2015,10 +2385,23 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <p><b>Total condonado: ${fmtMoney(s.condonadoCents)}</b></p>
       <p class="muted">No es dinero en caja: no suma a lo recaudado ni al saldo de caja. La condonación solo baja la deuda del cliente; ese dinero nunca entró.</p>
     </div>` : ''}
+    ${s.adelantos.length ? `<div class="card adelantos-card">
+      <h2 class="adelanto-titulo">Adelantos (${s.adelantos.length})</h2>
+      ${listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — <b>${fmtMoney(a.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(a.metodo)})</span>${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`)}
+      <p><b>Total de adelantos: ${fmtMoney(s.adelantosCents)}</b></p>
+      <p class="muted">No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente. El dinero sí entró a la caja de hoy.</p>
+    </div>` : ''}
+    ${s.adelantosAplicados.length ? `<div class="card adelantos-card">
+      <h2 class="adelanto-titulo">Pagados con adelanto (${s.adelantosAplicados.length})</h2>
+      ${listaNombres(s.adelantosAplicados, a => `<li>${esc(a.client_name)} — <b>${fmtMoney(a.amount_cents)}</b> aplicado a su saldo</li>`)}
+      <p><b>Total aplicado: ${fmtMoney(s.adelantosAplicadosCents)}</b></p>
+      <p class="muted">Este dinero entró a la caja el día en que se registró el adelanto; hoy solo se aplicó al saldo y cuenta como recuperado «con adelanto» en la conciliación.</p>
+    </div>` : ''}
     <div class="card">
       <h2>Cuadre de caja</h2>
-      <p>Ingresos: pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ingresos ${fmtMoney(cuadre.ingMan)}` : ''} = <b>${fmtMoney(cuadre.ingresos)}</b><br>
+      <p>Ingresos: pagos ${fmtMoney(s.recaudado)}${cuadre.adelantosCents ? ` + adelantos ${fmtMoney(cuadre.adelantosCents)}` : ''}${cuadre.ingMan ? ` + otros ingresos ${fmtMoney(cuadre.ingMan)}` : ''} = <b>${fmtMoney(cuadre.ingresos)}</b><br>
       Egresos: desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros egresos ${fmtMoney(cuadre.egrMan)}` : ''} = <b>${fmtMoney(cuadre.egresos)}</b></p>
+      ${cuadre.adelantosCents ? `<p>Adelantos: 💵 efectivo <b>${fmtMoney(s.adelantosEfectivo)}</b> · 🏦 transferencia <b>${fmtMoney(s.adelantosTransferencia)}</b> <span class="muted">(entran a la caja; no son recaudo del día)</span></p>` : ''}
       <p><b>Saldo de caja del día: ${fmtMoney(cuadre.saldo)}</b></p>
       <p class="muted">Al cerrar el día, la caja queda en $0 y el siguiente día de corte abre en $0. El detalle, movimiento por movimiento, está en <a href="/cartera/${portfolio.id}/movimientos?day=${day}">Movimientos</a>.</p>
     </div>
@@ -2429,6 +2812,15 @@ function resumenTexto(portfolio, day, s) {
   L.push('');
   L.push(`CONDONADOS HOY (${s.condonaciones.length}):`);
   for (const cd of s.condonaciones) L.push(`- ${cd.client_name}: ${fmtMoney(cd.amount_cents)}`);
+  L.push('');
+  L.push(`ADELANTOS DE HOY (${s.adelantos.length}):`);
+  for (const a of s.adelantos) L.push(`- ${a.client_name}: ${fmtMoney(a.amount_cents)}`);
+  if (s.adelantos.length) L.push('(No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente)');
+  if (s.adelantosAplicados.length) {
+    L.push('');
+    L.push(`PAGARON CON ADELANTO (${s.adelantosAplicados.length}):`);
+    for (const a of s.adelantosAplicados) L.push(`- ${a.client_name}: ${fmtMoney(a.amount_cents)} aplicado a su saldo`);
+  }
   const cuadre = cuadreCaja(portfolio.id, day, s);
   L.push('');
   L.push('CUADRE DE CAJA:');
@@ -2548,13 +2940,20 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
     <div class="card"><h2>Ya pagaron (${s.pagos.length})</h2>
       ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}</div>
     <div class="card"><h2>Faltan por pagar (${s.sinRegistrar.length})</h2>
-      ${listaNombres(s.sinRegistrar, c => `<li>${esc(c.name)} — cuota ${fmtMoney(c.cuota_cents)}</li>`)}</div>
+      ${listaNombres(s.sinRegistrar, c => { const ap = (s.aplicadoPorCliente || {})[c.id] || 0; return `<li>${esc(c.name)} — cuota ${fmtMoney(c.cuota_cents)}${ap ? ` <span class="muted">· con adelanto aplicado de ${fmtMoney(ap)}, le faltan ${fmtMoney(Math.max(0, c.cuota_cents - ap))}</span>` : ''}</li>`; })}</div>
     <div class="card"><h2>No dieron pago (${s.marcas.length})</h2>
       ${listaNombres(s.marcas, m => `<li>${esc(m.client_name)} — ${m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}</li>`)}</div>
     <div class="card"><h2>Desembolsaron hoy (${s.desembolsos.length})</h2>
       ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — <b>${fmtMoney(d.monto_cents)}</b></li>`)}</div>
     <div class="card"><h2>Condonados hoy (${s.condonaciones.length})</h2>
       ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}</div>
+    ${s.adelantos.length ? `<div class="card adelantos-card"><h2 class="adelanto-titulo">Adelantos de hoy (${s.adelantos.length})</h2>
+      ${listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — <b>${fmtMoney(a.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(a.metodo)})</span>${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`)}
+      <p><b>Total de adelantos: ${fmtMoney(s.adelantosCents)}</b></p>
+      <p class="muted">No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente.</p></div>` : ''}
+    ${s.adelantosAplicados.length ? `<div class="card adelantos-card"><h2 class="adelanto-titulo">Pagaron con adelanto (${s.adelantosAplicados.length})</h2>
+      ${listaNombres(s.adelantosAplicados, a => `<li>${esc(a.client_name)} — <b>${fmtMoney(a.amount_cents)}</b> aplicado a su saldo</li>`)}
+      <p class="muted">Este dinero entró a la caja el día del adelanto; hoy solo se aplicó al saldo.</p></div>` : ''}
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/resumen.pdf?day=${day}">Descargar PDF</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/resumen.pdf?day=${day}" data-share-title="Resumen del día — ${esc(portfolio.name)}">Enviar PDF por WhatsApp</button>
@@ -2571,16 +2970,17 @@ function estadoDatos(clientId) {
   const marcas = db.prepare('SELECT * FROM no_payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const desembolsos = db.prepare('SELECT * FROM disbursements WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const condonaciones = db.prepare('SELECT * FROM condonaciones WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
+  const adelantos = db.prepare('SELECT * FROM adelantos WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const totalPagado = pagos.reduce((s, p) => s + p.amount_cents, 0);
   const totalCondonado = condonaciones.reduce((s, cd) => s + cd.amount_cents, 0);
   // Faltas de los últimos 30 días: la base del semáforo del estado de cuenta,
   // la misma regla que el semáforo de las tarjetas.
   const faltas30 = db.prepare("SELECT COUNT(*) AS n FROM no_payments WHERE client_id = ? AND reason = 'sin_pago' AND day_key >= ?")
     .get(clientId, addDaysKey(todayKey(), -30)).n;
-  return { c, portfolio, pagos, marcas, desembolsos, condonaciones, totalPagado, totalCondonado, faltas30 };
+  return { c, portfolio, pagos, marcas, desembolsos, condonaciones, adelantos, totalPagado, totalCondonado, faltas30 };
 }
 function estadoTexto(clientId) {
-  const { c, portfolio, pagos, desembolsos, condonaciones, totalPagado } = estadoDatos(clientId);
+  const { c, portfolio, pagos, desembolsos, condonaciones, adelantos, totalPagado } = estadoDatos(clientId);
   const L = [];
   L.push('ESTADO DE CUENTA — RED VALOR');
   L.push(`Cliente: ${c.name}`);
@@ -2607,12 +3007,26 @@ function estadoTexto(clientId) {
       L.push(`- ${fmtFechaCorta(cd.day_key)}: deuda condonada ${fmtMoney(cd.amount_cents)}${cd.descripcion ? ` · ${cd.descripcion}` : ''}`);
     }
   }
+  if (adelantos.length) {
+    L.push('');
+    L.push('ADELANTOS:');
+    for (const a of adelantos) {
+      L.push(`- ${fmtFechaCorta(a.day_key)}: adelanto ${fmtMoney(a.amount_cents)} (se aplica en su siguiente cobro)`);
+      if (a.estado === 'aplicado' && a.applied_day_key) {
+        L.push(`- ${fmtFechaCorta(a.applied_day_key)}: adelanto aplicado ${fmtMoney(a.amount_cents)}`);
+      }
+    }
+  }
   return L.join('\n');
 }
 app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  const { portfolio, pagos, marcas, desembolsos, condonaciones, totalPagado, totalCondonado, faltas30 } = estadoDatos(c.id);
+  const { portfolio, pagos, marcas, desembolsos, condonaciones, adelantos, totalPagado, totalCondonado, faltas30 } = estadoDatos(c.id);
+  // Día de la caja abierta de la cartera: el botón «Cancelar condonación»
+  // de cada evento solo aparece (para la cuenta maestra) mientras la caja
+  // del día de esa condonación siga abierta.
+  const diaTrabajoEstado = stats.diaDeTrabajo(c.portfolio_id);
   // Tarjeta resumen estilo «Lista de Pagos»: saldo, avance, total/pagado y el
   // desglose capital/interés (capital = total ÷ 1.44, o el monto otorgado
   // real cuando el crédito se registró por desembolso). El total del
@@ -2638,6 +3052,10 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
   for (const m of marcas) if (m.reason === 'sin_pago') eventos.push({ tipo: 'nopago', fecha: m.day_key, id: m.id, m });
   for (const d of desembolsos) eventos.push({ tipo: 'desembolso', fecha: d.day_key, id: d.id, d });
   for (const cd of condonaciones) eventos.push({ tipo: 'condonacion', fecha: cd.day_key, id: cd.id, cd });
+  for (const a of adelantos) {
+    eventos.push({ tipo: 'adelanto', fecha: a.day_key, id: a.id, a });
+    if (a.estado === 'aplicado' && a.applied_day_key) eventos.push({ tipo: 'adelanto-aplicado', fecha: a.applied_day_key, id: a.id, a });
+  }
   eventos.sort((a, b) => (a.fecha > b.fecha ? -1 : a.fecha < b.fecha ? 1 : b.id - a.id));
   const itemHtml = (ev) => {
     if (ev.tipo === 'pago') {
@@ -2666,12 +3084,43 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
     if (ev.tipo === 'condonacion') {
       const cd = ev.cd;
       const hora = fmtHora(cd.created_at);
+      // Cancelar la condonación desde aquí: solo la cuenta maestra y solo
+      // mientras la caja del día de la condonación siga abierta.
+      const btnCancelar = (req.user.role === 'admin' && diaTrabajoEstado === cd.day_key)
+        ? `<div class="tl-div"></div><form method="post" action="/condonacion/${cd.id}/cancelar" onsubmit="return confirm('¿Cancelar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<input type="hidden" name="volver" value="estado"><button class="btn small danger" type="submit">Cancelar condonación</button></form>`
+        : '';
       return `<div class="tl-item">
         <div class="tl-node condonacion">💙</div>
         <div class="tl-card">
           <div class="tl-row"><b>Deuda condonada</b><span class="tl-monto cond">−${fmtMoney(cd.amount_cents)}</span></div>
           <div class="tl-sub">${fmtFechaCorta(cd.day_key)}${hora ? ` · ${hora}` : ''} · No es dinero en caja</div>
           ${cd.descripcion ? `<div class="tl-div"></div><div class="tl-row"><span class="muted">Motivo</span><span>${esc(cd.descripcion)}</span></div>` : ''}
+          ${btnCancelar}
+        </div>
+      </div>`;
+    }
+    if (ev.tipo === 'adelanto') {
+      const a = ev.a;
+      const hora = fmtHora(a.created_at);
+      return `<div class="tl-item">
+        <div class="tl-node adelanto">🟠</div>
+        <div class="tl-card">
+          <div class="tl-row"><b>Adelanto</b><span class="tl-monto adel">${fmtMoney(a.amount_cents)}</span></div>
+          <div class="tl-sub">${fmtFechaCorta(a.day_key)}${hora ? ` · ${hora}` : ''} · Se aplica en su siguiente cobro · no bajó el saldo de ese día</div>
+          <div class="tl-div"></div>
+          <div class="tl-row"><span class="muted">Forma de pago</span><b>${metodoPagoLabel(a.metodo)}</b></div>
+          <div class="tl-row"><span class="muted">Estado</span><b>${a.estado === 'aplicado' && a.applied_day_key ? `Aplicado el ${fmtFechaCorta(a.applied_day_key)}` : 'Pendiente de aplicar'}</b></div>
+          ${a.descripcion ? `<div class="tl-row"><span class="muted">Descripción</span><span>${esc(a.descripcion)}</span></div>` : ''}
+        </div>
+      </div>`;
+    }
+    if (ev.tipo === 'adelanto-aplicado') {
+      const a = ev.a;
+      return `<div class="tl-item">
+        <div class="tl-node adelanto">✔</div>
+        <div class="tl-card">
+          <div class="tl-row"><b>Adelanto aplicado</b><span class="tl-monto adel">−${fmtMoney(a.amount_cents)}</span></div>
+          <div class="tl-sub">${fmtFechaCorta(a.applied_day_key)} · Se aplicó a su saldo este día (adelanto del ${fmtFechaCorta(a.day_key)})</div>
         </div>
       </div>`;
     }
@@ -2922,6 +3371,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
         <li><b>Visitas de hoy:</b> clientes ya registrados hoy (pagaron, no dieron pago o desembolsaron de nuevo) entre los clientes por visitar de la cartera. El círculo de recaudo usa el mismo porcentaje cobrado.</li>
         <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
         <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y las de las ventas condonadas ese día (esa deuda ya no se debe), y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
+        <li><b>Adelantos:</b> el dinero que un cliente deja pagado por adelantado entra a la caja el día que se registra, pero ese día NO cuenta como recaudo ni en la conciliación (su saldo todavía no baja). Al abrir la siguiente caja de su cartera, el adelanto se aplica a su saldo y ese día cuenta como recuperado «con adelanto» en la conciliación, sin entrar otra vez a la caja.</li>
       </ul>
     </details>`;
   res.send(layout(req, 'Resumen de carteras', `
@@ -2959,6 +3409,7 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
         <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>
         <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
         ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
+        ${s.adelantosCents ? `<div class="dband adel"><span class="dband-ico">🟠</span><span class="dband-txt">Adelantos (entran a caja)</span><b>${fmtMoney(s.adelantosCents)}</b></div>` : ''}
         <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>`;
   // Lo que el «Resumen general» mostraba de esta cartera, calculado para
@@ -2983,7 +3434,7 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
         <li>= Lo esperado: <b>${fmtMoney(s.esperado)}</b></li>
         <li>− No dieron pago: <b>${fmtMoney(s.moraCents)}</b></li>
         <li>− Sin registrar: <b>${fmtMoney(s.sinRegistrarCents)}</b></li>
-        <li>= Se recuperó: <b>${fmtMoney(s.recaudado)}</b></li>
+        <li>= Se recuperó: <b>${fmtMoney(s.recuperado != null ? s.recuperado : s.recaudado)}</b>${s.adelantosAplicadosCents ? ` <span class="muted">(incluye ${fmtMoney(s.adelantosAplicadosCents)} con adelanto)</span>` : ''}</li>
       </ul>
     </div>`;
   res.send(layout(req, `Resumen de cartera — ${portfolio.name}`, `

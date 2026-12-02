@@ -50,6 +50,31 @@ function condonacionesDelDia(portfolioId, dayKey) {
      WHERE cd.portfolio_id = ? AND cd.day_key = ? ORDER BY cd.id ASC`
   ).all(portfolioId, dayKey);
 }
+// Adelantos REGISTRADOS un día (el dinero entró a la caja ese día, aunque
+// no sea recaudo del día): se muestran en su propia sección del Resumen y
+// del Corte y entran al cuadre de caja como ingreso.
+function adelantosDelDia(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT a.*, c.name AS client_name FROM adelantos a JOIN clients c ON c.id = a.client_id
+     WHERE a.portfolio_id = ? AND a.day_key = ? ORDER BY a.id ASC`
+  ).all(portfolioId, dayKey);
+}
+// Adelantos APLICADOS un día (se aplicaron al saldo al abrir la caja de
+// ese día): el cliente queda pagado «con adelanto» y el monto cuenta como
+// recuperado en la conciliación de ESE día, sin generar ingreso nuevo.
+function adelantosAplicadosDelDia(portfolioId, dayKey) {
+  return db.prepare(
+    `SELECT a.*, c.name AS client_name FROM adelantos a JOIN clients c ON c.id = a.client_id
+     WHERE a.portfolio_id = ? AND a.applied_day_key = ? AND a.estado = 'aplicado' ORDER BY a.id ASC`
+  ).all(portfolioId, dayKey);
+}
+// Adelantos aún pendientes de aplicar de la cartera (para la nota naranja
+// de la tarjeta del cliente).
+function adelantosPendientes(portfolioId) {
+  return db.prepare(
+    `SELECT * FROM adelantos WHERE portfolio_id = ? AND estado = 'pendiente' ORDER BY id ASC`
+  ).all(portfolioId);
+}
 function diaCerrado(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
 }
@@ -169,6 +194,38 @@ function statsCartera(portfolio, dayKey) {
   const recaudadoEfectivo = recaudado - recaudadoTransferencia;
   const desembolsado = desembolsos.reduce((s, d) => s + d.monto_cents, 0);
 
+  // ---------- Adelantos (Víctor, 2026-12-02) ----------
+  // Registrados hoy: NO son recaudo del día ni entran a la conciliación,
+  // pero el dinero SÍ entró a la caja de hoy (ver cuadreCaja en app.js).
+  const adelantos = adelantosDelDia(pid, dayKey);
+  const adelantosCents = adelantos.reduce((s, a) => s + a.amount_cents, 0);
+  const adelantosTransferencia = adelantos.filter(a => a.metodo === 'transferencia').reduce((s, a) => s + a.amount_cents, 0);
+  const adelantosEfectivo = adelantosCents - adelantosTransferencia;
+  const pendientes = adelantosPendientes(pid);
+  // Aplicados hoy (al abrir la caja): el cliente queda pagado «con
+  // adelanto» y el monto cuenta como RECUPERADO en la conciliación de hoy
+  // (sin ser ingreso nuevo de caja: entró el día del registro).
+  const aplicados = adelantosAplicadosDelDia(pid, dayKey);
+  const adelantosAplicadosCents = aplicados.reduce((s, a) => s + a.amount_cents, 0);
+  const aplicadoPorCliente = {};
+  for (const a of aplicados) aplicadoPorCliente[a.client_id] = (aplicadoPorCliente[a.client_id] || 0) + a.amount_cents;
+  const pagoPorCliente = {};
+  for (const p of pagos) pagoPorCliente[p.client_id] = (pagoPorCliente[p.client_id] || 0) + p.amount_cents;
+  // Un cliente queda «pagado con adelanto» hoy si lo aplicado (más lo que
+  // haya pagado normal) cubre su cuota, o si la aplicación lo dejó en $0
+  // (terminó ese día por el adelanto, no por una condonación).
+  const cubiertoConAdelanto = (c) => {
+    const ap = aplicadoPorCliente[c.id] || 0;
+    if (!ap) return false;
+    if (ap + (pagoPorCliente[c.id] || 0) >= c.cuota_cents) return true;
+    return c.termino_day_key === dayKey && c.termino_motivo !== 'condonacion';
+  };
+  const pagadosConAdelanto = activosInicio.filter(cubiertoConAdelanto).map(c => c.id);
+  const idsPagadosConAdelanto = new Set(pagadosConAdelanto);
+  // Lo recuperado en la conciliación de hoy: lo recaudado en pagos más lo
+  // aplicado de adelantos (con su anotación «con adelanto»).
+  const recuperado = recaudado + adelantosAplicadosCents;
+
   const sinPago = marcas.filter(m => m.reason === 'sin_pago');
   const moraCents = sinPago.reduce((s, m) => s + m.client_cuota, 0);
 
@@ -202,8 +259,12 @@ function statsCartera(portfolio, dayKey) {
   // Quien quedó condonado por completo hoy tampoco es «sin registrar»:
   // su venta ya se cerró con la condonación (ver condonadosTotalHoy).
   const conCondonadoTotal = new Set(condonadosTotalHoy.map(c => c.id));
-  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id) && !conDesembolso.has(c.id) && !conCondonadoTotal.has(c.id));
-  const sinRegistrarCents = sinRegistrar.reduce((s, c) => s + c.cuota_cents, 0);
+  const sinRegistrar = activosInicio.filter(c => !conPago.has(c.id) && !conMarca.has(c.id) && !conDesembolso.has(c.id) && !conCondonadoTotal.has(c.id) && !idsPagadosConAdelanto.has(c.id));
+  // Quien tuvo un adelanto aplicado PARCIAL hoy (no cubre su cuota) sigue
+  // en «sin registrar», pero solo por lo que le falta de la cuota: así la
+  // conciliación (esperado − mora − sin registrar = recuperado) sigue
+  // cerrando exacta también en ese caso.
+  const sinRegistrarCents = sinRegistrar.reduce((s, c) => s + Math.max(0, c.cuota_cents - (aplicadoPorCliente[c.id] || 0)), 0);
 
   const saldoPorRecaudar = activosAhora.reduce((s, c) => s + c.saldo_cents, 0);
   const capitalPorRecaudar = Math.round(saldoPorRecaudar / 1.44);
@@ -228,6 +289,16 @@ function statsCartera(portfolio, dayKey) {
     marcas,
     condonaciones,
     condonadoCents,
+    adelantos,
+    adelantosCents,
+    adelantosEfectivo,
+    adelantosTransferencia,
+    adelantosPendientes: pendientes,
+    adelantosAplicados: aplicados,
+    adelantosAplicadosCents,
+    aplicadoPorCliente,
+    pagadosConAdelanto,
+    recuperado,
     condonadosHoy: condonadosTotalHoy,
     ajusteCondonaciones,
     sinPago,
@@ -259,11 +330,14 @@ function statsCartera(portfolio, dayKey) {
       visitados: activosInicio.length - sinRegistrar.length,
       terminados: terminados.length,
       terminadosHoy: terminadosHoy.length,
-      pagaron: pagos.length,
+      // «Pagaron» incluye a los pagados con adelanto que no registraron
+      // además un pago normal (esos ya cuentan en pagos.length).
+      pagaron: pagos.length + pagadosConAdelanto.filter(id => !pagoPorCliente[id]).length,
       noDieronPago: sinPago.length,
       sinRegistrar: sinRegistrar.length,
       desembolsaron: desembolsos.length,
       condonadosHoy: condonadosTotalHoy.length,
+      conAdelanto: pagadosConAdelanto.length,
     },
   };
 }
@@ -279,10 +353,11 @@ function resumenGeneral(dayKey) {
     saldoPorRecaudar: 0, capitalPorRecaudar: 0, interesPorRecaudar: 0,
     seIbaARecuperar: 0, ajusteDesembolsos: 0, ajusteCondonaciones: 0, esperado: 0, recaudado: 0,
     desembolsado: 0, moraCents: 0, sinRegistrarCents: 0,
-    conteos: { total: 0, activos: 0, aVisitar: 0, visitados: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0, condonadosHoy: 0 },
+    adelantosCents: 0, adelantosAplicadosCents: 0, recuperado: 0,
+    conteos: { total: 0, activos: 0, aVisitar: 0, visitados: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0, condonadosHoy: 0, conAdelanto: 0 },
   };
   for (const s of porCartera) {
-    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'ajusteCondonaciones', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents']) {
+    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'ajusteCondonaciones', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents', 'adelantosCents', 'adelantosAplicadosCents', 'recuperado']) {
       g[k] += s[k];
     }
     for (const k of Object.keys(g.conteos)) g.conteos[k] += s.conteos[k];
@@ -470,7 +545,8 @@ function resumenAsesor(portfolioId, cierreDay) {
 
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
-  pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia, diaCerrado,
+  pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia,
+  adelantosDelDia, adelantosAplicadosDelDia, adelantosPendientes, diaCerrado,
   cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,

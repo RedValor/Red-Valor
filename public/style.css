@@ -220,6 +220,12 @@ details.card summary { cursor: pointer; }
 .cc-status.condonada { background: #2a7f8f; color: #fff; }
 .cc-leyenda { margin: 8px 0 0; text-align: center; font-size: .85rem; color: var(--muted); }
 .cc-cond-nota { margin-top: 8px; text-align: center; font-size: .88rem; font-weight: 600; color: #2a7f8f; }
+.cc-adelanto-nota { margin-top: 8px; text-align: center; font-size: .88rem; font-weight: 600; color: #c56f00; }
+.cc-status.adelanto { background: #e8862e; color: #fff; }
+.btn.adelanto { background: #e8862e; color: #fff; border-color: #d97a00; }
+.btn.adelanto:hover { background: #d97a00; }
+.adelanto-titulo { color: #c56f00; }
+.dband.adel { background: #fdf0e0; color: #a35b00; }
 /* Barra del modo sin conexión: avisa registros guardados por enviar. */
 .offline-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1200; background: #263238; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: .95rem; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 92vw; text-align: center; cursor: pointer; }
 /* Selector de forma de pago (efectivo / transferencia) en la hoja del cliente. */
@@ -638,6 +644,8 @@ details.card summary { cursor: pointer; }
 .condonar-form { display: block; }
 .tl-node.condonacion { background: #2a7f8f; }
 .tl-monto.cond { color: #2a7f8f; }
+.tl-node.adelanto { background: #e8862e; }
+.tl-monto.adel { color: #d97a00; }
 
 /* ----- Renovaciones: buscador de personas en el alta (2026-12-01) ----- */
 .renovacion-box { background: #eef4fb; border: 1px solid #c9d9ee; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
@@ -738,7 +746,7 @@ details.card summary { cursor: pointer; }
    sombra, un renglón por cartera y ✓ en la actual); al tocar otra se va
    a ella y queda como su última cartera. Tocar fuera la cierra. */
 .cartera-switch { position: relative; margin: 10px 0 6px; }
-.cartera-switch-btn { background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; text-align: left; display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%; }
+.cartera-switch-btn { background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; text-align: left; display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .cartera-switch-nombre { font-size: 1.45rem; font-weight: 700; color: var(--navy); }
 .cartera-switch-flecha { color: var(--muted); font-size: 1.05rem; transition: transform .15s ease; }
 .cartera-switch.abierto .cartera-switch-flecha { transform: rotate(180deg); }

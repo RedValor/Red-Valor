@@ -41,13 +41,15 @@ function header(doc, titulo) {
   doc.y = 108;
   doc.fillColor('#111');
 }
-function seccion(doc, titulo) {
+function seccion(doc, titulo, color = NAVY) {
   doc.moveDown(0.6);
-  doc.font('Helvetica-Bold').fontSize(12.5).fillColor(NAVY).text(titulo);
-  doc.moveTo(48, doc.y + 2).lineTo(doc.page.width - 48, doc.y + 2).strokeColor(NAVY2).lineWidth(1).stroke();
+  doc.font('Helvetica-Bold').fontSize(12.5).fillColor(color).text(titulo);
+  doc.moveTo(48, doc.y + 2).lineTo(doc.page.width - 48, doc.y + 2).strokeColor(color).lineWidth(1).stroke();
   doc.moveDown(0.35);
   doc.fillColor('#111').font('Helvetica').fontSize(11);
 }
+// Naranja de los adelantos (el mismo tono de la app).
+const NARANJA = '#d97a00';
 function fila(doc, izquierda, derecha) {
   const y = doc.y;
   doc.font('Helvetica').fontSize(11).fillColor('#111')
@@ -145,6 +147,27 @@ function cortePDF({ portfolioName, dayKey, stats }) {
     nota(doc, 'No es dinero en caja: no suma a lo recaudado ni al saldo de caja.');
   }
 
+  if (stats.adelantos && stats.adelantos.length) {
+    // Apartado propio de los adelantos del día: no son recaudo de este
+    // día (se aplican en el siguiente cobro del cliente), pero el dinero
+    // sí entró a la caja de hoy y lleva su renglón en los totales.
+    seccion(doc, `Adelantos (${stats.adelantos.length})`, NARANJA);
+    for (const a of stats.adelantos) {
+      fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, fmtMoney(a.amount_cents));
+    }
+    fila(doc, 'Total de adelantos', fmtMoney(stats.adelantosCents || 0));
+    nota(doc, 'No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente.');
+  }
+
+  if (stats.adelantosAplicados && stats.adelantosAplicados.length) {
+    seccion(doc, `Pagados con adelanto (${stats.adelantosAplicados.length})`, NARANJA);
+    for (const a of stats.adelantosAplicados) {
+      fila(doc, a.client_name, fmtMoney(a.amount_cents));
+    }
+    fila(doc, 'Total aplicado', fmtMoney(stats.adelantosAplicadosCents || 0));
+    nota(doc, 'Este dinero entró a la caja el día en que se registró el adelanto; hoy solo se aplicó al saldo.');
+  }
+
   if (stats.cuadre && stats.cuadre.manuales.length) {
     seccion(doc, `Movimientos adicionales (${stats.cuadre.manuales.length})`);
     for (const m of stats.cuadre.manuales) {
@@ -157,9 +180,14 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   fila(doc, 'En efectivo', fmtMoney(stats.recaudadoEfectivo || 0));
   fila(doc, 'Por transferencia', fmtMoney(stats.recaudadoTransferencia || 0));
   fila(doc, 'Efectivo en mano (efectivo − desembolsos)', fmtMoney((stats.recaudadoEfectivo || 0) - stats.desembolsado));
+  if (stats.adelantosCents) {
+    fila(doc, 'Adelantos del día (entran a caja; no son recaudo)', fmtMoney(stats.adelantosCents));
+    fila(doc, 'Adelantos en efectivo', fmtMoney(stats.adelantosEfectivo || 0));
+    fila(doc, 'Adelantos por transferencia', fmtMoney(stats.adelantosTransferencia || 0));
+  }
   fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
   if (stats.cuadre) {
-    fila(doc, 'Ingresos totales (pagos + otros ingresos)', fmtMoney(stats.cuadre.ingresos));
+    fila(doc, 'Ingresos totales (pagos + adelantos + otros ingresos)', fmtMoney(stats.cuadre.ingresos));
     fila(doc, 'Egresos totales (desembolsos + otros egresos)', fmtMoney(stats.cuadre.egresos));
     fila(doc, 'Saldo de caja del día', fmtMoney(stats.cuadre.saldo));
   }
@@ -238,6 +266,24 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
   for (const cd of (stats.condonaciones || [])) {
     fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
   }
+
+  seccion(doc, `Adelantos de hoy (${stats.adelantos ? stats.adelantos.length : 0})`, NARANJA);
+  if (!stats.adelantos || !stats.adelantos.length) nota(doc, 'Ninguno.');
+  for (const a of (stats.adelantos || [])) {
+    fila(doc, a.descripcion ? `${a.client_name} · ${a.descripcion}` : a.client_name, fmtMoney(a.amount_cents));
+  }
+  if (stats.adelantos && stats.adelantos.length) {
+    fila(doc, 'Total de adelantos', fmtMoney(stats.adelantosCents || 0));
+    nota(doc, 'No cuentan en el recaudo de este día; se aplican en el siguiente cobro del cliente.');
+  }
+
+  if (stats.adelantosAplicados && stats.adelantosAplicados.length) {
+    seccion(doc, `Pagaron con adelanto (${stats.adelantosAplicados.length})`, NARANJA);
+    for (const a of stats.adelantosAplicados) {
+      fila(doc, a.client_name, fmtMoney(a.amount_cents));
+    }
+    nota(doc, 'Este dinero entró a la caja el día del adelanto; hoy solo se aplicó al saldo.');
+  }
   return toBuffer(doc);
 }
 
@@ -253,7 +299,7 @@ function semaforoEstado(faltas) {
   if (faltas === 1) return { color: '#e6a700', label: 'En observación', detalle: '1 falta en los últimos 30 días.' };
   return { color: '#c62828', label: 'Requiere atención', detalle: `${faltas} faltas en los últimos 30 días.` };
 }
-function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [], totalPagado, totalCondonado = 0, faltas30, fechaEmision }) {
+function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [], adelantos = [], totalPagado, totalCondonado = 0, faltas30, fechaEmision }) {
   const doc = makeDoc();
   const ancho = doc.page.width - 96;
   header(doc, 'Estado de cuenta');
@@ -340,15 +386,24 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   for (const cd of condonaciones) {
     eventos.push({ fecha: cd.day_key, concepto: 'Deuda condonada', monto: -cd.amount_cents, orden: 2, descripcion: cd.descripcion || null, notaLabel: 'Motivo' });
   }
+  for (const a of adelantos) {
+    // El adelanto se anota el día del registro (en naranja, sin bajar el
+    // saldo) y otra vez el día en que se aplica (ahí sí baja el saldo).
+    eventos.push({ fecha: a.day_key, concepto: 'Adelanto (se aplica en su siguiente cobro)', monto: a.amount_cents, orden: 3, naranja: true, descripcion: a.descripcion || null, notaLabel: 'Nota' });
+    if (a.estado === 'aplicado' && a.applied_day_key) {
+      eventos.push({ fecha: a.applied_day_key, concepto: 'Adelanto aplicado', monto: -a.amount_cents, orden: 3, naranja: true });
+    }
+  }
   eventos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));
   if (!eventos.length) nota(doc, 'Sin pagos ni marcas registrados en la aplicación.');
   for (const ev of eventos) {
     if (doc.y > doc.page.height - 90) doc.addPage();
     const yFila = doc.y;
     const esNoPago = ev.concepto === 'No dio pago';
-    doc.font('Helvetica').fontSize(11).fillColor(esNoPago ? '#c62828' : '#111')
+    const colorEv = ev.naranja ? NARANJA : esNoPago ? '#c62828' : '#111';
+    doc.font('Helvetica').fontSize(11).fillColor(colorEv)
       .text(`${fmtFechaCorta(ev.fecha)} · ${ev.concepto}`, 48, yFila, { width: ancho - 130 });
-    doc.font('Helvetica-Bold').fillColor(esNoPago ? '#c62828' : '#111')
+    doc.font('Helvetica-Bold').fillColor(colorEv)
       .text(ev.monto !== null ? (ev.monto < 0 ? '−' + fmtMoney(-ev.monto) : fmtMoney(ev.monto)) : '—', doc.page.width - 168, yFila, { width: 120, align: 'right' });
     doc.y = yFila + 17;
     if (ev.descripcion) {

@@ -291,6 +291,40 @@ CREATE INDEX IF NOT EXISTS idx_condonaciones_client ON condonaciones (client_id)
   if (!ccols.includes('termino_motivo')) db.exec('ALTER TABLE clients ADD COLUMN termino_motivo TEXT');
 }
 
+// Adelantos (Víctor, 2026-12-02): dinero que el cliente deja pagado HOY
+// pero que NO es pago del día: al registrarlo el saldo y las cuotas NO se
+// mueven y no cuenta en el recaudo ni en la conciliación de ese día; el
+// dinero SÍ entra a la caja del día como ingreso (para que el cuadre
+// cierre al peso). El adelanto queda «pendiente» y se APLICA al abrir la
+// siguiente caja de la cartera cuyo day_key sea POSTERIOR al día de
+// registro: ahí el saldo baja con las mismas reglas de un pago y el
+// cliente queda pagado ese día «con adelanto». Cada renglón guarda el
+// saldo y las cuotas de ANTES de aplicarlo, para poder revertir la
+// aplicación exacta (igual que los pagos y las condonaciones).
+db.exec(`
+CREATE TABLE IF NOT EXISTS adelantos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  metodo TEXT,
+  descripcion TEXT,
+  user_id INTEGER,
+  lat REAL,
+  lng REAL,
+  estado TEXT NOT NULL DEFAULT 'pendiente',
+  applied_day_key TEXT,
+  saldo_antes_aplicar_cents INTEGER,
+  cuotas_antes_aplicar REAL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_adelantos_day ON adelantos (portfolio_id, day_key);
+CREATE INDEX IF NOT EXISTS idx_adelantos_client ON adelantos (client_id);
+CREATE INDEX IF NOT EXISTS idx_adelantos_estado ON adelantos (portfolio_id, estado);
+CREATE INDEX IF NOT EXISTS idx_adelantos_aplicados ON adelantos (portfolio_id, applied_day_key);
+`);
+
 // Mora semanal por cartera (para el «Resumen de ayer» del asesor): al
 // guardarse el corte de una semana se guarda también su % de mora (regla
 // del semáforo, por saldo) y sus conteos, para poder comparar semanas y

@@ -741,6 +741,17 @@
     encabezadoHojaNormal();
     sheetEl.scrollTop = 0;
   }
+  function hojaAdelantoForm() {
+    var body = document.getElementById('sheet-body');
+    return body ? body.querySelector('.adelanto-form') : null;
+  }
+  function entrarVistaAdelanto() {
+    var form = hojaAdelantoForm();
+    if (!form || !sheetEl) return;
+    mostrarVistaHoja('adelanto');
+    encabezadoHojaPantalla('Nuevo adelanto');
+    pintarGpsEstado(form);
+  }
   function hojaCondonarForm() {
     var body = document.getElementById('sheet-body');
     return body ? body.querySelector('.condonar-form') : null;
@@ -783,6 +794,13 @@
       if (btnC) btnC.click();
       return;
     }
+    if (vistaHoja === 'adelanto') {
+      var formA2 = hojaAdelantoForm();
+      if (!formA2) return;
+      var btnA = formA2.querySelector('.adelanto-guardar');
+      if (btnA) btnA.click();
+      return;
+    }
     var form = hojaPagoForm();
     if (!form) return;
     var btn = form.querySelector('.pago-guardar');
@@ -791,6 +809,7 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('.abrir-pago')) { entrarVistaPago(); return; }
+    if (e.target.closest('.abrir-adelanto')) { entrarVistaAdelanto(); return; }
     if (e.target.closest('.abrir-mas')) { entrarVistaMas(); return; }
     if (e.target.closest('.abrir-info')) { entrarVistaInfo(); return; }
     if (e.target.closest('.abrir-condonar')) { entrarVistaCondonar(); return; }
@@ -929,6 +948,7 @@
       efectivo: st.recaudadoEfectivo,
       transferencia: st.recaudadoTransferencia,
       desembolsado: st.desembolsado,
+      adelantos: st.adelantosCents,
       ingman: st.ingMan,
       egrman: st.egrMan,
       saldo: st.saldoCaja
@@ -1007,6 +1027,61 @@
         // Sin conexión (o el servidor no respondió): el pago se guarda en el
         // celular y se envía solo cuando vuelva el internet.
         guardarPagoOffline(form, datos, card);
+        botones.forEach(function (b) { b.disabled = false; });
+      });
+  });
+
+  // ---------- Registrar adelanto sin recargar la página ----------
+  // El adelanto es dinero que entra hoy a la caja pero NO es pago del
+  // día: el saldo del cliente no se mueve hasta que se aplica, al abrir
+  // la siguiente caja de la cartera. El envío en vivo y el modo sin
+  // conexión funcionan igual que con los pagos.
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.classList || !form.classList.contains('adelanto-form')) return;
+    e.preventDefault();
+    var card = form.closest('.client-card');
+    if (!card && form.getAttribute('data-cliente')) {
+      card = document.querySelector('.client-card[data-client-id="' + form.getAttribute('data-cliente') + '"]');
+    }
+    var latInput = form.querySelector('.pago-lat');
+    var lngInput = form.querySelector('.pago-lng');
+    if (latInput && lngInput) {
+      if (geoCache) { latInput.value = geoCache.lat; lngInput.value = geoCache.lng; }
+      if (!geoCache || Date.now() - geoCache.t > 5 * 60 * 1000) pedirUbicacion();
+    }
+    var datos = new URLSearchParams(new FormData(form));
+    datos.set('ajax', '1');
+    var botones = form.querySelectorAll('button');
+    botones.forEach(function (b) { b.disabled = true; });
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: datos.toString(),
+    })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Respuesta inesperada del servidor.' }; }); })
+      .then(function (data) {
+        if (!data.ok) {
+          toast(data.error || 'No se pudo registrar el adelanto.', true);
+          botones.forEach(function (b) { b.disabled = false; });
+          return;
+        }
+        if (card && data.cardHtml) {
+          var tmp = document.createElement('div');
+          tmp.innerHTML = data.cardHtml;
+          var nueva = tmp.firstElementChild;
+          nueva.classList.add('flash-once');
+          card.replaceWith(nueva);
+          refrescarListaClientes();
+          cerrarHojaCliente();
+        }
+        if (data.stats) actualizarTotales(data.stats);
+        toast('✔ ' + (data.msg || '¡Adelanto registrado!'));
+        mostrarAnimacion('pago');
+        intentarSync();
+      })
+      .catch(function () {
+        guardarAdelantoOffline(form, datos, card);
         botones.forEach(function (b) { b.disabled = false; });
       });
   });
@@ -1092,6 +1167,26 @@
     refrescarListaClientes();
     mostrarAnimacion('guardado');
     toast('📴 Sin conexión: el pago quedó guardado en tu celular y se enviará solo al volver el internet.');
+  }
+  // El adelanto guardado sin conexión viaja en la misma cola, con las
+  // mismas reglas (id único; si al sincronizar la caja ya cerró, el
+  // servidor lo rechaza con el aviso de siempre). Como el adelanto NO
+  // marca al cliente pagado hoy, la tarjeta no cambia de estado: solo se
+  // avisa con el toast y la barra de pendientes.
+  function guardarAdelantoOffline(form, datos, card) {
+    encolar({
+      tipo: 'adelanto',
+      clientId: Number(form.getAttribute('data-cliente') || (card && card.getAttribute('data-client-id')) || 0),
+      clientName: nombreDeTarjeta(card),
+      montoCents: Math.round(parseFloat(datos.get('monto') || '0') * 100) || null,
+      metodo: datos.get('metodo') === 'transferencia' ? 'transferencia' : 'efectivo',
+      descripcion: (datos.get('descripcion') || '').trim().slice(0, 200) || null,
+      lat: parseFloat(datos.get('lat')) || null,
+      lng: parseFloat(datos.get('lng')) || null,
+    });
+    cerrarHojaCliente();
+    mostrarAnimacion('guardado');
+    toast('📴 Sin conexión: el adelanto quedó guardado en tu celular y se enviará solo al volver el internet.');
   }
 
   // Barra inferior: avisa si no hay conexión, cuántos registros faltan por
@@ -1307,24 +1402,13 @@
   });
 
   // ---------- Selector flotante de cartera (página de Ventas) ----------
-  var csWrap = document.getElementById('cartera-switch');
-  var csBtn = document.getElementById('cartera-switch-btn');
-  var csLista = document.getElementById('cartera-switch-lista');
-  function ponerSwitch(abrir) {
-    if (!csLista || !csBtn) return;
-    csLista.hidden = !abrir;
-    csBtn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
-    if (csWrap) csWrap.classList.toggle('abierto', abrir);
-  }
-  if (csBtn && csLista) {
-    csBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      ponerSwitch(csLista.hidden);
-    });
-    csLista.addEventListener('click', function (e) { e.stopPropagation(); });
-    document.addEventListener('click', function () { ponerSwitch(false); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ponerSwitch(false); });
-  }
+  // Su enlace ya NO vive aquí: va en un script en línea de la propia
+  // página de la cartera (ver src/app.js). Las páginas se sirven
+  // red-primero (siempre frescas), pero este archivo viaja en el caché
+  // del service worker y una versión vieja dejaba el botón sin enlace en
+  // el iPhone (los toques solo hacían zoom). El script en línea se enlaza
+  // antes que este archivo y con stopImmediatePropagation, así que el
+  // selector abre siempre, con cualquier app.js en caché.
 
   // ---------- Foto del cliente: reducir la imagen antes de subirla ----------
   // La foto viaja como data URI (JPEG de máximo 480px) en un campo oculto,

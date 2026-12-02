@@ -396,6 +396,14 @@ body.drawer-open { overflow: hidden; }
 .dband.total .dband-txt { font-weight: 800; font-size: 1rem; }
 .dband.total b { font-size: 1.18rem; }
 .dband.total.neg { background: #fdeeee; border-color: #d3837d; color: #a02c22; }
+.drawer-sub { margin-top: 8px; }
+.dmov-list { display: flex; flex-direction: column; }
+.dmov-row { display: flex; align-items: baseline; gap: 6px; padding: 2px 10px; font-size: .82rem; color: var(--muted); }
+.dmov-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmov-hora { white-space: nowrap; }
+.dmov-monto { white-space: nowrap; font-weight: 700; }
+.dmov-row.ing .dmov-monto { color: #14663a; }
+.dmov-row.egr .dmov-monto { color: #a02c22; }
 /* Panel «Resumen de carteras» (control de cajas, solo cuenta maestra) */
 .rc-card h2 { margin: 0; font-size: 1.15rem; }
 .rc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }

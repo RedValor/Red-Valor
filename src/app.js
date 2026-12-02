@@ -96,12 +96,14 @@ function drawerHtml(req) {
       </div>
       <div class="drawer-dinero">
         <span class="drawer-label">DINERO DEL DÍA</span>
-        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudado hoy</span><b data-dinero="recaudado" data-current-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudo del día</span><b data-dinero="recaudado" data-current-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
         <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b data-dinero="efectivo" data-current-cents="${s.recaudadoEfectivo}">${fmtMoney(s.recaudadoEfectivo)}</b></div>
         <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b data-dinero="transferencia" data-current-cents="${s.recaudadoTransferencia}">${fmtMoney(s.recaudadoTransferencia)}</b></div>
-        ${cuadre.ingMan ? `<div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Otros ingresos</span><b data-dinero="ingman" data-current-cents="${cuadre.ingMan}">${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
         <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado hoy</span><b data-dinero="desembolsado" data-current-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
-        ${cuadre.egrMan ? `<div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Otros egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
+        <span class="drawer-label drawer-sub">MOVIMIENTOS</span>
+        <div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Ingresos</span><b data-dinero="ingman" data-current-cents="${cuadre.ingMan}">${fmtMoney(cuadre.ingMan)}</b></div>
+        <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>
+        <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
         ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
         <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>
       </div>
@@ -1347,6 +1349,7 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
         recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
         recaudadoEfectivo: s.recaudadoEfectivo, recaudadoTransferencia: s.recaudadoTransferencia,
         saldoCaja: cuadrePago.saldo, ingMan: cuadrePago.ingMan, egrMan: cuadrePago.egrMan,
+        movimientosHtml: movManualesListaHtml(cuadrePago),
         // El saldo total por recaudar de la cartera solo viaja a la cuenta maestra.
         ...(req.user.role === 'admin' ? { saldoPorRecaudar: s.saldoPorRecaudar } : {}),
         pctCobrado: s.pctCobrado, cerrado: s.cerrado,
@@ -1663,6 +1666,18 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
 // y el siguiente día de corte empieza de cero.
 function movimientosDelDia(portfolioId, dayKey) {
   return db.prepare('SELECT * FROM movimientos WHERE portfolio_id = ? AND day_key = ? ORDER BY id ASC').all(portfolioId, dayKey);
+}
+// Lista chica de los movimientos capturados a mano, para el sub-apartado
+// «MOVIMIENTOS» del bloque de caja (menú lateral y detalle del panel
+// «Resumen de carteras»): un renglón por movimiento con descripción, hora
+// y monto con signo, para ver de un vistazo qué entró y qué salió a mano.
+function movManualesListaHtml(cuadre) {
+  if (!cuadre || !cuadre.manuales || !cuadre.manuales.length) return '';
+  return cuadre.manuales.map(m => {
+    const ing = m.tipo === 'ingreso';
+    const hora = m.created_at ? fmtHora(m.created_at) : '';
+    return `<div class="dmov-row ${ing ? 'ing' : 'egr'}"><span class="dmov-desc">${esc(m.descripcion)}</span>${hora ? `<span class="dmov-hora">${esc(hora)}</span>` : ''}<b class="dmov-monto">${ing ? '+' : '−'}${fmtMoney(m.monto_cents)}</b></div>`;
+  }).join('');
 }
 function cuadreCaja(portfolioId, dayKey, s) {
   const manuales = movimientosDelDia(portfolioId, dayKey);
@@ -2582,12 +2597,14 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     : (s.cierre ? `${fmtFechaHora(s.cierre.closed_at)}${s.cierre.usuario ? ` · por ${esc(s.cierre.usuario)}` : ''}` : null);
   const bandasTotales = `
       <div class="rc-dinero">
-        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudado</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudo del día</span><b>${fmtMoney(s.recaudado)}</b></div>
         <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
         <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
-        ${cuadre.ingMan ? `<div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
         <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado</span><b>${fmtMoney(s.desembolsado)}</b></div>
-        ${cuadre.egrMan ? `<div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Otros egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
+        <span class="drawer-label drawer-sub">MOVIMIENTOS</span>
+        <div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>
+        <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>
+        <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
         ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
         <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>`;
@@ -2608,7 +2625,7 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><button class="btn danger big" type="submit">🔴 Cerrar</button></form>`
       : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<button class="btn primary big" type="submit">🟢 Abrir caja</button></form>`}
     <div class="rc-bandas">
-      <div class="rc-banda verde"><span>RECAUDO</span><b>${fmtMoney(s.recaudado)}</b></div>
+      <div class="rc-banda verde"><span>RECAUDO DEL DÍA</span><b>${fmtMoney(s.recaudado)}</b></div>
       <div class="rc-banda roja"><span>DESEMBOLSOS</span><b>${fmtMoney(s.desembolsado)}</b></div>
       <div class="rc-banda total${cuadre.saldo < 0 ? ' neg' : ''}"><span>TOTAL CAJA</span><b>${fmtMoney(cuadre.saldo)}</b></div>
     </div>

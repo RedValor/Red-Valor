@@ -864,6 +864,13 @@
     // La banda del total cambia de color si el saldo de caja queda negativo.
     var bandaTotal = document.querySelector('.dband.total');
     if (bandaTotal && typeof st.saldoCaja === 'number') bandaTotal.classList.toggle('neg', st.saldoCaja < 0);
+    // Lista del sub-apartado «MOVIMIENTOS»: el servidor manda el HTML ya
+    // renderizado de los movimientos manuales del día y se re-pinta tal
+    // cual, sin recargar (las bandas de Ingresos/Egresos ya se animaron
+    // arriba con ingman/egrman).
+    if (typeof st.movimientosHtml === 'string') {
+      document.querySelectorAll('[data-mov-lista]').forEach(function (el) { el.innerHTML = st.movimientosHtml; });
+    }
   }
 
   document.addEventListener('submit', function (e) {

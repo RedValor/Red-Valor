@@ -423,7 +423,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   // de hoy (un redesembolso es de un cliente ya registrado: su created_at no
   // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
   // de «Desembolsos de hoy» salió de la página).
-  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === day || desembolsoHoy ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
+  return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === day || desembolsoHoy ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-adelanto="${pagadoConAdelanto ? '1' : '0'}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
@@ -911,6 +911,10 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   // lista visible, igual que el reconteo del navegador (data-cond).
   const idsLista = new Set(listaClientes.map(c => c.id));
   const nCondonaciones = new Set(s.condonaciones.filter(cd => idsLista.has(cd.client_id)).map(cd => cd.client_id)).size;
+  // Conteo del filtro «Adelantos»: clientes de la lista cubiertos por
+  // adelanto hoy (su marca se registró hoy y hoy no pagan). Mismo
+  // criterio que el data-adelanto de las tarjetas y su reconteo.
+  const nAdelantos = listaClientes.filter(c => idsPagaronAdelanto.has(c.id)).length;
   // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra.
   // «Nueva Venta» (Víctor, 2026-12-02): el botón flotante «+» abre la
   // pantalla completa estilo la app de referencia, que REEMPLAZA al
@@ -1061,6 +1065,7 @@ ${agregarClienteHtml}
         <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
         <button type="button" class="fchip nuevo" data-filter="nuevos">Nuevos <b data-count="nuevos">${nNuevos}</b></button>
         <button type="button" class="fchip cond" data-filter="condonaciones">Condonaciones <b data-count="condonaciones">${nCondonaciones}</b></button>
+        <button type="button" class="fchip adelanto" data-filter="adelantos">Adelantos <b data-count="adelantos">${nAdelantos}</b></button>
         <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
       </div>
     </div>

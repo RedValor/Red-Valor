@@ -342,6 +342,8 @@ details.card summary { cursor: pointer; }
 .fchip.nuevo.active { background: var(--ok); border-color: var(--ok); color: #fff; }
 .fchip.cond { color: #2a7f8f; }
 .fchip.cond.active { background: #2a7f8f; border-color: #2a7f8f; color: #fff; }
+.fchip.adelanto { color: #c56f00; }
+.fchip.adelanto.active { background: #e8862e; border-color: #e8862e; color: #fff; }
 /* Movimientos de caja: renglones de ingresos (+) y egresos (−) con el
    saldo acumulado a la derecha. */
 .mov-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border, #dde4ec); }

@@ -195,6 +195,13 @@ CREATE TABLE IF NOT EXISTS sync_ops (
 {
   const pcols = db.prepare('PRAGMA table_info(payments)').all().map(r => r.name);
   if (!pcols.includes('metodo')) db.exec('ALTER TABLE payments ADD COLUMN metodo TEXT');
+  // Aplicación inmediata del pago (2026-12-01): el saldo y las cuotas del
+  // cliente se actualizan al registrar el pago, y cada pago guarda el saldo
+  // y las cuotas de ANTES para poder revertirlo exacto si se quita el mismo
+  // día. Los pagos anteriores quedan en NULL: ya se aplicaron al cerrar su
+  // día (o están pendientes de su cierre, como antes).
+  if (!pcols.includes('saldo_antes_cents')) db.exec('ALTER TABLE payments ADD COLUMN saldo_antes_cents INTEGER');
+  if (!pcols.includes('cuotas_antes')) db.exec('ALTER TABLE payments ADD COLUMN cuotas_antes REAL');
 }
 
 // Notificaciones push: las claves VAPID del servidor (se generan una sola

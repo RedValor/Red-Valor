@@ -822,6 +822,27 @@ app.post('/cliente/:id/eliminar', auth.requireLogin, (req, res) => {
   res.redirect(back(destino, { msg: 'Cliente eliminado.' }));
 });
 
+// Aplica un pago al saldo del cliente EN EL MOMENTO del registro (Víctor lo
+// pidió el 2026-12-01 para que no haya confusiones con los clientes: antes
+// el saldo bajaba hasta que se cerraba el día). Devuelve el saldo y las
+// cuotas de ANTES del pago, que se guardan en el renglón del pago para
+// poder revertirlo exacto si el pago se quita el mismo día. Las reglas son
+// las mismas que aplicaba el cierre del día: el saldo baja por el monto
+// (sin pasar de $0), las cuotas bajan 1 solo si el pago cubre la cuota
+// completa, y si el saldo llega a $0 el cliente termina ese día.
+function aplicarPagoAlCliente(c, amount, dayKey) {
+  const saldoAntes = c.saldo_cents;
+  const cuotasAntes = c.cuotas_restantes;
+  let saldo = Math.max(0, saldoAntes - amount);
+  let cuotas = cuotasAntes;
+  if (amount >= c.cuota_cents) cuotas = Math.max(0, cuotas - 1);
+  let termino = c.termino_day_key;
+  if (saldo === 0) { cuotas = 0; termino = dayKey; }
+  db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ? WHERE id = ?')
+    .run(saldo, cuotas, termino, c.id);
+  return { saldoAntes, cuotasAntes };
+}
+
 app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
@@ -837,8 +858,14 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   if (!amount || amount <= 0) return fail('Escribe el monto del pago o usa Cuota completa.');
   const coords = coordsDe(req);
   const metodo = req.body.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
-  const info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo) VALUES (?, ?, ?, ?, 0, ?, ?, ?)')
-    .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo);
+  // El pago se aplica al saldo del cliente en este momento (applied = 1) y
+  // guarda el saldo/cuotas anteriores para poder revertirlo si se quita.
+  let info;
+  db.tx(() => {
+    const antes = aplicarPagoAlCliente(c, amount, day);
+    info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)')
+      .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes);
+  });
   logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Aviso push a la cuenta maestra: Víctor sigue en vivo los pagos que
   // registran los asesores (sin bloquear la respuesta).
@@ -873,11 +900,34 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(Number(req.params.id));
   if (!p) return res.status(404).send('Pago no encontrado');
   if (!auth.canAccessPortfolio(req.user, p.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
-  if (p.applied) return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Ese pago ya se aplicó al cerrar el día; no se puede quitar.' }));
-  db.prepare('DELETE FROM payments WHERE id = ?').run(p.id);
   const cliPago = db.prepare('SELECT name FROM clients WHERE id = ?').get(p.client_id);
-  logActividad(req.user, 'Pago eliminado', `${cliPago ? cliPago.name : 'Cliente'}: ${fmtMoney(p.amount_cents)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
-  res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado.' }));
+  const nombreCli = cliPago ? cliPago.name : 'Cliente';
+  if (p.saldo_antes_cents == null) {
+    // Pago de antes de la aplicación inmediata (o del historial importado):
+    // si ya se aplicó al cerrar su día no se puede quitar; si quedó
+    // pendiente de su cierre, se quita sin tocar el saldo (nunca se aplicó).
+    if (p.applied) return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Ese pago ya se aplicó al cerrar el día; no se puede quitar.' }));
+    db.prepare('DELETE FROM payments WHERE id = ?').run(p.id);
+    logActividad(req.user, 'Pago eliminado', `${nombreCli}: ${fmtMoney(p.amount_cents)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
+    return res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado.' }));
+  }
+  // Pago nuevo: ya se aplicó al saldo en el momento del registro. Solo se
+  // puede quitar el mismo día, con el día abierto, y revirtiendo su efecto.
+  const day = todayKey();
+  if (p.day_key !== day || stats.diaCerrado(p.portfolio_id, day)) {
+    return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Ese pago ya quedó en un corte cerrado; no se puede quitar.' }));
+  }
+  // Los pagos se quitan del más reciente al más antiguo: si este cliente
+  // tiene un pago posterior, primero hay que quitar ese.
+  const posterior = db.prepare('SELECT 1 AS ok FROM payments WHERE client_id = ? AND id > ?').get(p.client_id, p.id);
+  if (posterior) return res.redirect(back(`/cartera/${p.portfolio_id}`, { err: 'Este cliente tiene un pago más reciente; quita primero ese.' }));
+  db.tx(() => {
+    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = NULL WHERE id = ?')
+      .run(p.saldo_antes_cents, p.cuotas_antes, p.client_id);
+    db.prepare('DELETE FROM payments WHERE id = ?').run(p.id);
+  });
+  logActividad(req.user, 'Pago eliminado', `${nombreCli}: ${fmtMoney(p.amount_cents)} (saldo revertido)`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
+  res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado y saldo actualizado.' }));
 });
 
 app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
@@ -977,8 +1027,9 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
         const createdAt = fecha.toISOString().slice(0, 19).replace('T', ' ');
         const metodoSync = op.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
         db.tx(() => {
-          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)')
-            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync);
+          const antes = aplicarPagoAlCliente(c, amount, dayKey);
+          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo, saldo_antes_cents, cuotas_antes) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
+            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync, antes.saldoAntes, antes.cuotasAntes);
           db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, dayKey);
           marcarAplicada();
         });
@@ -1072,7 +1123,7 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   logActividad(req.user, 'Cerró el día', `${portfolio.name}: se aplicaron ${pendientes.length} pagos`, { portfolioId: portfolio.id });
   // Aviso push a la cuenta maestra (sin bloquear la respuesta).
   push.avisarCierreDia({ portfolio, s, usuarioQueCerro: req.user }).catch(() => {});
-  res.redirect(back(`/cartera/${portfolio.id}/corte`, { msg: `Día cerrado: se aplicaron ${pendientes.length} pagos.` }));
+  res.redirect(back(`/cartera/${portfolio.id}/corte`, { msg: pendientes.length ? `Día cerrado: se aplicaron ${pendientes.length} pagos que estaban pendientes.` : 'Día cerrado.' }));
 });
 
 // ================= Movimientos de caja (cuadre por cartera) =================

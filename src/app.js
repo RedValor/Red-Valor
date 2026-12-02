@@ -137,12 +137,12 @@ function drawerHtml(req) {
       <a href="/">Carteras</a>
       ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
       <a href="/cartera/${d.portfolio.id}">🛒 Ventas</a>
+      <a href="/cartera/${d.portfolio.id}/directorio">👤 Clientes</a>
       <a href="/cartera/${d.portfolio.id}/resumen">📋 Resumen del día</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
       <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
-      <a href="/cartera/${d.portfolio.id}/directorio">Clientes</a>
       <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
       ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}

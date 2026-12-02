@@ -74,12 +74,14 @@ function drawerHtml(req) {
         <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
         <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
         <div class="drow ok"><span>+ Recaudado hoy</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="drow"><span>Esperado hoy</span><b>${fmtMoney(s.esperado)}</b></div>
         <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
         <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
         <div class="drow out"><span>− Desembolsado hoy</span><b>${fmtMoney(s.desembolsado)}</b></div>
         ${cuadre.ingMan ? `<div class="drow ok"><span>+ Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
         ${cuadre.egrMan ? `<div class="drow out"><span>− Otros egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
-        <div class="drow mora"><span>Mora de la cartera</span><b>${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)}</b></div>
+        <div class="drow mora"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}% · ${fmtMoney(s.moraSaldoCents)} · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'}` : 'Sin mora'}</b></div>
+        ${user.role === 'admin' ? `<div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
         <div class="drow total"><span>Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>
       <div class="progress mini drawer-progress"><div class="fill" style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
@@ -535,6 +537,7 @@ function bloqueAvanceHtml(s) {
   return `<div class="card day-progress" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
       <div class="dp-top"><span class="dp-label">Avance del día</span><b class="dp-pct" data-pct>${pct.toFixed(0)}%</b></div>
       <div class="progress big"><div class="fill" data-fill style="width:0%"></div></div>
+      <p class="dp-linea">Recaudado <b data-avance-recaudado>${fmtMoney(s.recaudado)}</b> de <b data-avance-esperado>${fmtMoney(s.esperado)}</b> esperado</p>
       <p class="motivador" data-motivador></p>
     </div>
     ${(!s.cerrado && s.esperado > 0 && s.recaudado >= s.esperado) ? '<div class="celebra" data-celebrar>🎉 <b>¡Meta del día cumplida!</b> Se cobró todo lo esperado de hoy.</div>' : ''}`;
@@ -763,13 +766,6 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <p><a href="/">← Carteras</a></p>
     <h1>${esc(portfolio.name)}</h1>
     <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
-    <div class="grid stats-grid">
-      <div class="card stat"><span>Recaudado hoy</span><b data-stat="recaudado" data-count-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
-      <div class="card stat"><span>Esperado hoy</span><b data-stat="esperado" data-count-cents="${s.esperado}">${fmtMoney(s.esperado)}</b></div>
-      <div class="card stat"><span>Desembolsado hoy</span><b data-stat="desembolsado" data-count-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
-      ${req.user.role === 'admin' ? `<div class="card stat"><span>Saldo por recaudar</span><b data-stat="saldo" data-count-cents="${s.saldoPorRecaudar}">${fmtMoney(s.saldoPorRecaudar)}</b></div>` : ''}
-      ${moraCardHtml(s)}
-    </div>
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     ${bloqueAvanceHtml(s)}
     ${s.desembolsos.length ? `<div class="card">

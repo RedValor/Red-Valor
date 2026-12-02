@@ -280,6 +280,11 @@
     }
     var mot = cont.querySelector('[data-motivador]');
     if (mot) mot.textContent = mensajeMotivador(pct, cerrado);
+    // Línea «Recaudado $X de $Y esperado» dentro de la tarjeta de avance.
+    var linR = cont.querySelector('[data-avance-recaudado]');
+    if (linR) linR.textContent = fmtCents(recaudado);
+    var linE = cont.querySelector('[data-avance-esperado]');
+    if (linE) linE.textContent = fmtCents(esperado);
     cont.dataset.pctActual = String(pct);
     return pct;
   }

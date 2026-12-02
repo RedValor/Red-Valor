@@ -120,6 +120,8 @@ input[type="checkbox"] { width: auto; margin-right: 6px; }
 .dp-label { font-weight: 700; color: var(--navy); font-size: 1.05rem; }
 .dp-pct { font-size: 1.9rem; font-weight: 800; color: var(--navy2); line-height: 1; }
 .motivador { font-weight: 600; color: var(--navy2); margin: 6px 0 2px; min-height: 1.2em; }
+.dp-linea { margin: 8px 0 0; color: var(--muted); font-size: .95rem; }
+.dp-linea b { color: var(--navy); }
 .celebra { background: linear-gradient(90deg, #e2f3e8, #fdf6d8); border: 1px solid #bfe3cc; color: var(--ok); border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: 1rem; animation: celebra-pop .55s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes celebra-pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .flash-once { animation: flash-card 1.1s ease; }

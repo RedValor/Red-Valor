@@ -338,6 +338,15 @@ CREATE TABLE IF NOT EXISTS personas (
   // Relleno inicial (idempotente): solo los clientes que aún no tienen
   // persona. Si el proceso se interrumpiera a la mitad, al siguiente
   // arranque se completa lo que falte.
+  // Columnas nuevas (Víctor, 2026-12-02): una persona puede registrarse
+  // SIN crédito desde la lista «Clientes» de una cartera; portfolio_id la
+  // asocia a esa cartera (las personas que ya existían quedan en NULL) y
+  // tanto personas como clientes guardan una «referencia» libre, aparte
+  // del nombre y el teléfono de la persona de referencia.
+  const pcols = db.prepare('PRAGMA table_info(personas)').all().map(r => r.name);
+  if (!pcols.includes('portfolio_id')) db.exec('ALTER TABLE personas ADD COLUMN portfolio_id INTEGER REFERENCES portfolios(id)');
+  if (!pcols.includes('referencia')) db.exec('ALTER TABLE personas ADD COLUMN referencia TEXT');
+  if (!ccols.includes('referencia')) db.exec('ALTER TABLE clients ADD COLUMN referencia TEXT');
   const sinPersona = db.prepare('SELECT * FROM clients WHERE persona_id IS NULL').all();
   if (sinPersona.length) {
     const insPersona = db.prepare(`INSERT INTO personas (nombre, phone, direccion, referencia_nombre, referencia_telefono, foto, created_at)

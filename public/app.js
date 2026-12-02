@@ -26,66 +26,50 @@
     if (e.target.classList && e.target.classList.contains('monto-credito')) actualizarPreviews();
   });
 
-  // ---------- Mostrar campos según el tipo de registro de cliente ----------
-  var modo = document.getElementById('modo-cliente');
-  if (modo) {
-    var toggle = function () {
-      document.getElementById('campos-credito').hidden = modo.value !== 'credito';
-      document.getElementById('campos-lista').hidden = modo.value !== 'lista';
-    };
-    modo.addEventListener('change', toggle);
-    toggle();
-  }
-
-  // ---------- Alta de cliente: buscador de renovaciones ----------
-  // La mayoría de los clientes nuevos ya están registrados (renuevan):
-  // el buscador encuentra a la persona por nombre o teléfono entre todas
-  // las carteras, llena el formulario con sus datos y enlaza el crédito
-  // nuevo a su registro (persona_id), para no crear registros dobles.
-  // Si nadie fue elegido y el nombre escrito coincide con un registro
-  // existente, antes de crear se avisa y se ofrece usar ese registro.
+  // ---------- Nueva Venta: seleccionar cliente, crear cliente y resumen en vivo ----------
+  // El «+» de la cartera abre la pantalla «Nueva Venta»: primero se
+  // SELECCIONA al cliente en su propia pantalla (buscador sobre TODAS
+  // las personas de /api/personas, con la tarjeta «Crear cliente» que
+  // abre el formulario de datos personales y deja a la persona creada y
+  // seleccionada vía POST /api/personas), y solo se captura el crédito
+  // (monto y fecha de la venta). El resumen del pie se calcula en vivo
+  // con las reglas de siempre: interés fijo 44%, total = monto × 1.44 y
+  // 8 cuotas, con el mismo redondeo a centavos del servidor. Guardar
+  // envía el formulario al endpoint de altas de siempre, con el
+  // persona_id de la selección (renovación enlazada, sin recapturar).
   (function () {
-    var form = document.getElementById('form-alta');
+    var form = document.getElementById('form-venta');
     if (!form) return;
-    var buscar = document.getElementById('buscar-persona');
-    var resultados = document.getElementById('resultados-persona');
-    var elegidaBox = document.getElementById('persona-elegida');
-    var personaId = document.getElementById('persona-id');
-    var aviso = document.getElementById('aviso-duplicado');
-    var confirmado = document.getElementById('alta-confirmado');
-    var nombre = form.querySelector('[name="name"]');
-    var phone = form.querySelector('[name="phone"]');
-    var direccion = form.querySelector('[name="direccion"]');
-    var refNombre = form.querySelector('[name="referencia_nombre"]');
-    var refTelefono = form.querySelector('[name="referencia_telefono"]');
-    var resumenBox = document.getElementById('persona-resumen');
-    var camposPersonales = document.getElementById('campos-personales');
-    var camposModo = document.getElementById('campos-modo');
-    var modoSel = document.getElementById('modo-cliente');
-    var camposCredito = document.getElementById('campos-credito');
-    var camposLista = document.getElementById('campos-lista');
+    var overlay = document.getElementById('venta-overlay');
+    var addBtn = document.getElementById('venta-add');
+    var cancelBtn = document.getElementById('venta-cancel');
+    var campoCliente = document.getElementById('venta-cliente-campo');
+    var clienteTxt = document.getElementById('venta-cliente-txt');
+    var detalleBox = document.getElementById('venta-cliente-detalle');
+    var aviso = document.getElementById('venta-aviso');
+    var personaId = document.getElementById('venta-persona-id');
+    var inNombre = document.getElementById('venta-name');
+    var inPhone = document.getElementById('venta-phone');
+    var inDireccion = document.getElementById('venta-direccion');
+    var inRefNombre = document.getElementById('venta-ref-nombre');
+    var inRefTelefono = document.getElementById('venta-ref-telefono');
+    var montoInp = document.getElementById('venta-monto');
+    var fechaInp = document.getElementById('venta-fecha');
+    var primerCobro = document.getElementById('venta-primer-cobro');
+    var selOverlay = document.getElementById('selector-overlay');
+    var selBuscar = document.getElementById('sel-buscar');
+    var selLista = document.getElementById('sel-lista');
+    var selCrear = document.getElementById('sel-crear');
+    var selCancel = document.getElementById('selector-cancel');
+    var crearOverlay = document.getElementById('crear-overlay');
+    var crearForm = document.getElementById('form-crear-persona');
+    var crearAviso = document.getElementById('crear-aviso');
+    var crearCancel = document.getElementById('crear-cancel');
     var seleccion = null;
-    var temporizador = null;
-    var enviando = false;
+    var todasPersonas = null;
 
     function norm(s) {
       return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
-    }
-    function buscarPersonas(texto) {
-      return fetch('/api/personas?q=' + encodeURIComponent(texto), { headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.ok ? r.json() : []; })
-        .catch(function () { return []; });
-    }
-    function limpiarSeleccion() {
-      seleccion = null;
-      personaId.value = '';
-      elegidaBox.hidden = true;
-      elegidaBox.innerHTML = '';
-      // Vuelve el formulario completo de cliente nuevo.
-      if (resumenBox) { resumenBox.hidden = true; resumenBox.innerHTML = ''; }
-      if (camposPersonales) camposPersonales.hidden = false;
-      if (camposModo) camposModo.hidden = false;
-      if (modoSel) modoSel.dispatchEvent(new Event('change'));
     }
     function inicialesDe(nombreTxt) {
       var parts = String(nombreTxt || '').trim().split(/\s+/).filter(Boolean);
@@ -94,187 +78,281 @@
       var b = parts.length > 1 ? parts[1].charAt(0) : '';
       return (a + b).toUpperCase();
     }
-    // Tarjeta de resumen de SOLO LECTURA con los datos ya guardados de la
-    // persona: al renovar no se recapturan; solo si Víctor quiere corregir
-    // algo toca «Cambiar datos» y se despliegan los campos (ya llenos).
-    function pintarResumen(p) {
-      if (!resumenBox) return;
-      resumenBox.innerHTML = '';
-      var head = document.createElement('div');
-      head.className = 'persona-resumen-head';
-      if (p.tieneFoto) {
-        var img = document.createElement('img');
-        img.className = 'persona-resumen-foto';
-        img.src = '/persona/' + p.id + '/foto';
-        img.alt = 'Foto de ' + p.nombre;
-        head.appendChild(img);
-      } else {
-        var av = document.createElement('div');
-        av.className = 'persona-resumen-avatar';
-        av.textContent = inicialesDe(p.nombre);
-        head.appendChild(av);
+    var PASTELES = ['#fde8e0', '#e2f0cb', '#cde7f0', '#f9e7b2', '#ead9f5', '#d5f0e0', '#fde0ec', '#dde7fb', '#e6f4d7', '#fbe9d5'];
+    function colorDe(id) {
+      var base = String(id == null ? '' : id);
+      var h = 0;
+      for (var i = 0; i < base.length; i++) h = (h * 31 + base.charCodeAt(i)) >>> 0;
+      return PASTELES[h % PASTELES.length];
+    }
+    function abrir(el) { if (el) { el.hidden = false; document.body.classList.add('sheet-open'); } }
+    function cerrar(el) {
+      if (el) el.hidden = true;
+      if (overlay.hidden && selOverlay.hidden && crearOverlay.hidden) document.body.classList.remove('sheet-open');
+    }
+    function setTxt(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
+
+    // ----- Abrir y cerrar las pantallas -----
+    if (addBtn) addBtn.addEventListener('click', function () { abrir(overlay); });
+    if (cancelBtn) cancelBtn.addEventListener('click', function () { cerrar(overlay); });
+    if (selCancel) selCancel.addEventListener('click', function () { cerrar(selOverlay); });
+    if (crearCancel) crearCancel.addEventListener('click', function () { cerrar(crearOverlay); });
+    if (campoCliente) campoCliente.addEventListener('click', abrirSelector);
+    if (selCrear) selCrear.addEventListener('click', function () {
+      crearAviso.hidden = true;
+      abrir(crearOverlay);
+      var primero = crearForm.querySelector('input[name="nombre"]');
+      if (primero) primero.focus();
+    });
+
+    // ----- Pantalla «Seleccionar cliente» -----
+    function abrirSelector() {
+      abrir(selOverlay);
+      if (todasPersonas) pintarSel();
+      else {
+        selLista.innerHTML = '<p class="muted">Cargando clientes…</p>';
+        fetch('/api/personas?q=', { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (lista) { todasPersonas = lista || []; pintarSel(); })
+          .catch(function () { selLista.innerHTML = '<p class="muted">Sin conexión: no se pudo cargar la lista de clientes.</p>'; });
       }
-      var nom = document.createElement('div');
-      nom.className = 'persona-resumen-nombre';
-      nom.textContent = p.nombre;
-      head.appendChild(nom);
-      resumenBox.appendChild(head);
+      if (selBuscar) selBuscar.focus();
+    }
+    function pintarSel() {
+      var q = norm(selBuscar.value);
+      var qTel = selBuscar.value.replace(/\D/g, '');
+      selLista.innerHTML = '';
+      var visibles = (todasPersonas || []).filter(function (p) {
+        if (!q && qTel.length < 3) return true;
+        var porNombre = q.length >= 1 && norm(p.nombre).includes(q);
+        var porTel = qTel.length >= 3 && p.phone && String(p.phone).replace(/\D/g, '').includes(qTel);
+        return porNombre || porTel;
+      });
+      if (!visibles.length) {
+        selLista.innerHTML = '<p class="muted">Ningún cliente coincide con la búsqueda. Si no está en la lista, créalo con la tarjeta «Crear cliente».</p>';
+        return;
+      }
+      visibles.forEach(function (p) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sel-row';
+        if (p.tieneFoto) {
+          var img = document.createElement('img');
+          img.className = 'sel-ava foto';
+          img.src = '/persona/' + p.id + '/foto';
+          img.alt = 'Foto de ' + p.nombre;
+          btn.appendChild(img);
+        } else {
+          var av = document.createElement('span');
+          av.className = 'sel-ava';
+          av.style.background = colorDe(p.id);
+          av.textContent = inicialesDe(p.nombre);
+          btn.appendChild(av);
+        }
+        var info = document.createElement('span');
+        info.className = 'sel-info';
+        var nom = document.createElement('span');
+        nom.className = 'sel-nombre';
+        nom.textContent = p.nombre;
+        info.appendChild(nom);
+        var sub = [];
+        if (p.phone) sub.push('📞 ' + p.phone);
+        if (p.direccion) sub.push('📍 ' + p.direccion);
+        if (sub.length) {
+          var subEl = document.createElement('span');
+          subEl.className = 'sel-sub';
+          subEl.textContent = sub.join('  ·  ');
+          info.appendChild(subEl);
+        }
+        var estado = document.createElement('span');
+        if (p.activoEn) {
+          estado.className = 'sel-estado alerta';
+          estado.textContent = '⚠️ Crédito activo en ' + p.activoEn;
+        } else if (p.sinCredito) {
+          estado.className = 'sel-estado';
+          estado.textContent = 'Sin crédito' + (p.registradaEn ? ' · registrada en ' + p.registradaEn : '');
+        } else {
+          estado.className = 'sel-estado';
+          estado.textContent = (p.carteras && p.carteras.length ? p.carteras.join(', ') : 'Red Valor') +
+            ' · ' + p.numCreditos + (p.numCreditos === 1 ? ' crédito' : ' créditos') + ' · Sin crédito activo';
+        }
+        info.appendChild(estado);
+        btn.appendChild(info);
+        btn.addEventListener('click', function () { elegir(p); });
+        selLista.appendChild(btn);
+      });
+    }
+    if (selBuscar) selBuscar.addEventListener('input', function () { if (todasPersonas) pintarSel(); });
+
+    // ----- Elegir / quitar la selección -----
+    function elegir(p) {
+      seleccion = p;
+      personaId.value = String(p.id);
+      inNombre.value = p.nombre || '';
+      inPhone.value = p.phone || '';
+      inDireccion.value = p.direccion || '';
+      inRefNombre.value = p.referencia_nombre || '';
+      inRefTelefono.value = p.referencia_telefono || '';
+      clienteTxt.textContent = '👤 ' + p.nombre;
+      aviso.hidden = true;
+      pintarDetalle(p);
+      cerrar(crearOverlay);
+      cerrar(selOverlay);
+      if (montoInp) montoInp.focus();
+    }
+    function pintarDetalle(p) {
+      detalleBox.innerHTML = '';
       var filas = [
         ['Dirección', p.direccion],
         ['WhatsApp', p.phone],
-        ['Referencia', (p.referencia_nombre || '') + (p.referencia_telefono ? ' · ' + p.referencia_telefono : '')]
+        ['Referencia', [p.referencia_nombre, p.referencia_telefono].filter(Boolean).join(' · ')],
+        ['Nota de referencia', p.referencia]
       ];
       filas.forEach(function (f) {
+        if (!f[1]) return;
         var row = document.createElement('div');
         row.className = 'persona-resumen-row';
         var k = document.createElement('span');
         k.textContent = f[0];
         var v = document.createElement('b');
-        v.textContent = f[1] ? f[1] : 'Sin registrar';
+        v.textContent = f[1];
         row.appendChild(k);
         row.appendChild(v);
-        resumenBox.appendChild(row);
+        detalleBox.appendChild(row);
       });
       var nota = document.createElement('p');
       nota.className = 'muted';
-      nota.textContent = 'Sus datos ya están guardados: solo captura el crédito nuevo.';
-      resumenBox.appendChild(nota);
-      var cambiar = document.createElement('button');
-      cambiar.type = 'button';
-      cambiar.className = 'btn small';
-      cambiar.textContent = 'Cambiar datos';
-      cambiar.addEventListener('click', function () {
-        if (!camposPersonales) return;
-        camposPersonales.hidden = !camposPersonales.hidden;
-        cambiar.textContent = camposPersonales.hidden ? 'Cambiar datos' : 'Ocultar datos';
-        if (!camposPersonales.hidden && nombre) nombre.focus();
-      });
-      resumenBox.appendChild(cambiar);
-      resumenBox.hidden = false;
-    }
-    function elegir(p) {
-      seleccion = p;
-      personaId.value = String(p.id);
-      nombre.value = p.nombre || '';
-      phone.value = p.phone || '';
-      if (direccion) direccion.value = p.direccion || '';
-      if (refNombre) refNombre.value = p.referencia_nombre || '';
-      if (refTelefono) refTelefono.value = p.referencia_telefono || '';
-      resultados.innerHTML = '';
-      buscar.value = '';
-      aviso.hidden = true;
-      elegidaBox.hidden = false;
-      elegidaBox.innerHTML = '';
-      var titulo = document.createElement('div');
-      titulo.className = 'persona-elegida-txt';
-      var b = document.createElement('b');
-      b.textContent = '✔ Renovación: ' + p.nombre;
-      titulo.appendChild(b);
-      if (p.carteras && p.carteras.length) {
-        var span = document.createElement('span');
-        span.textContent = ' · registrado en ' + p.carteras.join(', ');
-        titulo.appendChild(span);
-      }
-      elegidaBox.appendChild(titulo);
+      nota.textContent = p.sinCredito
+        ? 'Persona registrada sin crédito: esta será su primera venta y quedará enlazada a su registro.'
+        : 'Sus datos ya están guardados: solo captura el crédito nuevo y quedará enlazado a su historial.';
+      detalleBox.appendChild(nota);
       if (p.activoEn) {
         var alerta = document.createElement('div');
         alerta.className = 'persona-alerta';
         alerta.textContent = '⚠️ Ya tiene un crédito activo en ' + p.activoEn + '. Puedes continuar si es su renovación (por ejemplo, si su saldo se descuenta del nuevo desembolso).';
-        elegidaBox.appendChild(alerta);
+        detalleBox.appendChild(alerta);
       }
       var quitar = document.createElement('button');
       quitar.type = 'button';
       quitar.className = 'btn small';
-      quitar.textContent = 'Quitar y capturar como nuevo';
+      quitar.textContent = 'Quitar selección';
       quitar.addEventListener('click', limpiarSeleccion);
-      elegidaBox.appendChild(quitar);
-      // Renovación sin recapturar: los datos personales quedan como
-      // resumen de solo lectura y solo se captura el crédito nuevo
-      // (monto y fecha). Los campos siguen en el formulario, ya llenos,
-      // para que el guardado enlace a la persona como siempre.
-      if (camposPersonales) camposPersonales.hidden = true;
-      if (camposModo) camposModo.hidden = true;
-      if (modoSel) modoSel.value = 'credito';
-      if (camposCredito) camposCredito.hidden = false;
-      if (camposLista) camposLista.hidden = true;
-      pintarResumen(p);
-      var montoInp = form.querySelector('[name="monto"]');
-      if (montoInp) montoInp.focus();
+      detalleBox.appendChild(quitar);
+      detalleBox.hidden = false;
     }
-    function pintarResultados(lista) {
-      resultados.innerHTML = '';
-      if (!lista.length) {
-        var sin = document.createElement('p');
-        sin.className = 'muted';
-        sin.textContent = 'Sin registros con ese nombre o teléfono: será un cliente nuevo.';
-        resultados.appendChild(sin);
+    function limpiarSeleccion() {
+      seleccion = null;
+      personaId.value = '';
+      inNombre.value = '';
+      inPhone.value = '';
+      inDireccion.value = '';
+      inRefNombre.value = '';
+      inRefTelefono.value = '';
+      clienteTxt.textContent = '👤 Seleccionar cliente';
+      detalleBox.hidden = true;
+      detalleBox.innerHTML = '';
+    }
+
+    // ----- «Crear cliente»: crea la persona y la deja seleccionada -----
+    function guardarCrear() {
+      var datos = {};
+      crearForm.querySelectorAll('input[name]').forEach(function (i) { datos[i.name] = i.value; });
+      if (!String(datos.nombre || '').trim() || !String(datos.apellido || '').trim()) {
+        crearAviso.hidden = false;
+        crearAviso.textContent = 'El nombre y el apellido son obligatorios.';
         return;
       }
-      lista.forEach(function (p) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'persona-resultado';
-        var linea1 = document.createElement('span');
-        linea1.className = 'pr-nombre';
-        linea1.textContent = p.nombre + (p.phone ? ' · ' + p.phone : '');
-        btn.appendChild(linea1);
-        var linea2 = document.createElement('span');
-        linea2.className = 'pr-detalle';
-        var detalle = (p.carteras && p.carteras.length ? p.carteras.join(', ') : 'Sin créditos') +
-          ' · ' + p.numCreditos + (p.numCreditos === 1 ? ' crédito' : ' créditos');
-        linea2.textContent = p.activoEn ? detalle + ' · ⚠️ Crédito activo en ' + p.activoEn : detalle + ' · Sin crédito activo';
-        btn.appendChild(linea2);
-        btn.addEventListener('click', function () { elegir(p); });
-        resultados.appendChild(btn);
-      });
+      var tokenInput = form.querySelector('input[name="_csrf"]');
+      datos._csrf = tokenInput ? tokenInput.value : '';
+      datos.portfolio_id = crearForm.getAttribute('data-cartera');
+      fetch('/api/personas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(datos)
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
+        .then(function (resp) {
+          if (resp.ok) {
+            todasPersonas = null; // la lista del selector se recarga con la persona nueva
+            crearForm.reset();
+            crearAviso.hidden = true;
+            elegir(resp.body);
+            return;
+          }
+          crearAviso.innerHTML = '';
+          var txt = document.createElement('p');
+          txt.textContent = (resp.body && resp.body.error) || 'No se pudo guardar. Revisa los datos.';
+          crearAviso.appendChild(txt);
+          if (resp.status === 409 && resp.body && resp.body.existente) {
+            var fila = document.createElement('div');
+            fila.className = 'aviso-btns';
+            var usar = document.createElement('button');
+            usar.type = 'button';
+            usar.className = 'btn primary small';
+            usar.textContent = 'Usar el registro existente';
+            usar.addEventListener('click', function () { crearAviso.hidden = true; elegir(resp.body.existente); });
+            fila.appendChild(usar);
+            crearAviso.appendChild(fila);
+          }
+          crearAviso.hidden = false;
+        })
+        .catch(function () {
+          crearAviso.textContent = 'Sin conexión: no se pudo guardar a la persona.';
+          crearAviso.hidden = false;
+        });
     }
-    buscar.addEventListener('input', function () {
-      clearTimeout(temporizador);
-      var q = buscar.value.trim();
-      if (q.length < 2) { resultados.innerHTML = ''; return; }
-      temporizador = setTimeout(function () {
-        buscarPersonas(q).then(pintarResultados);
-      }, 250);
+    ['crear-guardar', 'crear-guardar-2'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.addEventListener('click', guardarCrear);
     });
-    // Aviso de posible registro doble: sin elección y con el nombre
-    // capturado a mano, si coincide con una persona existente se pregunta
-    // antes de crear. Es un aviso con opción de continuar, no un bloqueo.
+    crearForm.addEventListener('submit', function (e) { e.preventDefault(); guardarCrear(); });
+
+    // ----- Resumen en vivo de las condiciones -----
+    function sumarDias(ymd, n) {
+      var p = String(ymd || '').split('-').map(Number);
+      if (p.length !== 3 || !p[0]) return null;
+      var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2], 12, 0, 0));
+      dt.setUTCDate(dt.getUTCDate() + n);
+      return dt;
+    }
+    function fmtCorta(dt) {
+      if (!dt) return '—';
+      var d = String(dt.getUTCDate()).padStart(2, '0');
+      var m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      return d + '/' + m + '/' + dt.getUTCFullYear();
+    }
+    function actualizarResumen() {
+      var monto = parseFloat(montoInp.value);
+      var netoCents = (monto && monto > 0) ? Math.round(monto * 100) : 0;
+      var totalCents = Math.round(netoCents * 1.44);
+      var cuotaCents = Math.round(totalCents / 8);
+      setTxt('vp-neto', fmtCents(netoCents));
+      setTxt('vp-interes', fmtCents(totalCents - netoCents));
+      setTxt('vp-total', fmtCents(totalCents));
+      setTxt('vp-cuotas', '8 cuotas de ' + fmtCents(cuotaCents));
+      var primera = fmtCorta(sumarDias(fechaInp.value, 7));
+      setTxt('vp-primera', primera);
+      if (primerCobro) primerCobro.textContent = primera;
+    }
+    if (montoInp) montoInp.addEventListener('input', actualizarResumen);
+    if (fechaInp) fechaInp.addEventListener('change', actualizarResumen);
+    actualizarResumen();
+
+    // ----- Guardar la venta: sin cliente seleccionado no se envía -----
     form.addEventListener('submit', function (e) {
-      if (seleccion || enviando || confirmado.value === '1') return;
-      var escrito = norm(nombre.value);
-      if (!escrito) return;
-      e.preventDefault();
-      buscarPersonas(nombre.value.trim()).then(function (lista) {
-        var match = null;
-        (lista || []).forEach(function (p) { if (!match && norm(p.nombre) === escrito) match = p; });
-        if (!match) { enviando = true; form.submit(); return; }
+      if (!seleccion) {
+        e.preventDefault();
+        aviso.textContent = 'Primero selecciona al cliente de la venta: toca «Seleccionar cliente» (o créalo ahí mismo si no está en la lista).';
         aviso.hidden = false;
-        aviso.innerHTML = '';
-        var txt = document.createElement('p');
-        var b = document.createElement('b');
-        b.textContent = 'Ya existe «' + match.nombre + '»';
-        txt.appendChild(b);
-        txt.appendChild(document.createTextNode(' registrado en ' + (match.carteras.join(', ') || 'Red Valor') +
-          (match.activoEn ? ' y tiene un crédito activo en ' + match.activoEn : '') +
-          '. Si es la misma persona, usa su registro para que no se duplique.'));
-        aviso.appendChild(txt);
-        var fila = document.createElement('div');
-        fila.className = 'aviso-btns';
-        var usar = document.createElement('button');
-        usar.type = 'button';
-        usar.className = 'btn primary small';
-        usar.textContent = 'Usar el registro existente';
-        usar.addEventListener('click', function () { elegir(match); elegidaBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-        var crear = document.createElement('button');
-        crear.type = 'button';
-        crear.className = 'btn small';
-        crear.textContent = 'Crear de todos modos';
-        crear.addEventListener('click', function () { confirmado.value = '1'; aviso.hidden = true; form.submit(); });
-        fila.appendChild(usar);
-        fila.appendChild(crear);
-        aviso.appendChild(fila);
-        aviso.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
+        abrirSelector();
+        return;
+      }
+      if (!montoInp.value || parseFloat(montoInp.value) <= 0) {
+        e.preventDefault();
+        aviso.textContent = 'Escribe el monto otorgado.';
+        aviso.hidden = false;
+        montoInp.focus();
+      }
     });
   })();
 
@@ -778,13 +856,13 @@
     if (movCancel) movCancel.addEventListener('click', function () { movOverlay.hidden = true; document.body.classList.remove('sheet-open'); });
   }
 
-  // ---------- Alta de cliente (pantalla completa, botón flotante «+») ----------
-  var altaAdd = document.getElementById('alta-add');
-  var altaOverlay = document.getElementById('alta-overlay');
-  if (altaAdd && altaOverlay) {
-    altaAdd.addEventListener('click', function () { altaOverlay.hidden = false; document.body.classList.add('sheet-open'); });
-    var altaCancel = document.getElementById('alta-cancel');
-    if (altaCancel) altaCancel.addEventListener('click', function () { altaOverlay.hidden = true; document.body.classList.remove('sheet-open'); });
+  // ---------- Alta de persona sin crédito en «Clientes» (botón «+») ----------
+  var personaAdd = document.getElementById('persona-add');
+  var personaOverlay = document.getElementById('persona-overlay');
+  if (personaAdd && personaOverlay) {
+    personaAdd.addEventListener('click', function () { personaOverlay.hidden = false; document.body.classList.add('sheet-open'); });
+    var personaCancel = document.getElementById('persona-cancel');
+    if (personaCancel) personaCancel.addEventListener('click', function () { personaOverlay.hidden = true; document.body.classList.remove('sheet-open'); });
   }
 
   // ---------- Guardar la ubicación del cliente (formulario de Editar) ----------
@@ -1299,4 +1377,49 @@
       toast('No se pudieron activar las notificaciones en este celular.', true);
     }
   });
+})();
+
+// ---------- Lista «Clientes» (directorio): buscador, chips y toque ----------
+// Filtra los renglones por nombre al escribir y por estado con los chips
+// (Todos / Activos / Terminados, donde «Terminados» incluye los condonados).
+// Tocar un renglón abre el estado de cuenta, salvo que el toque sea sobre
+// un enlace o botón del propio renglón (WhatsApp, ubicación, Editar).
+(function () {
+  var lista = document.getElementById('lista-directorio');
+  if (!lista) return;
+  var input = document.getElementById('buscar-directorio');
+  var chipsRow = document.getElementById('chips-directorio');
+  var sinRes = document.getElementById('dir-sin-resultados');
+  var filtro = 'todos';
+  function normalizar(t) {
+    return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function aplicar() {
+    var q = normalizar(input ? input.value : '');
+    var visibles = 0;
+    lista.querySelectorAll('[data-dir-row]').forEach(function (row) {
+      var est = row.getAttribute('data-estado');
+      var okEstado = filtro === 'todos'
+        || (filtro === 'activos' ? est === 'activo' : (est === 'terminado' || est === 'condonado'));
+      var okTexto = !q || normalizar(row.getAttribute('data-name')).indexOf(q) !== -1;
+      var show = okEstado && okTexto;
+      row.style.display = show ? '' : 'none';
+      if (show) visibles++;
+    });
+    if (sinRes) sinRes.hidden = visibles > 0;
+  }
+  if (input) input.addEventListener('input', aplicar);
+  if (chipsRow) chipsRow.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    filtro = btn.getAttribute('data-filter');
+    chipsRow.querySelectorAll('.fchip').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    aplicar();
+  });
+  lista.addEventListener('click', function (e) {
+    if (e.target.closest('a, button')) return;
+    var row = e.target.closest('[data-dir-row]');
+    if (row && row.getAttribute('data-href')) window.location.href = row.getAttribute('data-href');
+  });
+  aplicar();
 })();

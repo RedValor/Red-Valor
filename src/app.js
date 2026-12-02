@@ -142,7 +142,7 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
       <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
-      <a href="/cartera/${d.portfolio.id}/directorio">📒 Directorio de clientes</a>
+      <a href="/cartera/${d.portfolio.id}/directorio">Clientes</a>
       <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
       ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
@@ -286,6 +286,56 @@ function inicialesNombre(name) {
   const a = parts[0].charAt(0);
   const b = parts.length > 1 ? parts[1].charAt(0) : '';
   return (a + b).toUpperCase();
+}
+// Fondos pastel suaves para el avatar de iniciales de la lista «Clientes»:
+// el color varía por cliente de forma determinística (por su id), como en
+// la app de referencia que mostró Víctor.
+const AVA_PASTELES = ['#fde8e0', '#e2f0cb', '#cde7f0', '#f9e7b2', '#ead9f5', '#d5f0e0', '#fde0ec', '#dde7fb', '#e6f4d7', '#fbe9d5'];
+function colorAvatar(c) {
+  const base = String(c.id != null ? c.id : c.name || '');
+  let h = 0;
+  for (let i = 0; i < base.length; i++) h = (h * 31 + base.charCodeAt(i)) >>> 0;
+  return AVA_PASTELES[h % AVA_PASTELES.length];
+}
+// ---------- Datos personales en campos divididos (Víctor, 2026-12-02) ----------
+// Los formularios nuevos (persona sin crédito en «Clientes» y alta de
+// venta en Ventas) capturan Nombre y Apellido por separado y la dirección
+// en Calle, Colonia y Municipio; al guardar se componen el nombre completo
+// y la dirección de siempre («Calle, Colonia, Municipio», solo las partes
+// llenas). Al editar se dividen de vuelta con el criterio inverso.
+function txtLimpio(v) { return String(v || '').trim() || null; }
+function componerNombre(nombre, apellido) {
+  return [nombre, apellido].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+}
+function componerDireccion(calle, colonia, municipio) {
+  return [calle, colonia, municipio].map(x => String(x || '').trim()).filter(Boolean).join(', ') || null;
+}
+function dividirNombre(nombreCompleto) {
+  const parts = String(nombreCompleto || '').trim().split(/\s+/).filter(Boolean);
+  return { nombre: parts[0] || '', apellido: parts.slice(1).join(' ') };
+}
+function dividirDireccion(direccion) {
+  const parts = String(direccion || '').split(',').map(s => s.trim()).filter(Boolean);
+  return { calle: parts[0] || '', colonia: parts[1] || '', municipio: parts.slice(2).join(', ') };
+}
+// Campos del formulario de datos personales (SOLO persona, sin crédito ni
+// foto): tarjetas con icono estilo «Nuevo movimiento». Se usa en el alta
+// de persona sin crédito de «Clientes» y en su edición. Con
+// ambosRequeridos, Nombre y Apellido llevan «required» (el alta nueva);
+// al editar solo el Nombre, para no bloquear a quien tenga un solo nombre.
+function camposPersonaHtml(v = {}, ambosRequeridos = false) {
+  const campo = (ico, label, input) => `<div class="campo-card"><div class="campo-ico">${ico}</div><div class="campo-main"><div class="campo-label">${label}</div>${input}</div></div>`;
+  const inp = (name, extra = '') => `<input class="campo-input" name="${name}" value="${esc(v[name] || '')}" autocomplete="off" ${extra}>`;
+  return `
+    ${campo('👤', 'Nombre *', inp('nombre', 'required'))}
+    ${campo('👥', 'Apellido *', inp('apellido', ambosRequeridos ? 'required' : ''))}
+    ${campo('📱', 'Número de teléfono (WhatsApp)', inp('phone', 'inputmode="tel"'))}
+    ${campo('🛣️', 'Calle', inp('calle'))}
+    ${campo('🏘️', 'Colonia', inp('colonia'))}
+    ${campo('🏙️', 'Municipio', inp('municipio'))}
+    ${campo('📝', 'Referencia', inp('referencia'))}
+    ${campo('🧑', 'Nombre de referencia', inp('referencia_nombre'))}
+    ${campo('📞', 'Número de referencia', inp('referencia_telefono', 'inputmode="tel"'))}`;
 }
 const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
 function clienteCardHtml(req, c, s, soloLectura = false) {
@@ -582,7 +632,8 @@ function infoVentaHtml(c, s) {
     ${fila('Estado', estado)}
     ${c.direccion ? fila('Dirección', esc(c.direccion)) : ''}
     ${c.phone ? fila('WhatsApp', esc(c.phone)) : ''}
-    ${c.referencia_nombre ? fila('Referencia', esc(c.referencia_nombre) + (c.referencia_telefono ? ` · ${esc(c.referencia_telefono)}` : '')) : ''}
+    ${(c.referencia_nombre || c.referencia_telefono) ? fila('Referencia', [c.referencia_nombre, c.referencia_telefono].filter(Boolean).map(esc).join(' · ')) : ''}
+    ${c.referencia ? fila('Referencia (nota)', esc(c.referencia)) : ''}
     ${seccionCreditos}
   </div>`;
 }
@@ -777,60 +828,85 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   const idsLista = new Set(listaClientes.map(c => c.id));
   const nCondonaciones = new Set(s.condonaciones.filter(cd => idsLista.has(cd.client_id)).map(cd => cd.client_id)).size;
   // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra.
-  // Ya no es un bloque desplegable en la página: es un botón flotante «+»
-  // que abre el alta en pantalla completa, como «Nuevo movimiento»
-  // (Víctor, 2026-12-01). Si se elige una persona en el buscador de
-  // renovaciones, sus datos se muestran como tarjeta de resumen de solo
-  // lectura y solo se captura el crédito nuevo (ver public/app.js).
+  // «Nueva Venta» (Víctor, 2026-12-02): el botón flotante «+» abre la
+  // pantalla completa estilo la app de referencia, que REEMPLAZA al
+  // formulario de alta anterior. Sección CLIENTE: el campo «Seleccionar
+  // cliente» abre su propia pantalla con buscador, la tarjeta «Crear
+  // cliente» y la lista de TODAS las personas registradas (de todas las
+  // carteras, incluidas las sin crédito); elegir una enlaza la venta a
+  // su registro (renovación, sin recapturar datos) y «Crear cliente»
+  // abre el mismo formulario de datos personales del «+» de Clientes y
+  // deja a la persona creada y seleccionada. Sección CONDICIONES: tipo
+  // de cobro SEMANAL fijo (sin diario), fecha de la venta (día de la
+  // caja, editable), primer cobro informativo (+7 días) y monto
+  // otorgado; el pie trae el resumen en vivo (valor neto, interés 44%,
+  // total y 8 cuotas). Guardar usa el MISMO endpoint y las mismas
+  // reglas de siempre (POST /cartera/:id/clientes): solo cambia la
+  // interfaz y el flujo (ver public/app.js).
   const agregarClienteHtml = (req.user.role !== 'admin' || soloLectura) ? '' : `
-    <button type="button" class="fab" id="alta-add" aria-label="Agregar cliente">+</button>
-    <div class="mov-overlay" id="alta-overlay" hidden>
+    <button type="button" class="fab" id="venta-add" aria-label="Nueva venta">+</button>
+    <div class="mov-overlay" id="venta-overlay" hidden>
       <div class="mov-form-head">
-        <button type="button" class="sheet-head-btn" id="alta-cancel">‹ Volver</button>
-        <div class="mov-form-title">Nuevo cliente</div>
-        <button type="submit" form="form-alta" class="sheet-save">Guardar</button>
+        <button type="button" class="sheet-head-btn" id="venta-cancel">‹ Volver</button>
+        <div class="mov-form-title">Nueva Venta</div>
+        <button type="submit" form="form-venta" class="sheet-save">✓ Guardar</button>
       </div>
-      <form method="post" action="/cartera/${portfolio.id}/clientes" id="form-alta">
+      <form method="post" action="/cartera/${portfolio.id}/clientes" id="form-venta">
         ${csrfField(req)}
-        <div class="renovacion-box">
-          <label>¿Es una renovación? Busca al cliente ya registrado
-            <input type="search" id="buscar-persona" placeholder="Escribe su nombre o teléfono…" autocomplete="off">
-          </label>
-          <div id="resultados-persona" class="resultados-persona"></div>
-          <div id="persona-elegida" class="persona-elegida" hidden></div>
-          <input type="hidden" name="persona_id" id="persona-id" value="">
-          <p class="muted">La mayoría renueva: si eliges su registro, sus datos ya quedan guardados y solo capturas el crédito nuevo; el crédito queda enlazado a su historial, sin crear un registro doble. Si no aparece, llena el formulario como cliente nuevo.</p>
+        <input type="hidden" name="persona_id" id="venta-persona-id" value="">
+        <input type="hidden" name="name" id="venta-name" value="">
+        <input type="hidden" name="phone" id="venta-phone" value="">
+        <input type="hidden" name="direccion" id="venta-direccion" value="">
+        <input type="hidden" name="referencia_nombre" id="venta-ref-nombre" value="">
+        <input type="hidden" name="referencia_telefono" id="venta-ref-telefono" value="">
+        <input type="hidden" name="modo" value="credito">
+        <div class="venta-sec">Cliente</div>
+        <button type="button" class="venta-cliente-campo" id="venta-cliente-campo">
+          <span class="venta-cliente-txt" id="venta-cliente-txt">👤 Seleccionar cliente</span>
+          <span class="venta-cliente-flecha">›</span>
+        </button>
+        <div id="venta-cliente-detalle" class="venta-cliente-detalle" hidden></div>
+        <p class="venta-aviso" id="venta-aviso" hidden></p>
+        <div class="venta-sec">Condiciones</div>
+        <div class="campo-card"><div class="campo-ico">📅</div><div class="campo-main"><div class="campo-label">Tipo de cobro</div><div class="campo-fijo">Semanal</div></div></div>
+        <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de la venta</div><input class="campo-input" type="date" name="fecha" id="venta-fecha" value="${day}"></div></div>
+        <div class="campo-card"><div class="campo-ico">🔔</div><div class="campo-main"><div class="campo-label">Primer cobro</div><div class="campo-fijo" id="venta-primer-cobro">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</div></div></div>
+        <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main"><div class="campo-label">Monto otorgado $</div><input class="campo-input" type="number" name="monto" id="venta-monto" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div></div>
+        <div class="venta-pie" id="venta-pie">
+          <div class="venta-pie-row"><span>Valor neto</span><b id="vp-neto">$0.00</b></div>
+          <div class="venta-pie-row"><span>Interés (44%)</span><b id="vp-interes">$0.00</b></div>
+          <div class="venta-pie-row total"><span>Total a pagar</span><b id="vp-total">$0.00</b></div>
+          <div class="venta-pie-row"><span>Cuotas</span><b id="vp-cuotas">8 cuotas de $0.00</b></div>
+          <div class="venta-pie-row"><span>Primera cuota</span><b id="vp-primera">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</b></div>
         </div>
-        <div id="persona-resumen" class="persona-resumen" hidden></div>
-        <div id="campos-personales">
-          <label>Nombre completo<input name="name" required></label>
-          <label>Teléfono WhatsApp (opcional)<input name="phone" inputmode="tel"></label>
-          <label>Dirección (opcional)<input name="direccion"></label>
-          <label>Nombre de la referencia (opcional)<input name="referencia_nombre"></label>
-          <label>Teléfono de la referencia (opcional)<input name="referencia_telefono" inputmode="tel"></label>
-        </div>
-        <div id="campos-modo">
-          <label>Tipo de registro
-            <select name="modo" id="modo-cliente">
-              <option value="credito">Crédito nuevo (solo monto otorgado)</option>
-              <option value="lista">Datos de lista (saldo y cuota ya conocidos)</option>
-            </select>
-          </label>
-        </div>
-        <div id="campos-credito">
-          <label>Monto otorgado $<input type="number" name="monto" step="0.01" min="0" inputmode="decimal" class="monto-credito"></label>
-          <label>Fecha de desembolso<input type="date" name="fecha" value="${day}"></label>
-          <p class="muted calc-preview">Interés fijo 44% a 8 cuotas: saldo = monto × 1.44, cuota = saldo ÷ 8.</p>
-        </div>
-        <div id="campos-lista" hidden>
-          <label>Fecha de desembolso<input type="date" name="fecha_lista" value="${day}"></label>
-          <label>Pagos por cobrar<input type="number" name="cuotas" step="0.00001" min="0" inputmode="decimal"></label>
-          <label>Saldo total $<input type="number" name="saldo" step="0.01" min="0" inputmode="decimal"></label>
-          <label>Cuota semanal $<input type="number" name="cuota" step="0.01" min="0" inputmode="decimal"></label>
-        </div>
-        <div id="aviso-duplicado" class="aviso-duplicado" hidden></div>
-        <input type="hidden" name="confirmado" id="alta-confirmado" value="">
-        <button class="btn primary big" type="submit">Agregar cliente</button>
+        <button class="btn primary big" type="submit">Guardar venta</button>
+      </form>
+    </div>
+    <div class="mov-overlay" id="selector-overlay" hidden>
+      <div class="mov-form-head">
+        <button type="button" class="sheet-head-btn" id="selector-cancel">‹ Volver</button>
+        <div class="mov-form-title">Seleccionar cliente</div>
+      </div>
+      <div class="cc-search">
+        <input type="search" id="sel-buscar" placeholder="Buscar cliente" autocomplete="off">
+      </div>
+      <button type="button" class="sel-crear-card" id="sel-crear">
+        <span class="sel-crear-ico">➕</span>
+        <span class="sel-crear-txt"><b>Crear cliente</b><span>Si no está en la lista, créalo aquí</span></span>
+      </button>
+      <div class="sel-lista" id="sel-lista"><p class="muted">Cargando clientes…</p></div>
+    </div>
+    <div class="mov-overlay" id="crear-overlay" hidden>
+      <div class="mov-form-head">
+        <button type="button" class="sheet-head-btn" id="crear-cancel">‹ Volver</button>
+        <div class="mov-form-title">Crear cliente</div>
+        <button type="button" class="sheet-save" id="crear-guardar">Guardar</button>
+      </div>
+      <form id="form-crear-persona" data-cartera="${portfolio.id}">
+        <p class="muted">Solo los datos de la persona. Al guardar queda registrada y <b>seleccionada para esta venta</b>; el crédito se captura en la pantalla de la venta.</p>
+        ${camposPersonaHtml({}, true)}
+        <div id="crear-aviso" class="aviso-duplicado" hidden></div>
+        <button class="btn primary big" type="button" id="crear-guardar-2">Guardar y seleccionar</button>
       </form>
     </div>`;
   // Los condonados de hoy no se repiten aquí: mientras el día está abierto
@@ -889,48 +965,102 @@ ${agregarClienteHtml}
 });
 
 // ================= Acciones de cliente =================
-// Buscador de personas ya registradas para el alta de una renovación:
-// filtra en vivo por nombre (sin acentos ni mayúsculas) o por teléfono,
-// entre TODAS las carteras. Solo la cuenta maestra: es parte del alta.
-// Cada resultado trae en qué carteras ha estado la persona y si tiene un
-// crédito activo ahora (aviso, no bloqueo: puede ser el caso en que el
-// saldo anterior se descuenta del nuevo desembolso).
+// Foto de una persona: la suya si la trae, o la de su crédito más
+// reciente que tenga foto (la foto se captura por cliente en Editar).
+function fotoDePersona(p) {
+  if (p.foto) return p.foto;
+  const row = db.prepare(`SELECT foto FROM clients WHERE persona_id = ? AND foto IS NOT NULL
+                          ORDER BY fecha_desembolso DESC, id DESC LIMIT 1`).get(p.id);
+  return row ? row.foto : null;
+}
+// Forma de una persona para los buscadores (renovaciones y la pantalla
+// «Seleccionar cliente» de Nueva Venta): en qué carteras ha estado, si
+// tiene un crédito activo ahora (aviso, no bloqueo: puede ser el caso
+// en que el saldo anterior se descuenta del nuevo desembolso) y si aún
+// no tiene ningún crédito («Sin crédito», registrada desde «Clientes»).
+function personaBuscador(p) {
+  const creditos = creditosDePersona(p.id, 0);
+  const activo = creditos.find(cr => cr.activo);
+  return {
+    id: p.id,
+    nombre: p.nombre,
+    phone: p.phone || '',
+    direccion: p.direccion || '',
+    referencia: p.referencia || '',
+    referencia_nombre: p.referencia_nombre || '',
+    referencia_telefono: p.referencia_telefono || '',
+    tieneFoto: !!fotoDePersona(p),
+    carteras: [...new Set(creditos.map(cr => cr.cartera))],
+    numCreditos: creditos.length,
+    activoEn: activo ? activo.cartera : null,
+    sinCredito: creditos.length === 0,
+    registradaEn: p.portfolio_id
+      ? (db.prepare('SELECT name FROM portfolios WHERE id = ?').get(p.portfolio_id) || {}).name || null
+      : null,
+  };
+}
+// Buscador de personas ya registradas: filtra en vivo por nombre (sin
+// acentos ni mayúsculas) o por teléfono, entre TODAS las carteras. Solo
+// la cuenta maestra: es parte del alta. Sin texto (q vacío) devuelve la
+// lista COMPLETA: es la que pinta la pantalla «Seleccionar cliente».
 app.get('/api/personas', auth.requireLogin, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Solo la cuenta maestra.' });
-  const q = normalizarTexto(req.query.q || '');
-  const qTel = String(req.query.q || '').replace(/\D/g, '');
-  if (q.length < 2 && qTel.length < 3) return res.json([]);
+  const crudo = String(req.query.q || '');
+  const q = normalizarTexto(crudo);
+  const qTel = crudo.replace(/\D/g, '');
   const personas = db.prepare('SELECT * FROM personas ORDER BY nombre COLLATE NOCASE ASC').all();
+  if (!crudo.trim()) return res.json(personas.slice(0, 500).map(personaBuscador));
+  if (q.length < 2 && qTel.length < 3) return res.json([]);
   const salida = [];
   for (const p of personas) {
     const coincideNombre = q.length >= 2 && normalizarTexto(p.nombre).includes(q);
     const coincideTel = qTel.length >= 3 && p.phone && String(p.phone).replace(/\D/g, '').includes(qTel);
     if (!coincideNombre && !coincideTel) continue;
-    const creditos = creditosDePersona(p.id, 0);
-    const activo = creditos.find(cr => cr.activo);
-    salida.push({
-      id: p.id,
-      nombre: p.nombre,
-      phone: p.phone || '',
-      direccion: p.direccion || '',
-      referencia_nombre: p.referencia_nombre || '',
-      referencia_telefono: p.referencia_telefono || '',
-      tieneFoto: !!p.foto,
-      carteras: [...new Set(creditos.map(cr => cr.cartera))],
-      numCreditos: creditos.length,
-      activoEn: activo ? activo.cartera : null,
-    });
+    salida.push(personaBuscador(p));
     if (salida.length >= 15) break;
   }
   res.json(salida);
+});
+// Crear una persona desde «Crear cliente» de la pantalla «Seleccionar
+// cliente» (Nueva Venta): las MISMAS reglas del alta de persona de
+// «Clientes» (nombre y dirección compuestos, asociada a la cartera,
+// anti-duplicados), pero responde JSON para dejarla seleccionada en la
+// venta sin recargar la página. NO mueve dinero: no exige caja abierta.
+app.post('/api/personas', auth.requireLogin, (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Solo la cuenta maestra.' });
+  const portfolioId = Number(req.body.portfolio_id) || null;
+  const portfolio = portfolioId ? db.prepare('SELECT * FROM portfolios WHERE id = ?').get(portfolioId) : null;
+  const nombreCompleto = componerNombre(req.body.nombre, req.body.apellido);
+  if (!nombreCompleto || !String(req.body.nombre || '').trim() || !String(req.body.apellido || '').trim()) {
+    return res.status(400).json({ error: 'El nombre y el apellido son obligatorios.' });
+  }
+  const norm = normalizarTexto(nombreCompleto);
+  const existe = db.prepare('SELECT * FROM personas').all().find(p => normalizarTexto(p.nombre) === norm);
+  if (existe) {
+    return res.status(409).json({
+      error: `Ya existe una persona registrada como «${existe.nombre}». No se creó un registro doble.`,
+      existente: personaBuscador(existe),
+    });
+  }
+  const r = db.prepare(`INSERT INTO personas (nombre, phone, direccion, referencia, referencia_nombre, referencia_telefono, foto, created_at, portfolio_id)
+              VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`)
+    .run(nombreCompleto, txtLimpio(req.body.phone),
+      componerDireccion(req.body.calle, req.body.colonia, req.body.municipio),
+      txtLimpio(req.body.referencia), txtLimpio(req.body.referencia_nombre), txtLimpio(req.body.referencia_telefono),
+      todayKey(), portfolio ? portfolio.id : null);
+  const nueva = db.prepare('SELECT * FROM personas WHERE id = ?').get(Number(r.lastInsertRowid));
+  logActividad(req.user, 'Registró una persona sin crédito', `${nombreCompleto}${portfolio ? ` (${portfolio.name})` : ''} — desde Nueva Venta`, portfolio ? { portfolioId: portfolio.id } : {});
+  res.status(201).json(personaBuscador(nueva));
 });
 // Foto de una persona registrada (la misma que trae su crédito más
 // reciente), para mostrarla al elegirla en el buscador de renovaciones.
 app.get('/persona/:id/foto', auth.requireLogin, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
   const p = db.prepare('SELECT * FROM personas WHERE id = ?').get(Number(req.params.id));
-  if (!p || !p.foto) return res.status(404).send('Sin foto');
-  const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(p.foto);
+  if (!p) return res.status(404).send('Sin foto');
+  const foto = fotoDePersona(p);
+  if (!foto) return res.status(404).send('Sin foto');
+  const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(foto);
   if (!m) return res.status(404).send('Sin foto');
   res.set('Content-Type', m[1]);
   res.set('Cache-Control', 'private, max-age=300');
@@ -1027,7 +1157,7 @@ app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
   // como campos y el servidor tampoco acepta cambios a ellos de un asesor.
   if (req.user.role !== 'admin') {
     return res.send(layout(req, 'Datos de contacto', `
-    <p><a href="/cartera/${c.portfolio_id}/directorio">← Volver al directorio</a></p>
+    <p><a href="/cartera/${c.portfolio_id}/directorio">← Volver a Clientes</a></p>
     <h1>Datos de contacto</h1>
     <p class="muted">Cliente: <b>${esc(c.name)}</b>. Aquí solo se actualizan la dirección, el WhatsApp y la referencia del cliente; los datos de su crédito los maneja la oficina.</p>
     <div class="card">
@@ -1048,7 +1178,7 @@ app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
   const urlVolver = desdeDirectorio ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
   const campoVolver = desdeDirectorio ? '<input type="hidden" name="volver" value="directorio">' : '';
   res.send(layout(req, 'Editar cliente', `
-    <p><a href="${urlVolver}">← Volver ${desdeDirectorio ? 'al directorio' : 'a la cartera'}</a></p>
+    <p><a href="${urlVolver}">← Volver ${desdeDirectorio ? 'a Clientes' : 'a la cartera'}</a></p>
     <h1>Editar cliente</h1>
     <div class="card">
       <form method="post" action="/cliente/${c.id}/editar">
@@ -2027,7 +2157,7 @@ app.get('/cartera/:id/lista.pdf', auth.requireLogin, async (req, res) => {
   res.send(buf);
 });
 
-// ================= Directorio de clientes =================
+// ================= Clientes (antes «Directorio de clientes») =================
 // Enlace directo al chat de WhatsApp de un número (mismo criterio que waLink:
 // si son 10 dígitos se antepone el 52 de México).
 function waChatLink(phone) {
@@ -2039,41 +2169,204 @@ function waChatLink(phone) {
 app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
-  const q = String(req.query.q || '').trim().toLowerCase();
   const todos = db.prepare('SELECT * FROM clients WHERE portfolio_id = ? ORDER BY name COLLATE NOCASE ASC').all(portfolio.id);
   req.drawerData = { portfolio, s: stats.statsCartera(portfolio, stats.diaDeTrabajo(portfolio.id) || todayKey()) };
-  const clientes = todos.filter(c => !q || c.name.toLowerCase().includes(q));
-  const sinDato = '<span class="muted">Sin registrar</span>';
-  const filas = clientes.map(c => {
+  const nActivos = todos.filter(c => !c.termino_day_key).length;
+  const nTerminados = todos.length - nActivos;
+  // Personas registradas SIN crédito desde esta cartera (botón «+» de esta
+  // misma pantalla): se mezclan en la lista con chip «Sin crédito» hasta
+  // que reciban un crédito en esta cartera; entonces su renglón pasa a ser
+  // el normal de cliente y este desaparece.
+  const personasSinCredito = db.prepare(`SELECT pr.* FROM personas pr WHERE pr.portfolio_id = ?
+    AND NOT EXISTS (SELECT 1 FROM clients c WHERE c.persona_id = pr.id AND c.portfolio_id = ?)
+    ORDER BY pr.nombre COLLATE NOCASE ASC`).all(portfolio.id, portfolio.id);
+  // Lista limpia estilo la referencia de Víctor: renglones con cuadrito de
+  // foto o iniciales en pastel, nombre, dirección con pin y chip de estado.
+  // El buscador y los chips filtran en el navegador (public/app.js).
+  const filasClientes = todos.map(c => {
+    const estado = !c.termino_day_key ? 'activo' : c.termino_motivo === 'condonacion' ? 'condonado' : 'terminado';
+    const chipHtml = estado === 'activo'
+      ? '<span class="cli-chip ok">✓ Activo</span>'
+      : estado === 'condonado'
+        ? '<span class="cli-chip cond">💙 Condonado</span>'
+        : '<span class="cli-chip fin">Terminado</span>';
+    const avatar = c.foto
+      ? `<a class="cli-ava foto" href="/cliente/${c.id}/estado"><img src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}" loading="lazy"></a>`
+      : `<a class="cli-ava" style="background:${colorAvatar(c)}" href="/cliente/${c.id}/estado">${esc(inicialesNombre(c.name))}</a>`;
+    const dirHtml = c.lat
+      ? `<a class="cli-dir link" target="_blank" rel="noopener" href="${mapaLink(c.lat, c.lng)}" title="Ver ubicación">${PIN_SVG}<span>${c.direccion ? esc(c.direccion) : 'Ver ubicación'}</span></a>`
+      : c.direccion
+        ? `<span class="cli-dir">${PIN_SVG}<span>${esc(c.direccion)}</span></span>`
+        : '<span class="cli-dir sin">Sin dirección registrada</span>';
+    const extras = [];
+    if (c.phone) extras.push(`📞 ${esc(c.phone)}`);
+    const ref = [c.referencia_nombre, c.referencia_telefono].filter(Boolean).map(esc).join(' · ');
+    if (ref) extras.push(`Ref: ${ref}`);
+    if (c.referencia) extras.push(`Referencia: ${esc(c.referencia)}`);
     const wa = waChatLink(c.phone);
     const waMsg = waMensajePagoLink(c);
-    const referencia = (c.referencia_nombre || c.referencia_telefono)
-      ? `${c.referencia_nombre ? esc(c.referencia_nombre) : ''}${c.referencia_nombre && c.referencia_telefono ? '<br>' : ''}${c.referencia_telefono ? esc(c.referencia_telefono) : ''}`
-      : sinDato;
-    return `<tr>
-      <td>${c.foto ? `<img class="dir-foto" src="/cliente/${c.id}/foto" alt="" loading="lazy">` : ''}<b>${esc(c.name)}</b>${c.termino_day_key ? ' <span class="chip neutral">Ya terminó</span>' : ''}${c.lat ? `<br><a target="_blank" rel="noopener" href="${mapaLink(c.lat, c.lng)}">Ver ubicación</a>` : ''}</td>
-      <td>${c.direccion ? esc(c.direccion) : sinDato}</td>
-      <td>${c.phone ? `${esc(c.phone)}<br><a class="btn small" target="_blank" rel="noopener" href="${wa}">Abrir WhatsApp</a><br><a class="btn small" target="_blank" rel="noopener" href="${waMsg}">Enviar mensaje por WhatsApp</a>` : sinDato}</td>
-      <td>${referencia}</td>
-      <td><a class="btn small" href="/cliente/${c.id}/editar?volver=directorio">Editar</a></td>
-    </tr>`;
-  }).join('');
-  res.send(layout(req, 'Directorio de clientes', `
-    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
-    <h1>Directorio de clientes — ${esc(portfolio.name)}</h1>
-    <p class="muted">Dirección, WhatsApp y referencia de cada cliente. Los datos se capturan o corrigen en «Editar» de cada cliente; lo que aún no se captura se muestra como «Sin registrar».</p>
-    <form method="get" class="search-form">
-      <input type="search" name="q" value="${esc(req.query.q || '')}" placeholder="Buscar cliente por nombre…">
-      <button class="btn" type="submit">Buscar</button>
-    </form>
-    <div class="card">
-      <h2>Clientes (${clientes.length})</h2>
-      ${clientes.length ? `<div class="tabla-wrap"><table class="tabla">
-        <thead><tr><th>Cliente</th><th>Dirección</th><th>WhatsApp</th><th>Referencia</th><th></th></tr></thead>
-        <tbody>${filas}</tbody>
-      </table></div>` : '<p class="muted">Ningún cliente coincide con la búsqueda.</p>'}
+    return { k: normalizarTexto(c.name), html: `<div class="cli-row" data-dir-row data-name="${esc(c.name)}" data-estado="${estado}" data-href="/cliente/${c.id}/estado">
+      ${avatar}
+      <div class="cli-info">
+        <a class="cli-nombre" href="/cliente/${c.id}/estado">${esc(c.name)}</a>
+        ${dirHtml}
+        ${extras.length ? `<div class="cli-extra">${extras.join(' &nbsp;·&nbsp; ')}</div>` : ''}
+      </div>
+      <div class="cli-side">
+        ${chipHtml}
+        <div class="cli-btns">
+          ${waMsg ? `<a class="cli-btn" target="_blank" rel="noopener" href="${waMsg}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">💬</a>` : ''}
+          ${wa ? `<a class="cli-btn" target="_blank" rel="noopener" href="${wa}" title="Abrir WhatsApp" aria-label="Abrir WhatsApp de ${esc(c.name)}">📲</a>` : ''}
+          <a class="cli-btn" href="/cliente/${c.id}/editar?volver=directorio" title="Editar" aria-label="Editar a ${esc(c.name)}">✏️</a>
+        </div>
+      </div>
+    </div>` };
+  });
+  const filasPersonas = personasSinCredito.map(p => {
+    const urlEditar = `/persona/${p.id}/editar?cartera=${portfolio.id}`;
+    const extras = [];
+    if (p.phone) extras.push(`📞 ${esc(p.phone)}`);
+    const ref = [p.referencia_nombre, p.referencia_telefono].filter(Boolean).map(esc).join(' · ');
+    if (ref) extras.push(`Ref: ${ref}`);
+    if (p.referencia) extras.push(`Referencia: ${esc(p.referencia)}`);
+    return { k: normalizarTexto(p.nombre), html: `<div class="cli-row" data-dir-row data-name="${esc(p.nombre)}" data-estado="sin-credito" data-href="${urlEditar}">
+      <a class="cli-ava" style="background:${colorAvatar({ id: 'p' + p.id })}" href="${urlEditar}">${esc(inicialesNombre(p.nombre))}</a>
+      <div class="cli-info">
+        <a class="cli-nombre" href="${urlEditar}">${esc(p.nombre)}</a>
+        ${p.direccion ? `<span class="cli-dir">${PIN_SVG}<span>${esc(p.direccion)}</span></span>` : '<span class="cli-dir sin">Sin dirección registrada</span>'}
+        ${extras.length ? `<div class="cli-extra">${extras.join(' &nbsp;·&nbsp; ')}</div>` : ''}
+      </div>
+      <div class="cli-side">
+        <span class="cli-chip sincred">Sin crédito</span>
+        <div class="cli-btns">
+          <a class="cli-btn" href="${urlEditar}" title="Editar datos" aria-label="Editar datos de ${esc(p.nombre)}">✏️</a>
+        </div>
+      </div>
+    </div>` };
+  });
+  // Clientes y personas sin crédito mezclados en un solo orden alfabético.
+  const filas = [...filasClientes, ...filasPersonas]
+    .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0))
+    .map(f => f.html).join('');
+  const hayFilas = todos.length > 0 || personasSinCredito.length > 0;
+  res.send(layout(req, 'Clientes', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera ${esc(portfolio.name)}</a></p>
+    <h1>Clientes</h1>
+    <p class="muted">Cartera ${esc(portfolio.name)} · Dirección, WhatsApp y referencia de cada cliente. Toca un cliente para ver su estado de cuenta; los que dicen «Sin crédito» solo tienen sus datos registrados y al tocarlos se editan.${req.user.role === 'admin' ? ' Con el botón + registras a una persona sin crédito.' : ''}</p>
+    <div class="cc-search">
+      <input type="search" id="buscar-directorio" placeholder="Buscar cliente..." value="${esc(req.query.q || '')}" autocomplete="off">
     </div>
+    <div class="chips-row" id="chips-directorio">
+      <button type="button" class="fchip active" data-filter="todos">Todos <b>${todos.length + personasSinCredito.length}</b></button>
+      <button type="button" class="fchip" data-filter="activos">Activos <b>${nActivos}</b></button>
+      <button type="button" class="fchip" data-filter="terminados">Terminados <b>${nTerminados}</b></button>
+    </div>
+    ${hayFilas ? `<div class="dir-lista" id="lista-directorio">${filas}</div>
+    <p class="muted" id="dir-sin-resultados" hidden>Ningún cliente coincide con la búsqueda.</p>` : '<p class="muted">Esta cartera aún no tiene clientes.</p>'}
+    ${req.user.role === 'admin' ? `
+    <button type="button" class="fab" id="persona-add" aria-label="Agregar persona">+</button>
+    <div class="mov-overlay" id="persona-overlay" hidden>
+      <div class="mov-form-head">
+        <button type="button" class="sheet-head-btn" id="persona-cancel">‹ Volver</button>
+        <div class="mov-form-title">Nuevo cliente</div>
+        <button type="submit" form="form-persona-nueva" class="sheet-save">Guardar</button>
+      </div>
+      <form method="post" action="/cartera/${portfolio.id}/personas" id="form-persona-nueva">
+        ${csrfField(req)}
+        <p class="muted">Solo los datos de la persona, <b>sin crédito</b>. Cuando le des un crédito, en Ventas búscala como renovación y quedará enlazada a este registro.</p>
+        ${camposPersonaHtml({}, true)}
+        <button class="btn primary big" type="submit">Guardar</button>
+      </form>
+    </div>` : ''}
   `));
+});
+
+// ================= Persona sin crédito (alta y edición de solo datos) =================
+// Registrar a una persona NO mueve dinero: no exige caja abierta. Solo la
+// cuenta maestra, como las altas. Con el aviso anti-duplicados de siempre:
+// si el nombre completo ya existe como persona, se avisa y no se duplica.
+app.post('/cartera/:id/personas', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const nombre = String(req.body.nombre || '').trim();
+  const apellido = String(req.body.apellido || '').trim();
+  if (!nombre || !apellido) {
+    return res.redirect(back(`/cartera/${portfolio.id}/directorio`, { err: 'El nombre y el apellido son obligatorios.' }));
+  }
+  const nombreCompleto = `${nombre} ${apellido}`;
+  const norm = normalizarTexto(nombreCompleto);
+  const existe = db.prepare('SELECT * FROM personas').all().find(p => normalizarTexto(p.nombre) === norm);
+  if (existe) {
+    return res.redirect(back(`/cartera/${portfolio.id}/directorio`, { err: `Ya existe una persona registrada como «${existe.nombre}». No se creó un registro doble: búscala en la lista para editar sus datos.` }));
+  }
+  db.prepare(`INSERT INTO personas (nombre, phone, direccion, referencia, referencia_nombre, referencia_telefono, foto, created_at, portfolio_id)
+              VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`)
+    .run(nombreCompleto, txtLimpio(req.body.phone),
+      componerDireccion(req.body.calle, req.body.colonia, req.body.municipio),
+      txtLimpio(req.body.referencia), txtLimpio(req.body.referencia_nombre), txtLimpio(req.body.referencia_telefono),
+      todayKey(), portfolio.id);
+  logActividad(req.user, 'Registró una persona sin crédito', `${nombreCompleto} (${portfolio.name})`, { portfolioId: portfolio.id });
+  res.redirect(back(`/cartera/${portfolio.id}/directorio`, { msg: `Persona registrada sin crédito: ${nombreCompleto}` }));
+});
+
+// Edición de los datos de una persona (el mismo formulario, precargado):
+// es la pantalla que abre el renglón «Sin crédito» de la lista de Clientes.
+app.get('/persona/:id/editar', auth.requireLogin, (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const p = db.prepare('SELECT * FROM personas WHERE id = ?').get(Number(req.params.id));
+  if (!p) return res.status(404).send('Persona no encontrada');
+  const carteraId = Number(req.query.cartera) || p.portfolio_id || null;
+  const portfolio = carteraId ? db.prepare('SELECT * FROM portfolios WHERE id = ?').get(carteraId) : null;
+  const urlVolver = portfolio ? `/cartera/${portfolio.id}/directorio` : '/';
+  const nom = dividirNombre(p.nombre);
+  const dir = dividirDireccion(p.direccion);
+  const valores = {
+    nombre: nom.nombre, apellido: nom.apellido, phone: p.phone || '',
+    calle: dir.calle, colonia: dir.colonia, municipio: dir.municipio,
+    referencia: p.referencia || '', referencia_nombre: p.referencia_nombre || '',
+    referencia_telefono: p.referencia_telefono || '',
+  };
+  res.send(layout(req, 'Editar datos', `
+    <div class="mov-overlay">
+      <div class="mov-form-head">
+        <a class="sheet-head-btn" href="${urlVolver}">‹ Volver</a>
+        <div class="mov-form-title">Editar cliente</div>
+        <button type="submit" form="form-persona-editar" class="sheet-save">Guardar</button>
+      </div>
+      <form method="post" action="/persona/${p.id}/editar" id="form-persona-editar">
+        ${csrfField(req)}
+        <input type="hidden" name="cartera" value="${portfolio ? portfolio.id : ''}">
+        <p class="muted">Datos de la persona${portfolio ? ` · registrada en la cartera ${esc(portfolio.name)}` : ''}. Al guardar se actualiza su registro; si tiene créditos, esos no cambian aquí.</p>
+        ${camposPersonaHtml(valores, false)}
+        <button class="btn primary big" type="submit">Guardar</button>
+      </form>
+    </div>`));
+});
+app.post('/persona/:id/editar', auth.requireLogin, (req, res) => {
+  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  const p = db.prepare('SELECT * FROM personas WHERE id = ?').get(Number(req.params.id));
+  if (!p) return res.status(404).send('Persona no encontrada');
+  const carteraId = Number(req.body.cartera) || p.portfolio_id || null;
+  const destino = carteraId ? `/cartera/${carteraId}/directorio` : '/';
+  const nombreCompleto = componerNombre(req.body.nombre, req.body.apellido);
+  if (!nombreCompleto) {
+    return res.redirect(back(`/persona/${p.id}/editar?cartera=${carteraId || ''}`, { err: 'El nombre es obligatorio.' }));
+  }
+  const norm = normalizarTexto(nombreCompleto);
+  const choque = db.prepare('SELECT * FROM personas WHERE id != ?').all(p.id)
+    .find(x => normalizarTexto(x.nombre) === norm);
+  if (choque) {
+    return res.redirect(back(destino, { err: `Ya existe otra persona registrada como «${choque.nombre}»; no se guardó el cambio para no duplicar registros.` }));
+  }
+  db.prepare(`UPDATE personas SET nombre = ?, phone = ?, direccion = ?, referencia = ?,
+              referencia_nombre = ?, referencia_telefono = ? WHERE id = ?`)
+    .run(nombreCompleto, txtLimpio(req.body.phone),
+      componerDireccion(req.body.calle, req.body.colonia, req.body.municipio),
+      txtLimpio(req.body.referencia), txtLimpio(req.body.referencia_nombre), txtLimpio(req.body.referencia_telefono),
+      p.id);
+  logActividad(req.user, 'Editó los datos de una persona', nombreCompleto, carteraId ? { portfolioId: carteraId } : {});
+  res.redirect(back(destino, { msg: `Datos actualizados: ${nombreCompleto}` }));
 });
 
 // ================= Resumen del día =================

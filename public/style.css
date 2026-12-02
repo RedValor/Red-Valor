@@ -667,3 +667,64 @@ details.card summary { cursor: pointer; }
 .info-credito b { text-align: right; flex: none; }
 .credito-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
 .credito-row:last-child { border-bottom: none; }
+
+/* Lista «Clientes» (antes Directorio): renglones limpios estilo la app de
+   referencia — cuadrito de foto o iniciales en pastel, nombre, dirección
+   con pin y chip de estado, separados por líneas finas sobre fondo blanco. */
+.dir-lista { background: #fff; border: 1px solid var(--border); border-radius: 14px; margin-top: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(13,43,82,.06); }
+.cli-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #edf1f6; cursor: pointer; }
+.cli-row:last-child { border-bottom: none; }
+.cli-row:active { background: #f6f9fc; }
+.cli-ava { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; letter-spacing: .5px; color: #33475e; text-decoration: none; flex-shrink: 0; overflow: hidden; }
+.cli-ava.foto { background: #dbe4f0; }
+.cli-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cli-info { flex: 1; min-width: 0; }
+.cli-nombre { display: block; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cli-dir { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .9rem; margin-top: 3px; min-width: 0; }
+.cli-dir span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cli-dir .pin { flex-shrink: 0; color: #2f7fd0; }
+.cli-dir.link { color: var(--navy2); text-decoration: none; }
+.cli-dir.sin { color: #98a4b3; font-size: .88rem; }
+.cli-extra { color: var(--muted); font-size: .82rem; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cli-side { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; flex-shrink: 0; }
+.cli-chip { font-size: .78rem; font-weight: 700; padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
+.cli-chip.ok { background: var(--ok); color: #fff; }
+.cli-chip.fin { background: #e8eef6; color: var(--muted); }
+.cli-chip.cond { background: #dceefb; color: #1d6fb8; }
+.cli-chip.sincred { background: #e8eef6; color: var(--muted); }
+.cli-btns { display: flex; gap: 6px; }
+.cli-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--border); background: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: .95rem; line-height: 1; }
+.cli-btn:active { transform: scale(.94); background: #f0f4f9; }
+
+/* ---------- Nueva Venta (Víctor, 2026-12-02) ---------- */
+.venta-sec { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 2px 8px; }
+.venta-sec:first-of-type { margin-top: 4px; }
+.venta-cliente-campo { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 14px; font-family: inherit; font-size: 1.05rem; font-weight: 600; color: var(--text); cursor: pointer; box-shadow: 0 1px 4px rgba(13, 43, 82, .05); text-align: left; }
+.venta-cliente-campo:active { background: #f0f4f9; }
+.venta-cliente-flecha { color: var(--muted); font-size: 1.4rem; font-weight: 400; }
+.venta-cliente-detalle { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; margin-top: 10px; }
+.venta-aviso { background: #fdf0d3; border: 1px solid #ecd28a; color: #7a5b00; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: .93rem; }
+.campo-fijo { font-size: 1.15rem; font-weight: 600; color: var(--text); padding: 2px 0; }
+.venta-pie { background: var(--navy); color: #fff; border-radius: 16px; padding: 14px 16px; margin: 16px 0 14px; }
+.venta-pie-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: .98rem; }
+.venta-pie-row span { color: #bcd0ea; }
+.venta-pie-row b { font-weight: 700; }
+.venta-pie-row.total { border-top: 1px solid rgba(255, 255, 255, .25); border-bottom: 1px solid rgba(255, 255, 255, .25); margin: 6px 0; padding: 8px 0; font-size: 1.12rem; }
+.venta-pie-row.total span { color: #fff; }
+/* ---------- Seleccionar cliente ---------- */
+.sel-crear-card { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; background: #eaf3e6; border: 1.5px dashed #7cb35f; border-radius: 16px; padding: 14px; margin: 4px 0 14px; font-family: inherit; cursor: pointer; text-align: left; }
+.sel-crear-card:active { background: #dff0d4; }
+.sel-crear-ico { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: #58a447; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; }
+.sel-crear-txt { display: flex; flex-direction: column; gap: 1px; }
+.sel-crear-txt b { font-size: 1.05rem; color: #2f6b23; }
+.sel-crear-txt span { font-size: .9rem; color: #4c7a3f; }
+.sel-lista { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.sel-row { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 11px 14px; font-family: inherit; cursor: pointer; text-align: left; }
+.sel-row:last-child { border-bottom: none; }
+.sel-row:active { background: #f0f4f9; }
+.sel-ava { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; color: #5a4632; object-fit: cover; }
+.sel-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sel-nombre { font-weight: 700; font-size: 1rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-sub { font-size: .86rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-estado { font-size: .84rem; color: var(--muted); }
+.sel-estado.alerta { color: #a06a00; font-weight: 600; }

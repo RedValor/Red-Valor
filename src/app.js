@@ -949,9 +949,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     <div class="actions-row">
-      <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
-      <a class="btn" href="/cartera/${portfolio.id}/lista">Lista imprimible</a>
     </div>
 
 ${agregarClienteHtml}

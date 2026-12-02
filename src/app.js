@@ -145,7 +145,7 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/directorio">📒 Directorio de clientes</a>
       <a href="/cartera/${d.portfolio.id}/mapa">🗺️ Ruta en mapa</a>
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
-      ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/resumen-general">Resumen general</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
+      ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
       <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
@@ -161,7 +161,7 @@ function layout(req, title, body, extra = '') {
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
         <a class="nav-pill" href="/">🗂️ Carteras</a>
-        ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/resumen-general">📊 Resumen general</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
+        ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
         <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
         <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="nav-pill salir" type="submit">🚪 Salir (${esc(user.display_name)})</button></form>
       </nav>
@@ -597,8 +597,8 @@ function infoVentaHtml(c, s) {
 // pago») en los últimos 30 días. Monto en mora: el SALDO TOTAL actual de esos
 // clientes (capital + interés completo, no solo la cuota del día).
 // Porcentaje: monto en mora ÷ saldo total por recaudar de la cartera. Es una
-// definición distinta de la mora del Resumen general, que sigue contando solo
-// la cuota del día de quienes no dieron pago hoy.
+// definición distinta de la mora del día (la de la conciliación), que sigue
+// contando solo la cuota del día de quienes no dieron pago hoy.
 function moraTexto(s) {
   if (!s.moraSaldoCents) return 'Mora: 0% · Sin mora';
   const n = s.moraClientes;
@@ -684,8 +684,8 @@ app.post('/cambiar-clave', auth.requireLogin, (req, res) => {
 
 // ---------- Círculo de avance (SVG) ----------
 // El arco se llena según el porcentaje y el número va al centro, como en la
-// app de referencia de Víctor. Se usa en el Resumen general y en las
-// tarjetas de cartera del inicio.
+// app de referencia de Víctor. Se usa en las tarjetas de cartera del
+// inicio.
 function anillo(pct, color, etiqueta, detalle) {
   const p = Math.max(0, Math.min(100, pct || 0));
   const C = 163.4; // Circunferencia del círculo (r = 26).
@@ -732,7 +732,7 @@ app.get('/', auth.requireLogin, (req, res) => {
     <h1>Carteras</h1>
     <p class="muted">${esc(fmtFechaLarga(day))}</p>
     <div class="grid">${cards || '<p>No tienes carteras asignadas.</p>'}</div>
-    ${req.user.role === 'admin' ? '<p><a class="btn" href="/resumen-general">Ver Resumen general</a></p>' : ''}
+    ${req.user.role === 'admin' ? '<p><a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
   `));
 });
 
@@ -2573,10 +2573,34 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
       </div>
     </div>`;
   }).join('');
+  // Totales globales: lo que antes mostraba el «Resumen general», sumado
+  // de todas las carteras, cada una con el día de su caja abierta (la
+  // función resumenGeneral ya resuelve el día de trabajo por cartera).
+  const { global } = stats.resumenGeneral(todayKey());
+  const totalesHtml = `
+    <div class="grid stats-grid">
+      <div class="card stat"><span>Saldo por recaudar (todas)</span><b>${fmtMoney(global.saldoPorRecaudar)}</b><small>Capital ${fmtMoney(global.capitalPorRecaudar)} · Interés ${fmtMoney(global.interesPorRecaudar)}</small></div>
+      <div class="card stat"><span>Esperado (todas)</span><b>${fmtMoney(global.esperado)}</b><small>del día de trabajo de cada cartera</small></div>
+      <div class="card stat"><span>Recaudo del día (todas)</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small></div>
+      <div class="card stat"><span>Mora del día (todas)</span><b>${fmtMoney(global.moraCents)}</b><small>${global.pctMora.toFixed(1)}% · ${global.conteos.noDieronPago} no dieron pago</small></div>
+    </div>`;
+  const comoSeCalcula = `
+    <details class="card">
+      <summary><b>Cómo se calcula</b></summary>
+      <ul class="plain-list">
+        <li><b>Capital e interés por recaudar:</b> el interés de los créditos es fijo del 44%, así que el saldo por recaudar se reparte como capital = saldo ÷ 1.44 e interés = saldo − capital. En los créditos registrados como desembolso se conserva además el monto otorgado real.</li>
+        <li><b>Porcentaje cobrado:</b> lo recaudado hoy entre lo esperado hoy.</li>
+        <li><b>Visitas de hoy:</b> clientes ya registrados hoy (pagaron, no dieron pago o desembolsaron de nuevo) entre los clientes por visitar de la cartera. El círculo de recaudo usa el mismo porcentaje cobrado.</li>
+        <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
+        <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y las de las ventas condonadas ese día (esa deuda ya no se debe), y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
+      </ul>
+    </details>`;
   res.send(layout(req, 'Resumen de carteras', `
     <h1>🧾 Resumen de carteras</h1>
     <p class="muted">Panel de cajas de la cuenta maestra: desde aquí se abre y se cierra la caja de cada cartera. Toca «Ver resumen» para el detalle completo de una caja.</p>
+    ${totalesHtml}
     ${tarjetas}
+    ${comoSeCalcula}
   `));
 });
 
@@ -2608,6 +2632,31 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
         ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
         <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>`;
+  // Lo que el «Resumen general» mostraba de esta cartera, calculado para
+  // el mismo día del detalle (el día de la caja): saldo por recaudar con
+  // su desglose, esperado, avance y la conciliación completa del día.
+  const resumenGeneralCartera = `
+    <div class="card">
+      <h2>Resumen general de la cartera</h2>
+      <div class="big-num">${fmtMoney(s.saldoPorRecaudar)}</div>
+      <div class="muted">saldo por recaudar</div>
+      <div class="rc-rows">
+        <div class="drow"><span>Capital por recaudar</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div>
+        <div class="drow"><span>Interés por recaudar</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div>
+        <div class="drow"><span>Esperado del día</span><b>${fmtMoney(s.esperado)}</b></div>
+        <div class="drow"><span>Avance del día</span><b>${s.pctCobrado.toFixed(1)}%</b></div>
+      </div>
+      <h3>Conciliación del día</h3>
+      <ul class="plain-list">
+        <li>Se iba a recuperar: <b>${fmtMoney(s.seIbaARecuperar)}</b></li>
+        <li>− Desembolsos (cuotas liquidadas): <b>${fmtMoney(s.ajusteDesembolsos)}</b></li>
+        ${s.ajusteCondonaciones ? `<li>− Condonaciones (cuotas de ventas condonadas hoy): <b>${fmtMoney(s.ajusteCondonaciones)}</b></li>` : ''}
+        <li>= Lo esperado: <b>${fmtMoney(s.esperado)}</b></li>
+        <li>− No dieron pago: <b>${fmtMoney(s.moraCents)}</b></li>
+        <li>− Sin registrar: <b>${fmtMoney(s.sinRegistrarCents)}</b></li>
+        <li>= Se recuperó: <b>${fmtMoney(s.recaudado)}</b></li>
+      </ul>
+    </div>`;
   res.send(layout(req, `Resumen de cartera — ${portfolio.name}`, `
     <p><a href="/resumen-carteras">← Resumen de carteras</a></p>
     <h1>Resumen de cartera — ${esc(portfolio.name)}</h1>
@@ -2653,133 +2702,17 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       <h3>Totales de caja</h3>
       ${bandasTotales}
     </div>
+    ${resumenGeneralCartera}
   `));
 });
 
-// ================= Resumen general (solo cuenta maestra) =================
-function tarjetaResumen(titulo, s, esGlobal) {
-  const conc = `
-    <h3>Conciliación del día</h3>
-    <ul class="plain-list">
-      <li>Se iba a recuperar: <b>${fmtMoney(s.seIbaARecuperar)}</b></li>
-      <li>− Desembolsos (cuotas liquidadas): <b>${fmtMoney(s.ajusteDesembolsos)}</b></li>
-      ${s.ajusteCondonaciones ? `<li>− Condonaciones (cuotas de ventas condonadas hoy): <b>${fmtMoney(s.ajusteCondonaciones)}</b></li>` : ''}
-      <li>= Lo esperado: <b>${fmtMoney(s.esperado)}</b></li>
-      <li>− No dieron pago: <b>${fmtMoney(s.moraCents)}</b></li>
-      <li>− Sin registrar: <b>${fmtMoney(s.sinRegistrarCents)}</b></li>
-      <li>= Se recuperó: <b>${fmtMoney(s.recaudado)}</b></li>
-    </ul>`;
-  return `<div class="card ${esGlobal ? 'global-card' : ''}">
-    <h2>${esc(titulo)}</h2>
-    <div class="big-num">${fmtMoney(s.saldoPorRecaudar)}</div>
-    <div class="muted">saldo por recaudar</div>
-    <ul class="plain-list">
-      <li>Capital por recaudar: <b>${fmtMoney(s.capitalPorRecaudar)}</b></li>
-      <li>Interés por recaudar: <b>${fmtMoney(s.interesPorRecaudar)}</b></li>
-      <li>Porcentaje cobrado hoy: <b>${s.pctCobrado.toFixed(1)}%</b> (${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)})</li>
-      <li>Mora de hoy: <b>${s.pctMora.toFixed(1)}%</b> (${fmtMoney(s.moraCents)} no cobrado)</li>
-      <li>Clientes: <b>${s.conteos.total}</b> en total · ${s.conteos.activos} por cobrar · ${s.conteos.terminados} ya terminaron</li>
-      <li>Hoy: ${s.conteos.pagaron} pagaron · ${s.conteos.noDieronPago} no dieron pago · ${s.conteos.sinRegistrar} sin registrar · ${s.conteos.desembolsaron} desembolsaron de nuevo</li>
-    </ul>
-    ${conc}
-  </div>`;
-}
-app.get('/resumen-general', auth.requireAdmin, (req, res) => {
-  const day = validDay(req);
-  const { global, porCartera } = stats.resumenGeneral(day);
-  const pctCap = global.saldoPorRecaudar > 0 ? (global.capitalPorRecaudar / global.saldoPorRecaudar) * 100 : 0;
-  const barraAvance = (nombre, s, esGlobal) => {
-    const pct = s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100) : 0;
-    return `<div class="rg-bar-row${esGlobal ? ' global' : ''}">
-      <div class="rg-bar-head"><span>${esc(nombre)}</span><b>${pct.toFixed(0)}%</b></div>
-      <div class="progress"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div>
-      <div class="rg-bar-sub">${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}</div>
-    </div>`;
-  };
-  const tarjetaAnillos = s => {
-    const pctVisitas = s.conteos.aVisitar > 0 ? (s.conteos.visitados / s.conteos.aVisitar) * 100 : 0;
-    return `<div class="rg-ring-card">
-      <div class="rg-ring-head"><b>${esc(s.portfolio.name)}</b><span class="rg-estado${s.cerrado ? ' cerrado' : ''}">${s.cerrado ? 'Día cerrado' : s.caja ? 'Día abierto' : 'Caja cerrada'}</span></div>
-      ${anillo(pctVisitas, '#1d9e4b', 'Visitas hoy', `${s.conteos.visitados} de ${s.conteos.aVisitar} clientes`)}
-      ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
-    </div>`;
-  };
-  const filaCartera = s => `<tr>
-      <td><b>${esc(s.portfolio.name)}</b></td>
-      <td class="num">${s.conteos.activos}</td>      <td class="num">${fmtMoney(s.saldoPorRecaudar)}</td>
-      <td class="num">${fmtMoney(s.recaudado)}</td>
-      <td class="num">${s.pctCobrado.toFixed(0)}%</td>
-      <td class="num">${fmtMoney(s.moraCents)}</td>
-      <td class="num">${s.conteos.sinRegistrar}</td>
-      <td>${s.cerrado ? 'Cerrado' : s.caja ? 'Abierto' : 'Caja cerrada'}</td>
-    </tr>`;
-  const filaConciliacion = (nombre, s) => `<tr>
-      <td><b>${esc(nombre)}</b></td>
-      <td class="num">${fmtMoney(s.seIbaARecuperar)}</td>
-      <td class="num">− ${fmtMoney(s.ajusteDesembolsos)}</td>
-      <td class="num">${s.ajusteCondonaciones ? '− ' + fmtMoney(s.ajusteCondonaciones) : '—'}</td>
-      <td class="num">${fmtMoney(s.esperado)}</td>
-      <td class="num">− ${fmtMoney(s.moraCents)}</td>
-      <td class="num">− ${fmtMoney(s.sinRegistrarCents)}</td>
-      <td class="num"><b>${fmtMoney(s.recaudado)}</b></td>
-    </tr>`;
-  res.send(layout(req, 'Resumen general', `
-    <h1>Resumen general</h1>
-    <p class="muted">${esc(fmtFechaLarga(day))} · Solo visible para la cuenta maestra</p>
-    <div class="stats">
-      <div class="card stat"><span>Saldo por recaudar</span><b>${fmtMoney(global.saldoPorRecaudar)}</b><small>${global.conteos.activos} clientes por cobrar</small></div>
-      <div class="card stat"><span>Recaudado hoy</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small></div>
-      <div class="card stat"><span>Mora de hoy</span><b>${fmtMoney(global.moraCents)}</b><small>${global.pctMora.toFixed(1)}% · ${global.conteos.noDieronPago} no dieron pago</small></div>
-      <div class="card stat"><span>Clientes</span><b>${global.conteos.total}</b><small>${global.conteos.terminados} ya terminaron</small></div>
-    </div>
-    <div class="card">
-      <h2>Visitas y recaudo de hoy por cartera</h2>
-      <div class="rg-rings">
-        ${porCartera.map(tarjetaAnillos).join('')}
-      </div>
-    </div>
-    <div class="card">
-      <h2>Avance de hoy por cartera</h2>
-      ${barraAvance('Todas las carteras', global, true)}
-      ${porCartera.map(s => barraAvance(s.portfolio.name, s, false)).join('')}
-    </div>
-    <div class="card">
-      <h2>Saldo por recaudar: capital e interés</h2>
-      <div class="rg-stack"><div class="seg cap" style="width:${pctCap.toFixed(1)}%"></div><div class="seg int" style="width:${(100 - pctCap).toFixed(1)}%"></div></div>
-      <p class="rg-legend"><span class="dot cap"></span> Capital: <b>${fmtMoney(global.capitalPorRecaudar)}</b> (${pctCap.toFixed(0)}%) &nbsp; <span class="dot int"></span> Interés: <b>${fmtMoney(global.interesPorRecaudar)}</b> (${(100 - pctCap).toFixed(0)}%)</p>
-    </div>
-    <div class="card">
-      <h2>Carteras</h2>
-      <div class="tabla-wrap"><table class="tabla">
-        <thead><tr><th>Cartera</th><th class="num">Clientes</th><th class="num">Saldo por recaudar</th><th class="num">Recaudado hoy</th><th class="num">Avance</th><th class="num">Mora de hoy</th><th class="num">Sin registrar</th><th>Estado</th></tr></thead>
-        <tbody>
-          ${porCartera.map(filaCartera).join('')}
-          <tr class="total"><td><b>Total</b></td><td class="num"><b>${global.conteos.activos}</b></td><td class="num"><b>${fmtMoney(global.saldoPorRecaudar)}</b></td><td class="num"><b>${fmtMoney(global.recaudado)}</b></td><td class="num"><b>${global.pctCobrado.toFixed(0)}%</b></td><td class="num"><b>${fmtMoney(global.moraCents)}</b></td><td class="num"><b>${global.conteos.sinRegistrar}</b></td><td></td></tr>
-        </tbody>
-      </table></div>
-    </div>
-    <div class="card">
-      <h2>Conciliación del día</h2>
-      <div class="tabla-wrap"><table class="tabla">
-        <thead><tr><th>Cartera</th><th class="num">Se iba a recuperar</th><th class="num">Desembolsos</th><th class="num">Condonaciones</th><th class="num">Esperado</th><th class="num">No pagos</th><th class="num">Sin registrar</th><th class="num">Recuperado</th></tr></thead>
-        <tbody>
-          ${porCartera.map(s => filaConciliacion(s.portfolio.name, s)).join('')}
-          ${filaConciliacion('Total', global)}
-        </tbody>
-      </table></div>
-    </div>
-    <details class="card">
-      <summary><b>Cómo se calcula</b></summary>
-      <ul class="plain-list">
-        <li><b>Capital e interés por recaudar:</b> el interés de los créditos es fijo del 44%, así que el saldo por recaudar se reparte como capital = saldo ÷ 1.44 e interés = saldo − capital. En los créditos registrados como desembolso se conserva además el monto otorgado real.</li>
-        <li><b>Porcentaje cobrado:</b> lo recaudado hoy entre lo esperado hoy.</li>
-        <li><b>Visitas de hoy:</b> clientes ya registrados hoy (pagaron, no dieron pago o desembolsaron de nuevo) entre los clientes por visitar de la cartera. El círculo de recaudo usa el mismo porcentaje cobrado.</li>
-        <li><b>Mora de hoy:</b> solo cuenta la cuota de los clientes marcados «No dio pago». Quienes desembolsaron de nuevo no son mora, porque su crédito anterior se liquidó con el nuevo desembolso; quienes quedaron sin registrar tampoco cuentan como mora.</li>
-        <li><b>Conciliación del día:</b> se iba a recuperar la suma de las cuotas de todos los clientes activos al inicio del día; a eso se le restan las cuotas de quienes desembolsaron de nuevo (ya no se esperaban) y las de las ventas condonadas ese día (esa deuda ya no se debe), y queda lo esperado; de lo esperado se restan los no pagos y los sin registrar, y el resultado es lo recuperado. La cuenta cierra exacta.</li>
-      </ul>
-    </details>
-  `));
-});
+// ================= Resumen general → fusionado en Resumen de carteras =================
+// El antiguo apartado «Resumen general» desapareció (Víctor, 2026-12-02):
+// sus datos viven ahora en el panel «Resumen de carteras» (totales globales
+// en la lista y, por cartera, saldo/capital/interés, esperado, avance y
+// conciliación en el detalle). La ruta vieja redirige al panel para que
+// ningún enlace guardado truene.
+app.get('/resumen-general', auth.requireAdmin, (req, res) => res.redirect('/resumen-carteras'));
 
 // ================= Administración (solo cuenta maestra) =================
 app.get('/admin', auth.requireAdmin, (req, res) => {

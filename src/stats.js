@@ -53,6 +53,45 @@ function condonacionesDelDia(portfolioId, dayKey) {
 function diaCerrado(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
 }
+// Apertura del día de una cartera (tabla day_opens): la hora en que se
+// selló la primera actividad del día y quién la hizo. Devuelve null si el
+// día no tiene apertura registrada (los días anteriores a esta función
+// quedan así: se muestran «sin registro», nunca se inventa una hora).
+function aperturaDelDia(portfolioId, dayKey) {
+  const row = db.prepare(
+    `SELECT o.opened_at, u.display_name AS user_display, u.username AS user_username
+     FROM day_opens o LEFT JOIN users u ON u.id = o.user_id
+     WHERE o.portfolio_id = ? AND o.day_key = ?`
+  ).get(portfolioId, dayKey);
+  if (!row) return null;
+  return { opened_at: row.opened_at, usuario: row.user_display || row.user_username || null };
+}
+// Cierre del día de una cartera (tabla day_closes): hora exacta y quién
+// cerró. Los cierres viejos no guardaron el usuario en day_closes: se
+// busca en la bitácora, en el evento «Cerró el día» de esa cartera dentro
+// de ese día (el día de Chihuahua va de las 06:00 UTC a las 06:00 UTC del
+// día siguiente, igual que la página de bitácora).
+function cierreDelDia(portfolioId, dayKey) {
+  const row = db.prepare('SELECT * FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
+  if (!row) return null;
+  let usuario = row.closed_by_name || null;
+  if (!usuario && row.closed_by) {
+    const u = db.prepare('SELECT display_name FROM users WHERE id = ?').get(row.closed_by);
+    usuario = (u && u.display_name) || null;
+  }
+  if (!usuario) {
+    const act = db.prepare(
+      `SELECT user_id, username FROM actividad
+       WHERE accion = 'Cerró el día' AND portfolio_id = ? AND ts >= ? AND ts < ?
+       ORDER BY id ASC LIMIT 1`
+    ).get(portfolioId, `${dayKey} 06:00:00`, `${addDaysKey(dayKey, 1)} 06:00:00`);
+    if (act) {
+      const u = act.user_id ? db.prepare('SELECT display_name FROM users WHERE id = ?').get(act.user_id) : null;
+      usuario = (u && u.display_name) || act.username || null;
+    }
+  }
+  return { closed_at: row.closed_at, usuario };
+}
 
 // Estadísticas completas de una cartera para un día (conciliación incluida).
 function statsCartera(portfolio, dayKey) {
@@ -145,6 +184,8 @@ function statsCartera(portfolio, dayKey) {
     portfolio,
     dayKey,
     cerrado: diaCerrado(pid, dayKey),
+    apertura: aperturaDelDia(pid, dayKey),
+    cierre: cierreDelDia(pid, dayKey),
     activosInicio,
     activosAhora,
     terminados,
@@ -393,6 +434,7 @@ function resumenAsesor(portfolioId, cierreDay) {
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia, diaCerrado,
+  aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
   moraAlDia, moraSemana, resumenAsesor,

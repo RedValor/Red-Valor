@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const PDFDocument = require('pdfkit');
-const { fmtMoney, fmtCuotas, fmtFechaCorta, fmtFechaLarga } = require('./util');
+const { fmtMoney, fmtCuotas, fmtFechaCorta, fmtFechaLarga, fmtFechaHora } = require('./util');
 
 const LOGO = path.join(__dirname, '..', 'public', 'logo.jpg');
 // Logo en blanco y sin fondo, para la banda azul marino del encabezado:
@@ -99,6 +99,18 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   doc.font('Helvetica-Bold').fontSize(14).text(`Cartera: ${portfolioName}`);
   doc.font('Helvetica').fontSize(12).fillColor(GRAY)
     .text(`Fecha del corte: ${fmtFechaLarga(dayKey)} (${dayKey})`);
+  // Control de apertura y cierre de la caja (Víctor, 2026-12-02): a qué
+  // hora se abrió el día y a qué hora se cerró, y quién hizo cada cosa.
+  // Sin apertura registrada (días anteriores a esta función) se dice
+  // «sin registro»; sin cierre, «sin cierre».
+  const aperturaTxt = stats.apertura
+    ? `${fmtFechaHora(stats.apertura.opened_at)}${stats.apertura.usuario ? ` · ${stats.apertura.usuario}` : ''}`
+    : 'sin registro';
+  const cierreTxt = stats.cierre
+    ? `${fmtFechaHora(stats.cierre.closed_at)}${stats.cierre.usuario ? ` · ${stats.cierre.usuario}` : ''}`
+    : 'sin cierre';
+  doc.font('Helvetica').fontSize(12).fillColor(GRAY)
+    .text(`Apertura: ${aperturaTxt}   ·   Cierre: ${cierreTxt}`);
   doc.fillColor('#111');
 
   seccion(doc, `Pagos recibidos (${stats.pagos.length})`);

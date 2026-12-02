@@ -63,6 +63,19 @@ function drawerHtml(req) {
     // El total del menú es el saldo de caja del cuadre: incluye los
     // movimientos capturados a mano, igual que la página de Movimientos.
     const cuadre = cuadreCaja(d.portfolio.id, s.dayKey, s);
+    // Control de apertura y cierre de la caja (Víctor, 2026-12-02): a qué
+    // hora se abrió el día de esta cartera y a qué hora se cerró, y quién
+    // hizo cada cosa. Si el día en pantalla es hoy basta la hora; si es un
+    // día anterior (el menú del Corte), va fecha y hora. Sin apertura
+    // registrada (días anteriores a esta función) se dice «sin registro».
+    const esHoyDrawer = s.dayKey === todayKey();
+    const horaDrawer = (ts) => esHoyDrawer ? fmtHora(ts) : fmtFechaHora(ts);
+    const aperturaTxt = s.apertura
+      ? `${horaDrawer(s.apertura.opened_at)}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}`
+      : 'sin registro';
+    const cierreTxt = s.cierre
+      ? `${horaDrawer(s.cierre.closed_at)}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}`
+      : 'Día abierto · aún sin cierre';
     seccion = `
     <div class="drawer-sec">
       <label class="drawer-label">CARTERA
@@ -91,6 +104,10 @@ function drawerHtml(req) {
       <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini drawer-progress"><div class="fill" data-fill style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
         <p class="muted">Avance del día: <b data-pct>${s.pctCobrado.toFixed(0)}%</b> · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}</p>
+      </div>
+      <div class="drawer-rows drawer-horas">
+        <div class="drow"><span>🟢 Apertura</span><b>${aperturaTxt}</b></div>
+        <div class="drow"><span>🔴 Cierre</span><b>${cierreTxt}</b></div>
       </div>
     </div>`;
   } else if (carteras.length) {
@@ -196,6 +213,31 @@ function logActividad(user, accion, detalle, extra = {}) {
         extra.portfolioId ?? null, extra.clientId ?? null,
         accion, detalle || null, extra.lat ?? null, extra.lng ?? null);
   } catch { /* la bitácora es secundaria: si falla, la operación sigue */ }
+}
+// ---------- Apertura del día por cartera ----------
+// Sella la apertura de la caja/día de una cartera UNA sola vez (tabla
+// day_opens, única por cartera y día): la primera actividad del día, ya
+// sea abrir la página de la cartera, registrar un pago o una marca, un
+// movimiento manual o la primera operación de una sincronización sin
+// conexión (en ese caso se pasa la hora en que se registró en campo,
+// openedAtUtc). Queda también en la bitácora como «Abrió el día», solo la
+// primera vez. Si el día ya está cerrado no se sella nada: su apertura, si
+// la hubo, ya quedó registrada antes del cierre, y los días anteriores a
+// esta función se quedan «sin registro», nunca se inventa una hora.
+// Registrar la apertura nunca debe tumbar la operación que la disparó.
+function registrarApertura(portfolioId, dayKey, user, openedAtUtc) {
+  try {
+    if (!portfolioId || !dayKey || !user) return;
+    if (stats.diaCerrado(portfolioId, dayKey)) return;
+    const r = openedAtUtc
+      ? db.prepare('INSERT OR IGNORE INTO day_opens (portfolio_id, day_key, opened_at, user_id) VALUES (?, ?, ?, ?)')
+        .run(portfolioId, dayKey, openedAtUtc, user.id)
+      : db.prepare('INSERT OR IGNORE INTO day_opens (portfolio_id, day_key, user_id) VALUES (?, ?, ?)')
+        .run(portfolioId, dayKey, user.id);
+    if (r.changes) {
+      logActividad(user, 'Abrió el día', null, { portfolioId });
+    }
+  } catch { /* la apertura es control secundario: si falla, la operación sigue */ }
 }
 // Coordenadas que manda el navegador (GPS del celular); null si no llegaron
 // o no son válidas. La ubicación nunca bloquea un registro.
@@ -692,6 +734,10 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   if (!portfolio) return;
   stats.ensureWeeklySnapshots();
   const day = todayKey();
+  // Abrir la cartera es la primera actividad típica del día: sella la
+  // apertura (solo la primera vez) antes de calcular las cifras, para que
+  // el menú lateral ya la muestre en esta misma visita.
+  registrarApertura(portfolio.id, day, req.user);
   const s = stats.statsCartera(portfolio, day);
   req.drawerData = { portfolio, s };
   // La lista se muestra completa: el buscador y los filtros de estado de hoy
@@ -951,6 +997,7 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
         .run(nuevoClienteId, portfolio.id, data.fecha, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
     }
   });
+  registrarApertura(portfolio.id, todayKey(), req.user);
   logActividad(req.user, esRenovacion ? 'Agregó un cliente (renovación)' : 'Agregó un cliente',
     `${nombreAlta} (${portfolio.name})${esRenovacion ? ' — enlazado a su registro anterior' : ''}`, { portfolioId: portfolio.id });
   res.redirect(back(`/cartera/${portfolio.id}`, { msg: esRenovacion ? `Cliente agregado (renovación): ${nombreAlta}` : `Cliente agregado: ${nombreAlta}` }));
@@ -1254,6 +1301,7 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
     info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes, descripcion) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
       .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes, descripcion);
   });
+  registrarApertura(c.portfolio_id, day, req.user);
   logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Aviso push a la cuenta maestra: Víctor sigue en vivo los pagos que
   // registran los asesores (sin bloquear la respuesta).
@@ -1334,6 +1382,7 @@ app.post('/cliente/:id/nopago', auth.requireLogin, (req, res) => {
   db.prepare(`INSERT INTO no_payments (client_id, portfolio_id, day_key, reason) VALUES (?, ?, ?, ?)
               ON CONFLICT(client_id, day_key) DO UPDATE SET reason = excluded.reason`)
     .run(c.id, c.portfolio_id, day, reason);
+  registrarApertura(c.portfolio_id, day, req.user);
   logActividad(req.user, reason === 'sin_pago' ? 'Marcó «No dio pago»' : 'Marcó «Desembolsó de nuevo»', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `${c.name}: marcado como ${reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}.` }));
 });
@@ -1341,6 +1390,7 @@ app.post('/cliente/:id/quitar-nopago', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
   db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, todayKey());
+  registrarApertura(c.portfolio_id, todayKey(), req.user);
   logActividad(req.user, 'Quitó la marca', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: 'Marca quitada.' }));
 });
@@ -1449,6 +1499,10 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
       } else {
         throw new Error('Tipo de operación desconocido.');
       }
+      // La primera operación aplicada del día también sella la apertura de
+      // la cartera, con la hora en que se registró en campo (op.ts), no la
+      // hora en que llegó la sincronización.
+      registrarApertura(c.portfolio_id, dayKey, req.user, fecha.toISOString().slice(0, 19).replace('T', ' '));
       r.status = 'aplicado'; delete r.error;
     } catch (e) {
       r.status = 'rechazado';
@@ -1486,6 +1540,7 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
                 ON CONFLICT(client_id, day_key) DO UPDATE SET reason = 'nuevo_desembolso'`)
       .run(c.id, c.portfolio_id, day);
   });
+  registrarApertura(c.portfolio_id, day, req.user);
   logActividad(req.user, 'Registró nuevo crédito (desembolso)', `${c.name}: ${fmtMoney(monto)}`, { portfolioId: c.portfolio_id, clientId: c.id });
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: `Nuevo crédito registrado para ${c.name}: saldo ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}.` }));
 });
@@ -1495,6 +1550,11 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
   const day = todayKey();
+  // Si el cierre es la primera actividad registrada del día (se puede
+  // cerrar desde la página del Corte sin haber abierto el tablero), la
+  // apertura se sella en este momento: nunca queda un cierre sin apertura
+  // el mismo día a partir de esta función.
+  registrarApertura(portfolio.id, day, req.user);
   const s = stats.statsCartera(portfolio, day); // cifras del día, para el aviso push del cierre
   const pendientes = db.prepare('SELECT * FROM payments WHERE portfolio_id = ? AND day_key = ? AND applied = 0 ORDER BY id ASC').all(portfolio.id, day);
   db.tx(() => {
@@ -1506,7 +1566,10 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
       aplicarPagoAlCliente(c, p.amount_cents, day);
       db.prepare('UPDATE payments SET applied = 1 WHERE id = ?').run(p.id);
     }
-    db.prepare('INSERT OR IGNORE INTO day_closes (portfolio_id, day_key) VALUES (?, ?)').run(portfolio.id, day);
+    // El cierre guarda hora exacta (closed_at) y quién cerró, para el
+    // control de apertura y cierre de cada cartera.
+    db.prepare('INSERT OR IGNORE INTO day_closes (portfolio_id, day_key, closed_by, closed_by_name) VALUES (?, ?, ?, ?)')
+      .run(portfolio.id, day, req.user.id, req.user.display_name);
   });
   stats.ensureWeeklySnapshots(true);
   logActividad(req.user, 'Cerró el día', `${portfolio.name}: se aplicaron ${pendientes.length} pagos`, { portfolioId: portfolio.id });
@@ -1633,6 +1696,7 @@ app.post('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   if (!descripcion) return res.redirect(back(destino, { err: 'Escribe la descripción: qué ingreso o egreso es.' }));
   db.prepare('INSERT INTO movimientos (portfolio_id, day_key, tipo, monto_cents, descripcion, user_id, username) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(portfolio.id, day, tipo, monto, descripcion, req.user.id, req.user.username);
+  registrarApertura(portfolio.id, day, req.user);
   logActividad(req.user, tipo === 'ingreso' ? 'Registró un ingreso' : 'Registró un egreso', `${descripcion}: ${fmtMoney(monto)} (${portfolio.name})`, { portfolioId: portfolio.id });
   res.redirect(back(destino, { msg: 'Movimiento agregado.' }));
 });
@@ -1667,6 +1731,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
     <h1>Corte del día — ${esc(portfolio.name)}</h1>
     <p class="muted">${esc(fmtFechaLarga(day))} (${day}) · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
+    <p class="muted">🟢 Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · 🔴 Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
     <div class="card">
       <h2>Pagos recibidos (${s.pagos.length})</h2>

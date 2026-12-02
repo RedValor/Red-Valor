@@ -78,6 +78,22 @@ CREATE TABLE IF NOT EXISTS day_closes (
   closed_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (portfolio_id, day_key)
 );
+-- Apertura del día por cartera (Víctor, 2026-12-02): para llevar el
+-- control de a qué hora se abre y se cierra la caja de cada cartera, como
+-- en la app de referencia («Número apertura»). La apertura se sella UNA
+-- sola vez: la primera actividad del día de esa cartera (abrir su página,
+-- un pago, una marca, un movimiento manual o una sincronización sin
+-- conexión), con el usuario que la hizo. Los días anteriores a esta
+-- función quedan sin renglón: su apertura se muestra «sin registro» y
+-- nunca se inventa.
+CREATE TABLE IF NOT EXISTS day_opens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+  day_key TEXT NOT NULL,
+  opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+  user_id INTEGER,
+  UNIQUE (portfolio_id, day_key)
+);
 -- Movimientos de caja capturados a mano (ingresos y egresos con su
 -- descripción) para cuadrar cada cartera. Los pagos y desembolsos del día
 -- ya son movimientos automáticos; esta tabla guarda solo los demás
@@ -116,6 +132,16 @@ CREATE INDEX IF NOT EXISTS idx_disb_day ON disbursements (portfolio_id, day_key)
 CREATE INDEX IF NOT EXISTS idx_clients_portfolio ON clients (portfolio_id);
 CREATE INDEX IF NOT EXISTS idx_snapshots_portfolio ON weekly_snapshots (portfolio_id, week_start);
 `);
+
+// Migración: quién cerró el día. day_closes solo guardaba la hora; ahora
+// también guarda el usuario que cerró (id y nombre tal como se veía en ese
+// momento). Los cierres anteriores quedan en NULL: para mostrarlos se
+// busca al autor en la bitácora (ver cierreDelDia en stats.js).
+{
+  const cols = db.prepare('PRAGMA table_info(day_closes)').all().map(r => r.name);
+  if (!cols.includes('closed_by')) db.exec('ALTER TABLE day_closes ADD COLUMN closed_by INTEGER');
+  if (!cols.includes('closed_by_name')) db.exec('ALTER TABLE day_closes ADD COLUMN closed_by_name TEXT');
+}
 
 // Migración: bases creadas antes de la sección «Clientes por semana» no tienen
 // clients.created_at. Se agrega y se rellena con la fecha de desembolso, que es

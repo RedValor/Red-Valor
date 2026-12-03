@@ -517,12 +517,29 @@
     function normalizar(t) {
       return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
+    // Desde 2026-12-03, «Todos» ya no muestra la lista completa: muestra
+    // solo a los clientes SIN registro hoy (los pendientes), para que la
+    // lista se vaya acortando conforme avanza la ruta y no estorbe. En
+    // cuanto se registra un pago, una marca «No dio pago», un adelanto o
+    // una condonación, el cliente sale de «Todos» y se consulta solo en
+    // su apartado (Pagaron, No pagaron, Adelantos o Condonaciones); al
+    // quitar el registro del día, vuelve a «Todos». El predicado se lee
+    // de los mismos data-* con que se pintan las tarjetas: sin pago ni
+    // marca hoy (data-status «sin-registrar»), sin condonación de hoy
+    // (data-cond) y sin cobertura de adelanto (data-adelanto). El conteo
+    // del chip «Todos» usa el mismo predicado, igual que el servidor.
+    function esPendiente(card) {
+      return card.getAttribute('data-status') === 'sin-registrar'
+        && card.getAttribute('data-cond') !== '1'
+        && card.getAttribute('data-adelanto') !== '1';
+    }
     function aplicarFiltro() {
       var q = normalizar(inputBuscar ? inputBuscar.value : '');
       var visibles = 0;
       lista.querySelectorAll('.client-card').forEach(function (card) {
         var okEstado = filtroActivo === 'todos'
-          || (filtroActivo === 'criticos'
+          ? esPendiente(card)
+          : (filtroActivo === 'criticos'
             ? Number(card.getAttribute('data-faltas') || 0) >= 2
             : filtroActivo === 'nuevos'
               ? card.getAttribute('data-nuevo') === '1'
@@ -536,13 +553,22 @@
         card.style.display = show ? '' : 'none';
         if (show) visibles++;
       });
-      if (sinResultados) sinResultados.hidden = visibles > 0;
+      if (sinResultados) {
+        sinResultados.hidden = visibles > 0;
+        if (visibles === 0) {
+          // Con «Todos» vacío porque ya se registró a todos, el mensaje
+          // es de cierre del día, no de «sin coincidencias».
+          sinResultados.textContent = (filtroActivo === 'todos' && !q && lista.querySelector('.client-card'))
+            ? 'Ya no quedan clientes por registrar hoy 🎉'
+            : 'Ningún cliente coincide con el filtro.';
+        }
+      }
     }
     function contarChips() {
       if (!chipsRow) return;
       var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0, criticos: 0, nuevos: 0, condonaciones: 0, adelantos: 0 };
       lista.querySelectorAll('.client-card').forEach(function (card) {
-        conteos.todos++;
+        if (esPendiente(card)) conteos.todos++;
         var st = card.getAttribute('data-status');
         if (Object.prototype.hasOwnProperty.call(conteos, st)) conteos[st]++;
         if (Number(card.getAttribute('data-faltas') || 0) >= 2) conteos.criticos++;
@@ -1393,6 +1419,94 @@
   if (selDrawerCartera) selDrawerCartera.addEventListener('change', function () {
     if (selDrawerCartera.value) window.location.href = '/cartera/' + selDrawerCartera.value;
   });
+
+  // ---------- Actualización en vivo de la vista de la cartera ----------
+  // Cada ~20 s, SOLO con la página visible (app en primer plano), se
+  // consulta el sello del estado de la cartera: si OTRA persona registró
+  // algo (el asesor agregando pagos mientras la cuenta maestra mira la
+  // cartera, o al revés), la lista de tarjetas, los conteos y los
+  // totales se repintan SIN recargar la página. Se respeta lo que el
+  // usuario está haciendo: con la hoja de un cliente abierta, una
+  // pantalla completa abierta (Nuevo pago, Nuevo adelanto, Nueva Venta,
+  // Editar…) o el menú lateral abierto NO se reemplaza nada en ese
+  // ciclo (el sello viejo se conserva y el cambio se aplica en un ciclo
+  // posterior, ya con todo cerrado); el filtro activo, el texto del
+  // buscador y la posición de scroll se conservan. Si la consulta falla
+  // (sin conexión), se ignora en silencio y se reintenta al siguiente
+  // ciclo. Si el día cambia de estado (se cierra la caja o el día, o se
+  // reabre), se recarga la página para que adopte el modo completo del
+  // nuevo estado (avisos, formularios, solo lectura).
+  (function () {
+    var listaViva = document.getElementById('lista-clientes');
+    if (!listaViva) return;
+    var mRuta = window.location.pathname.match(/^\/cartera\/(\d+)$/);
+    if (!mRuta) return;
+    var urlEstado = '/cartera/' + mRuta[1] + '/estado';
+    var selloVivo = listaViva.getAttribute('data-sello') || null;
+    var diaVivo = listaViva.getAttribute('data-day') || '';
+    var cerradoVivo = listaViva.getAttribute('data-cerrado') === '1';
+    var cajaViva = listaViva.getAttribute('data-caja') === '1';
+    var consultando = false;
+    function algoAbierto() {
+      if (sheetEl && !sheetEl.hidden) return true;
+      if (drawer && drawer.classList.contains('open')) return true;
+      if (document.querySelector('.mov-overlay:not([hidden])')) return true;
+      return false;
+    }
+    function actualizarDrawerVivo(d) {
+      if (!d) return;
+      var mapa = { clientes: d.clientes, pagaron: d.pagaron, nopagos: d.noDieronPago, sinregistrar: d.sinRegistrar };
+      Object.keys(mapa).forEach(function (k) {
+        var el = document.querySelector('[data-drow="' + k + '"]');
+        if (el) el.textContent = mapa[k];
+      });
+      var esp = document.querySelector('[data-drow="esperado"]');
+      if (esp) esp.textContent = fmtCents(d.esperado);
+      var moraB = document.querySelector('[data-drow="mora"]');
+      if (moraB) {
+        moraB.textContent = d.moraPct + ' ›';
+        var enlace = moraB.closest ? moraB.closest('a.drow-link') : null;
+        if (enlace) enlace.classList.toggle('mora', !!d.moraHay);
+      }
+    }
+    function aplicarVivo(data) {
+      var y = window.scrollY || document.documentElement.scrollTop || 0;
+      listaViva.innerHTML = data.cardsHtml;
+      var term = document.getElementById('terminados-wrap');
+      if (term && typeof data.terminadosHtml === 'string') term.innerHTML = data.terminadosHtml;
+      var tit = document.getElementById('clientes-titulo');
+      if (tit) tit.textContent = 'Clientes (' + data.totalClientes + ')';
+      // Reaplica el filtro activo y el texto del buscador, y recuenta
+      // los chips desde las tarjetas nuevas (la misma función de la
+      // página: el conteo del refresco es el de una recarga normal).
+      refrescarListaClientes();
+      if (data.stats) actualizarTotales(data.stats);
+      actualizarDrawerVivo(data.drawer);
+      window.scrollTo(0, y);
+      selloVivo = data.sello;
+    }
+    function consultarVivo() {
+      if (consultando || document.hidden) return;
+      consultando = true;
+      var url = urlEstado + (selloVivo ? '?sello=' + encodeURIComponent(selloVivo) : '');
+      fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(function (data) {
+          consultando = false;
+          if (!data || !data.ok) return;
+          if (!data.cambiado) { selloVivo = data.sello; return; }
+          if (data.dayKey !== diaVivo || !!data.cerrado !== cerradoVivo || !!data.cajaAbierta !== cajaViva) {
+            window.location.reload();
+            return;
+          }
+          if (algoAbierto()) return; // Se aplica en un ciclo posterior.
+          if (leerCola().length) return; // Registros locales por enviar: su sincronización ya recarga.
+          aplicarVivo(data);
+        })
+        .catch(function () { consultando = false; });
+    }
+    setInterval(consultarVivo, 20000);
+  })();
 
   // ---------- Selector flotante de cartera (página de Ventas) ----------
   // Su enlace ya NO vive aquí: va en un script en línea de la propia

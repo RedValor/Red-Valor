@@ -87,12 +87,12 @@ function drawerHtml(req) {
         <select id="drawer-cartera">${opciones}</select>
       </label>
       <div class="drawer-rows">
-        <div class="drow"><span>Clientes</span><b>${s.conteos.activos}</b></div>
-        <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaron}</b></div>
-        <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
-        <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
-        <div class="drow"><span>Esperado hoy</span><b>${fmtMoney(s.esperado)}</b></div>
-        <a class="drow drow-link${s.moraSaldoCents ? ' mora' : ''}" href="/cartera/${d.portfolio.id}/mora"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}%` : '0%'} ›</b></a>
+        <div class="drow"><span>Clientes</span><b data-drow="clientes">${s.conteos.activos}</b></div>
+        <div class="drow"><span>Pagos hoy</span><b data-drow="pagaron">${s.conteos.pagaron}</b></div>
+        <div class="drow"><span>No pagos</span><b data-drow="nopagos">${s.conteos.noDieronPago}</b></div>
+        <div class="drow"><span>Sin registrar</span><b data-drow="sinregistrar">${s.conteos.sinRegistrar}</b></div>
+        <div class="drow"><span>Esperado hoy</span><b data-drow="esperado">${fmtMoney(s.esperado)}</b></div>
+        <a class="drow drow-link${s.moraSaldoCents ? ' mora' : ''}" href="/cartera/${d.portfolio.id}/mora"><span>Mora de la cartera</span><b data-drow="mora">${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}%` : '0%'} ›</b></a>
       </div>
       <div class="drawer-dinero">
         <span class="drawer-label">DINERO DEL DÍA</span>
@@ -865,28 +865,19 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
 });
 
 // ================= Ventas (página de la cartera) =================
-app.get('/cartera/:id', auth.requireLogin, (req, res) => {
-  const portfolio = getPortfolio(req, res, req.params.id);
-  if (!portfolio) return;
-  // Última cartera del usuario: queda guardada para que la próxima
-  // vez que entre a la app abra directo aquí (ver la ruta «/»).
-  if (req.user.last_portfolio_id !== portfolio.id) {
-    db.prepare('UPDATE users SET last_portfolio_id = ? WHERE id = ?').run(portfolio.id, req.user.id);
-    req.user.last_portfolio_id = portfolio.id;
-  }
-  stats.ensureWeeklySnapshots();
-  // El día de trabajo de la cartera es el de su caja abierta: la caja NO
-  // rueda a medianoche, así que con la caja abierta desde ayer esta
-  // página sigue mostrando y trabajando ese día. Sin caja abierta, la
-  // cartera queda en modo de consulta (solo lectura) con las cifras del
-  // día calendario y el aviso de «Caja cerrada».
+// ---------- Vista de la cartera (Ventas): datos compartidos ----------
+// El día de trabajo de la cartera es el de su caja abierta: la caja NO
+// rueda a medianoche, así que con la caja abierta desde ayer la página
+// sigue mostrando y trabajando ese día. Sin caja abierta, la cartera
+// queda en modo de consulta (solo lectura) con las cifras del día
+// calendario. Estos datos los comparten la página de la cartera y el
+// endpoint de actualización en vivo (/cartera/:id/estado), para que el
+// refresco sin recargar pinte EXACTAMENTE lo mismo que una recarga.
+function vistaCartera(portfolio) {
   const caja = stats.cajaAbierta(portfolio.id);
   const day = caja ? caja.day_key : todayKey();
   const s = stats.statsCartera(portfolio, day);
   const soloLectura = !caja;
-  req.drawerData = { portfolio, s };
-  // La lista se muestra completa: el buscador y los filtros de estado de hoy
-  // trabajan en el navegador sobre las tarjetas (ver public/app.js).
   const activos = s.activosAhora;
   // Los condonados de hoy (saldo $0 por una condonación total de hoy) se
   // quedan visibles en la lista mientras el día está abierto, con su
@@ -910,11 +901,84 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   // condonación registrada hoy (parcial o total). Se cuenta solo sobre la
   // lista visible, igual que el reconteo del navegador (data-cond).
   const idsLista = new Set(listaClientes.map(c => c.id));
-  const nCondonaciones = new Set(s.condonaciones.filter(cd => idsLista.has(cd.client_id)).map(cd => cd.client_id)).size;
+  const idsCondonacionesHoy = new Set(s.condonaciones.filter(cd => idsLista.has(cd.client_id)).map(cd => cd.client_id));
+  const nCondonaciones = idsCondonacionesHoy.size;
   // Conteo del filtro «Adelantos»: clientes de la lista cubiertos por
   // adelanto hoy (su marca se registró hoy y hoy no pagan). Mismo
   // criterio que el data-adelanto de las tarjetas y su reconteo.
   const nAdelantos = listaClientes.filter(c => idsPagaronAdelanto.has(c.id)).length;
+  // Conteo del chip «Todos»: desde 2026-12-03 «Todos» ya no es la lista
+  // completa, sino solo los clientes SIN registro hoy (los pendientes):
+  // sin pago, sin marca, sin adelanto y sin condonación de hoy. Mismo
+  // criterio que el predicado del navegador sobre los data-* de las
+  // tarjetas (data-status «sin-registrar», data-cond y data-adelanto en
+  // 0), para que el conteo del servidor y el reconteo coincidan.
+  const idsMarcasHoy = new Set(s.marcas.map(m => m.client_id));
+  const nPendientes = listaClientes.filter(c => !idsPagaron.has(c.id) && !idsPagaronAdelanto.has(c.id) && !idsMarcasHoy.has(c.id) && !idsCondonacionesHoy.has(c.id) && !idsCondonadosHoy.has(c.id)).length;
+  return {
+    caja, day, s, soloLectura, activos, condonadosHoy, idsCondonadosHoy, listaClientes,
+    conteos: { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes },
+  };
+}
+
+// Sección «Ya terminaron» de la página de la cartera (sin los condonados
+// de hoy, que mientras el día está abierto van en la lista principal).
+function terminadosHtmlDe(s, idsCondonadosHoy) {
+  const terminadosLista = s.terminados.filter(c => !idsCondonadosHoy.has(c.id));
+  return terminadosLista.length ? `
+    <h2>Ya terminaron</h2>
+    ${terminadosLista.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
+}
+
+// Sello de versión de la vista de la cartera: cambia cuando cambia
+// cualquier dato que la página muestra (pagos, marcas, desembolsos,
+// condonaciones, adelantos, movimientos manuales, saldos/estados/fotos
+// de los clientes visibles y terminados, semáforo, cierre del día o
+// estado de la caja). El endpoint de actualización en vivo lo compara
+// con el sello de la página abierta: si es el mismo, responde mínimo y
+// el navegador no toca nada; si cambió, manda la vista nueva completa.
+function selloVistaCartera(v, cuadre) {
+  const s = v.s;
+  const fotoFp = (c) => (c.foto ? `${String(c.foto).length}:${String(c.foto).slice(-16)}` : '');
+  const fp = {
+    day: v.day,
+    cerrado: s.cerrado ? 1 : 0,
+    caja: v.caja ? [v.caja.id, v.caja.day_key, v.caja.opened_at] : null,
+    pagos: s.pagos.map(p => [p.id, p.client_id, p.amount_cents, p.metodo || '', p.applied, p.saldo_antes_cents == null ? 0 : 1]),
+    marcas: s.marcas.map(m => [m.id, m.client_id, m.reason]),
+    desembolsos: s.desembolsos.map(d => [d.id, d.client_id, d.monto_cents, d.cuota_cents]),
+    condonaciones: s.condonaciones.map(cd => [cd.id, cd.client_id, cd.amount_cents]),
+    adelantos: s.adelantos.map(a => [a.id, a.client_id]),
+    manuales: (cuadre && cuadre.manuales ? cuadre.manuales : []).map(m => [m.id, m.tipo, m.monto_cents, m.descripcion, m.created_at]),
+    clientes: v.listaClientes.map(c => [c.id, c.name, c.direccion || '', c.phone || '', c.fecha_desembolso, c.created_at || '', c.saldo_cents, c.cuota_cents, c.cuotas_restantes, c.termino_day_key || '', c.termino_motivo || '', fotoFp(c)]),
+    terminados: s.terminados.map(c => [c.id, c.name, c.termino_day_key || '', c.termino_motivo || '']),
+    faltas: s.faltasPorCliente,
+    esperado: s.esperado,
+    recaudado: s.recaudado,
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(fp)).digest('hex').slice(0, 32);
+}
+
+app.get('/cartera/:id', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  // Última cartera del usuario: queda guardada para que la próxima
+  // vez que entre a la app abra directo aquí (ver la ruta «/»).
+  if (req.user.last_portfolio_id !== portfolio.id) {
+    db.prepare('UPDATE users SET last_portfolio_id = ? WHERE id = ?').run(portfolio.id, req.user.id);
+    req.user.last_portfolio_id = portfolio.id;
+  }
+  stats.ensureWeeklySnapshots();
+  const v = vistaCartera(portfolio);
+  const { caja, day, s, soloLectura, idsCondonadosHoy, listaClientes } = v;
+  const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes } = v.conteos;
+  req.drawerData = { portfolio, s };
+  // La lista se muestra completa: el buscador y los filtros de estado de hoy
+  // trabajan en el navegador sobre las tarjetas (ver public/app.js).
+  // Sello de la vista tal como se sirve: la actualización en vivo lo
+  // compara para saber si lo que la página muestra ya cambió en el
+  // servidor (ver el endpoint /cartera/:id/estado).
+  const selloPagina = selloVistaCartera(v, cuadreCaja(portfolio.id, day, s));
   // Dar de alta un cliente es otorgar un crédito: solo la cuenta maestra.
   // «Nueva Venta» (Víctor, 2026-12-02): el botón flotante «+» abre la
   // pantalla completa estilo la app de referencia, que REEMPLAZA al
@@ -999,10 +1063,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </div>`;
   // Los condonados de hoy no se repiten aquí: mientras el día está abierto
   // van en la lista principal con su leyenda (ver listaClientes).
-  const terminadosLista = s.terminados.filter(c => !idsCondonadosHoy.has(c.id));
-  const terminadosHtml = terminadosLista.length ? `
-    <h2>Ya terminaron</h2>
-    ${terminadosLista.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
+  const terminadosHtml = terminadosHtmlDe(s, idsCondonadosHoy);
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/carteras">← Carteras</a></p>
@@ -1053,13 +1114,13 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
 ${agregarClienteHtml}
 
-    <h2>Clientes (${listaClientes.length})</h2>
+    <h2 id="clientes-titulo">Clientes (${listaClientes.length})</h2>
     <div class="sticky-tools">
       <div class="cc-search">
         <input type="search" id="buscar-cliente" placeholder="Buscar cliente..." value="${esc(req.query.q || '')}" autocomplete="off">
       </div>
       <div class="chips-row" id="chips-filtro">
-        <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${listaClientes.length}</b></button>
+        <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${nPendientes}</b></button>
         <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
         <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
         <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
@@ -1069,11 +1130,11 @@ ${agregarClienteHtml}
         <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
       </div>
     </div>
-    <div id="lista-clientes">
+    <div id="lista-clientes" data-sello="${selloPagina}" data-day="${day}" data-cerrado="${s.cerrado ? 1 : 0}" data-caja="${caja ? 1 : 0}">
     ${listaClientes.map(c => clienteCardHtml(req, c, s, soloLectura)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
-    ${terminadosHtml}
+    <div id="terminados-wrap">${terminadosHtml}</div>
     <div class="sheet-overlay" id="sheet-overlay" hidden></div>
     <div class="sheet" id="client-sheet" hidden>
       <div class="sheet-head">
@@ -1086,6 +1147,63 @@ ${agregarClienteHtml}
       <button type="button" class="sheet-cancel" id="sheet-cancel">Cancelar</button>
     </div>
   `));
+});
+
+// ============ Actualización en vivo de la vista de la cartera ============
+// La página de la cartera abierta consulta este endpoint cada ~20 s con
+// el sello de lo que está mostrando (Víctor, 2026-12-03: «cuando estoy
+// dentro de una cartera y el asesor está agregando pagos no se me
+// actualizan automáticamente»). Si nada cambió, la respuesta es mínima
+// ({ cambiado: false }) y el navegador no toca la página. Si algo cambió
+// (un pago, una marca, un adelanto, un movimiento, un alta registrados
+// por OTRA persona), manda las tarjetas ya renderizadas con la misma
+// función de la página y los mismos totales que usa el registro de pago
+// en vivo, para repintar SIN recargar: la conciliación y los totales del
+// refresco son los de una recarga normal porque salen del mismo cálculo
+// (vistaCartera + statsCartera + cuadreCaja).
+app.get('/cartera/:id/estado', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  res.set('Cache-Control', 'no-store');
+  const v = vistaCartera(portfolio);
+  const s = v.s;
+  const cuadre = cuadreCaja(portfolio.id, v.day, s);
+  const sello = selloVistaCartera(v, cuadre);
+  if (String(req.query.sello || '') === sello) {
+    return res.json({ ok: true, sello, cambiado: false });
+  }
+  res.json({
+    ok: true,
+    cambiado: true,
+    sello,
+    dayKey: v.day,
+    cerrado: s.cerrado,
+    cajaAbierta: !!v.caja,
+    totalClientes: v.listaClientes.length,
+    cardsHtml: v.listaClientes.map(c => clienteCardHtml(req, c, s, v.soloLectura)).join('') || '<p class="muted">Sin clientes.</p>',
+    terminadosHtml: terminadosHtmlDe(s, v.idsCondonadosHoy),
+    // Mismos totales que la respuesta en vivo del registro de pago: la
+    // tira de efectivo/transferencia, las bandas «DINERO DEL DÍA» del
+    // menú lateral y la barra de avance se repintan con actualizarTotales.
+    stats: {
+      recaudado: s.recaudado, esperado: s.esperado, desembolsado: s.desembolsado,
+      recaudadoEfectivo: s.recaudadoEfectivo, recaudadoTransferencia: s.recaudadoTransferencia,
+      saldoCaja: cuadre.saldo, ingMan: cuadre.ingMan, egrMan: cuadre.egrMan,
+      movimientosHtml: movManualesListaHtml(cuadre),
+      // El saldo total por recaudar de la cartera solo viaja a la cuenta maestra.
+      ...(req.user.role === 'admin' ? { saldoPorRecaudar: s.saldoPorRecaudar } : {}),
+      pctCobrado: s.pctCobrado, cerrado: s.cerrado,
+      moraSaldoCents: s.moraSaldoCents, pctMoraSaldo: s.pctMoraSaldo, moraClientes: s.moraClientes,
+    },
+    // Conteos del menú lateral (renglones con data-drow) y su mora.
+    drawer: {
+      clientes: s.conteos.activos, pagaron: s.conteos.pagaron,
+      noDieronPago: s.conteos.noDieronPago, sinRegistrar: s.conteos.sinRegistrar,
+      esperado: s.esperado,
+      moraPct: s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}%` : '0%',
+      moraHay: s.moraSaldoCents > 0,
+    },
+  });
 });
 
 // ================= Acciones de cliente =================
@@ -2265,6 +2383,45 @@ function listaNombres(items, render) {
   if (!items.length) return '<p class="muted">Ninguno.</p>';
   return '<ul class="plain-list">' + items.map(render).join('') + '</ul>';
 }
+
+// ===== Secciones del Corte y el Resumen del día (Víctor, 2026-12-03) =====
+// Rediseño SOLO de presentación: cada apartado es una tarjeta limpia con
+// encabezado (título, conteo y total a la derecha), renglones con el
+// nombre en semibold, la línea de detalle en gris debajo y el monto
+// alineado a la derecha sin partirse, y banda de pie con los desgloses.
+// Los datos, cifras, enlaces y notas son EXACTAMENTE los mismos que
+// salían con las listas de viñetas; solo cambia cómo se ven.
+function secRow(nombre, detalle, monto, montoCls) {
+  return `<div class="sec-row"><div class="sec-main"><div class="sec-nombre">${nombre}</div>${detalle ? `<div class="sec-det">${detalle}</div>` : ''}</div>${monto ? `<div class="sec-monto${montoCls ? ' ' + montoCls : ''}">${monto}</div>` : ''}</div>`;
+}
+function secLista(items, render) {
+  if (!items.length) return '<p class="sec-vacio">Ninguno.</p>';
+  return items.map(render).join('');
+}
+function secCard(titulo, conteo, cuerpo, opts = {}) {
+  return `<div class="card sec-card${opts.cls ? ' ' + opts.cls : ''}">
+    <div class="sec-head"><h2${opts.tituloCls ? ` class="${opts.tituloCls}"` : ''}>${titulo}${conteo !== null && conteo !== undefined ? ` <span class="sec-count">${conteo}</span>` : ''}</h2>${opts.total ? `<div class="sec-head-total"><span>${opts.totalLabel}</span><b>${opts.total}</b></div>` : ''}</div>
+    ${cuerpo}
+    ${opts.pie || ''}
+    ${opts.nota ? `<p class="sec-nota">${opts.nota}</p>` : ''}
+  </div>`;
+}
+// Detalle de un pago en las secciones: método · hora · «Ver ubicación»
+// y la nota 📝 si trae descripción. Es la misma información que antes
+// salía revuelta en la misma línea del nombre y el monto.
+function pagoDetalleHtml(p) {
+  const partes = [metodoPagoLabel(p.metodo)];
+  const hora = fmtHora(p.created_at);
+  if (hora) partes.push(hora);
+  let det = esc(partes.join(' · '));
+  if (p.lat) det += ` · <a target="_blank" rel="noopener" href="${mapaLink(p.lat, p.lng)}">Ver ubicación</a>`;
+  if (p.descripcion) det += `<div class="pago-desc">📝 ${esc(p.descripcion)}</div>`;
+  return det;
+}
+const secPagoRow = p => secRow(esc(p.client_name), pagoDetalleHtml(p), fmtMoney(p.amount_cents), 'ok');
+const secMarcaRow = m => secRow(esc(m.client_name), m.reason === 'sin_pago' ? '<span class="txt-bad">No dio pago</span>' : 'Desembolsó de nuevo');
+const secCondRow = cd => secRow(esc(cd.client_name), cd.descripcion ? esc(cd.descripcion) : '', fmtMoney(cd.amount_cents), 'cond');
+const secAdelRow = a => secRow(esc(a.client_name), `cubierto por adelanto (hoy no paga)${a.descripcion ? ` · ${esc(a.descripcion)}` : ''}`);
 app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
@@ -2278,46 +2435,39 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     <p class="muted">${esc(fmtFechaLarga(day))} (${day}) · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
     <p class="muted">🟢 Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · 🔴 Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
-    <div class="card">
-      <h2>Pagos recibidos (${s.pagos.length})</h2>
-      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}
-      <p><b>Total recaudado: ${fmtMoney(s.recaudado)}</b></p>
-      <p>💵 En efectivo: <b>${fmtMoney(s.recaudadoEfectivo)}</b> · 🏦 Por transferencia: <b>${fmtMoney(s.recaudadoTransferencia)}</b><br>
-      Efectivo en mano (efectivo − desembolsos): <b>${fmtMoney(s.recaudadoEfectivo - s.desembolsado)}</b></p>
+    ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
+      total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',
+      pie: `<div class="sec-pie">
+        <div class="sec-pie-row"><span>💵 En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="sec-pie-row"><span>🏦 Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+        <div class="sec-pie-row fuerte"><span>Efectivo en mano (efectivo − desembolsos)</span><b>${fmtMoney(s.recaudadoEfectivo - s.desembolsado)}</b></div>
+      </div>`
+    })}
+    ${secCard('No dieron pago', s.marcas.length, secLista(s.marcas, secMarcaRow))}
+    ${secCard('Desembolsos', s.desembolsos.length, secLista(s.desembolsos, d => secRow(esc(d.client_name), `Nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}`, fmtMoney(d.monto_cents), 'navy')), {
+      total: fmtMoney(s.desembolsado), totalLabel: 'Total desembolsado'
+    })}
+    ${s.condonaciones.length ? secCard('Condonaciones', s.condonaciones.length, secLista(s.condonaciones, secCondRow), {
+      total: fmtMoney(s.condonadoCents), totalLabel: 'Total condonado',
+      nota: 'No es dinero en caja: no suma a lo recaudado ni al saldo de caja. La condonación solo baja la deuda del cliente; ese dinero nunca entró.'
+    }) : ''}
+    ${s.adelantos.length ? secCard('Adelantos', s.adelantos.length, secLista(s.adelantos, secAdelRow), {
+      cls: 'adelantos-card', tituloCls: 'adelanto-titulo',
+      nota: 'Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.'
+    }) : ''}
+    <div class="card sec-card">
+      <div class="sec-head"><h2>Cuadre de caja</h2></div>
+      <div class="drow ok"><span>Pagos</span><b>${fmtMoney(s.recaudado)}</b></div>
+      ${cuadre.ingMan ? `<div class="drow ok"><span>Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
+      <div class="drow subtotal"><span>Total ingresos</span><b>${fmtMoney(cuadre.ingresos)}</b></div>
+      <div class="drow out"><span>Desembolsos</span><b>${fmtMoney(s.desembolsado)}</b></div>
+      ${cuadre.egrMan ? `<div class="drow out"><span>Otros egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>` : ''}
+      <div class="drow subtotal"><span>Total egresos</span><b>${fmtMoney(cuadre.egresos)}</b></div>
+      <div class="sec-saldo${cuadre.saldo < 0 ? ' neg' : ''}"><span>Saldo de caja del día</span><b>${fmtMoney(cuadre.saldo)}</b></div>
+      <p class="sec-nota">Al cerrar el día, la caja queda en $0 y el siguiente día de corte abre en $0. El detalle, movimiento por movimiento, está en <a href="/cartera/${portfolio.id}/movimientos?day=${day}">Movimientos</a>.</p>
     </div>
-    <div class="card">
-      <h2>No dieron pago (${s.marcas.length})</h2>
-      ${listaNombres(s.marcas, m => `<li>${esc(m.client_name)} — ${m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}</li>`)}
-    </div>
-    <div class="card">
-      <h2>Desembolsos (${s.desembolsos.length})</h2>
-      ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — desembolso <b>${fmtMoney(d.monto_cents)}</b> · nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}</li>`)}
-      <p><b>Total desembolsado: ${fmtMoney(s.desembolsado)}</b></p>
-    </div>
-    ${s.condonaciones.length ? `<div class="card">
-      <h2>Condonaciones (${s.condonaciones.length})</h2>
-      ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}
-      <p><b>Total condonado: ${fmtMoney(s.condonadoCents)}</b></p>
-      <p class="muted">No es dinero en caja: no suma a lo recaudado ni al saldo de caja. La condonación solo baja la deuda del cliente; ese dinero nunca entró.</p>
-    </div>` : ''}
-    ${s.adelantos.length ? `<div class="card adelantos-card">
-      <h2 class="adelanto-titulo">Adelantos (${s.adelantos.length})</h2>
-      ${listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — cubierto por adelanto (hoy no paga)${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`)}
-      <p class="muted">Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.</p>
-    </div>` : ''}
-    <div class="card">
-      <h2>Cuadre de caja</h2>
-      <p>Ingresos: pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ingresos ${fmtMoney(cuadre.ingMan)}` : ''} = <b>${fmtMoney(cuadre.ingresos)}</b><br>
-      Egresos: desembolsos ${fmtMoney(s.desembolsado)}${cuadre.egrMan ? ` + otros egresos ${fmtMoney(cuadre.egrMan)}` : ''} = <b>${fmtMoney(cuadre.egresos)}</b></p>
-      <p><b>Saldo de caja del día: ${fmtMoney(cuadre.saldo)}</b></p>
-      <p class="muted">Al cerrar el día, la caja queda en $0 y el siguiente día de corte abre en $0. El detalle, movimiento por movimiento, está en <a href="/cartera/${portfolio.id}/movimientos?day=${day}">Movimientos</a>.</p>
-    </div>
-    <div class="card">
-      <h2>Sin registrar (${s.sinRegistrar.length})</h2>
-      ${listaNombres(s.sinRegistrar, c => `<li>${esc(c.name)}</li>`)}
-      <h2>Terminaron de pagar hoy (${s.terminadosHoy.length})</h2>
-      ${listaNombres(s.terminadosHoy, c => `<li>${esc(c.name)}${c.termino_motivo === 'condonacion' ? ' <span class="muted">(deuda condonada)</span>' : ''}</li>`)}
-    </div>
+    ${secCard('Sin registrar', s.sinRegistrar.length, secLista(s.sinRegistrar, c => secRow(esc(c.name))))}
+    ${secCard('Terminaron de pagar hoy', s.terminadosHoy.length, secLista(s.terminadosHoy, c => secRow(esc(c.name), c.termino_motivo === 'condonacion' ? '(deuda condonada)' : '')))}
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">Descargar PDF de corte</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/corte.pdf?day=${day}" data-share-title="Corte del día — ${esc(portfolio.name)}">Enviar PDF de corte por WhatsApp</button>
@@ -2839,19 +2989,15 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
       ${req.user.role === 'admin' ? `<div class="card stat"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b><small>total de la cartera · solo cuenta maestra</small></div>` : ''}
       <div class="card stat${s.moraSaldoCents ? ' mora-on' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? s.pctMoraSaldo.toFixed(1) : '0'}%</b><small>${s.moraSaldoCents ? `${fmtMoney(s.moraSaldoCents)} en mora · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'} (saldo completo, semáforo)` : 'Sin mora'} · <a href="/cartera/${portfolio.id}/mora?day=${day}">Ver clientes ›</a></small></div>
     </div>
-    <div class="card"><h2>Ya pagaron (${s.pagos.length})</h2>
-      ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}</div>
-    <div class="card"><h2>Faltan por pagar (${s.sinRegistrar.length})</h2>
-      ${listaNombres(s.sinRegistrar, c => `<li>${esc(c.name)} — cuota ${fmtMoney(c.cuota_cents)}</li>`)}</div>
-    <div class="card"><h2>No dieron pago (${s.marcas.length})</h2>
-      ${listaNombres(s.marcas, m => `<li>${esc(m.client_name)} — ${m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo'}</li>`)}</div>
-    <div class="card"><h2>Desembolsaron hoy (${s.desembolsos.length})</h2>
-      ${listaNombres(s.desembolsos, d => `<li>${esc(d.client_name)} — <b>${fmtMoney(d.monto_cents)}</b></li>`)}</div>
-    <div class="card"><h2>Condonados hoy (${s.condonaciones.length})</h2>
-      ${listaNombres(s.condonaciones, cd => `<li>${esc(cd.client_name)} — <b>${fmtMoney(cd.amount_cents)}</b>${cd.descripcion ? ` <span class="muted">· ${esc(cd.descripcion)}</span>` : ''}</li>`)}</div>
-    ${s.adelantos.length ? `<div class="card adelantos-card"><h2 class="adelanto-titulo">Adelantos (${s.adelantos.length})</h2>
-      ${listaNombres(s.adelantos, a => `<li>${esc(a.client_name)} — cubierto por adelanto (hoy no paga)${a.descripcion ? ` <span class="muted">· ${esc(a.descripcion)}</span>` : ''}</li>`)}
-      <p class="muted">Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.</p></div>` : ''}
+    ${secCard('Ya pagaron', s.pagos.length, secLista(s.pagos, secPagoRow))}
+    ${secCard('Faltan por pagar', s.sinRegistrar.length, secLista(s.sinRegistrar, c => secRow(esc(c.name), '', fmtMoney(c.cuota_cents), 'navy')))}
+    ${secCard('No dieron pago', s.marcas.length, secLista(s.marcas, secMarcaRow))}
+    ${secCard('Desembolsaron hoy', s.desembolsos.length, secLista(s.desembolsos, d => secRow(esc(d.client_name), '', fmtMoney(d.monto_cents), 'navy')))}
+    ${secCard('Condonados hoy', s.condonaciones.length, secLista(s.condonaciones, secCondRow))}
+    ${s.adelantos.length ? secCard('Adelantos', s.adelantos.length, secLista(s.adelantos, secAdelRow), {
+      cls: 'adelantos-card', tituloCls: 'adelanto-titulo',
+      nota: 'Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.'
+    }) : ''}
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/resumen.pdf?day=${day}">Descargar PDF</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/resumen.pdf?day=${day}" data-share-title="Resumen del día — ${esc(portfolio.name)}">Enviar PDF por WhatsApp</button>

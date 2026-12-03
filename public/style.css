@@ -762,3 +762,47 @@ details.card summary { cursor: pointer; }
 a.cartera-switch-item:active { background: var(--bg); }
 .cartera-switch-item.actual { color: var(--navy); font-weight: 700; cursor: default; }
 .cs-check { flex: none; width: 1.3em; text-align: center; font-weight: 800; color: var(--navy); }
+
+/* ===== Corte y Resumen del día: secciones en tarjetas (Víctor, 2026-12-03) =====
+   Cada apartado (Pagos recibidos, No dieron pago, Desembolsos,
+   Condonaciones, Adelantos, Cuadre de caja, Sin registrar…) es una
+   tarjeta limpia: encabezado con título, conteo en píldora y total a la
+   derecha; renglones con nombre en semibold, detalle gris debajo y
+   monto alineado a la derecha sin partirse; separadores finos y banda
+   de pie con los desgloses. Mismo patrón visual que Movimientos,
+   Clientes y las bandas de DINERO DEL DÍA. */
+.sec-card { padding: 16px; }
+.sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--border); }
+.sec-head h2 { margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sec-count { background: #eef3f9; color: var(--navy); font-size: .8rem; font-weight: 800; line-height: 1; padding: 4px 9px; border-radius: 999px; }
+.sec-head-total { flex: none; text-align: right; }
+.sec-head-total span { display: block; color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin-bottom: 2px; }
+.sec-head-total b { font-size: 1.12rem; color: var(--navy); white-space: nowrap; }
+.sec-row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-bottom: 1px solid #eef2f7; }
+.sec-row:last-child { border-bottom: none; }
+.sec-main { flex: 1; min-width: 0; }
+.sec-nombre { font-weight: 600; font-size: .99rem; overflow-wrap: anywhere; }
+.sec-det { color: var(--muted); font-size: .85rem; margin-top: 1px; overflow-wrap: anywhere; }
+.sec-det a { color: var(--navy2); font-weight: 600; }
+.sec-det .pago-desc { margin-top: 2px; }
+.txt-bad { color: var(--bad); font-weight: 600; }
+.sec-monto { flex: none; font-weight: 800; font-size: 1rem; white-space: nowrap; padding-top: 1px; }
+.sec-monto.ok { color: var(--ok); }
+.sec-monto.bad { color: var(--bad); }
+.sec-monto.navy { color: var(--navy); }
+.sec-monto.cond { color: #2a7f8f; }
+.sec-vacio { color: #98a4b3; font-size: .92rem; margin: 8px 0 2px; }
+.sec-nota { color: var(--muted); font-size: .86rem; margin: 10px 0 0; }
+.sec-pie { margin-top: 12px; background: #f6f9fc; border: 1px solid #e3ebf4; border-radius: 10px; padding: 4px 12px; }
+.sec-pie-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid #e7eef6; font-size: .94rem; }
+.sec-pie-row:last-child { border-bottom: none; }
+.sec-pie-row span { color: var(--muted); }
+.sec-pie-row b { font-weight: 700; white-space: nowrap; }
+.sec-pie-row.fuerte span { color: var(--navy); font-weight: 700; }
+.sec-pie-row.fuerte b { color: var(--navy); font-size: 1.04rem; }
+.sec-saldo { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #e6f4ec; border: 1.5px solid #4da56d; color: #14663a; border-radius: 9px; padding: 11px 12px; margin-top: 12px; font-weight: 800; font-size: 1rem; }
+.sec-saldo b { font-size: 1.18rem; white-space: nowrap; }
+.sec-saldo.neg { background: #fdeeee; border-color: #d3837d; color: #a02c22; }
+.sec-card .drow.subtotal { border-bottom: 1px solid var(--border); }
+.sec-card .drow.subtotal span { color: var(--navy); font-weight: 700; }
+.sec-card .drow.subtotal b { color: var(--navy); font-size: 1.02rem; }

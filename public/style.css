@@ -354,10 +354,10 @@ details.card summary { cursor: pointer; }
    hay halo. Es solo box-shadow (no ocupa layout): no mueve tamaños ni
    provoca desborde horizontal. */
 .client-card { transition: box-shadow .25s ease, border-color .25s ease; }
-#lista-clientes.glow-pagado .client-card { border-color: rgba(23, 114, 69, .45); box-shadow: 0 0 16px rgba(23, 114, 69, .30), 0 1px 3px rgba(13, 43, 82, .06); }
-#lista-clientes.glow-nopago .client-card { border-color: rgba(179, 38, 30, .42); box-shadow: 0 0 16px rgba(179, 38, 30, .27), 0 1px 3px rgba(13, 43, 82, .06); }
-#lista-clientes.glow-cond .client-card { border-color: rgba(42, 127, 143, .48); box-shadow: 0 0 16px rgba(42, 127, 143, .30), 0 1px 3px rgba(13, 43, 82, .06); }
-#lista-clientes.glow-adelanto .client-card { border-color: rgba(232, 134, 46, .55); box-shadow: 0 0 16px rgba(232, 134, 46, .36), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-pagado .client-card { border-color: rgba(23, 114, 69, .32); box-shadow: 0 0 16px rgba(23, 114, 69, .18), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-nopago .client-card { border-color: rgba(179, 38, 30, .30); box-shadow: 0 0 16px rgba(179, 38, 30, .16), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-cond .client-card { border-color: rgba(42, 127, 143, .34); box-shadow: 0 0 16px rgba(42, 127, 143, .18), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-adelanto .client-card { border-color: rgba(232, 134, 46, .38); box-shadow: 0 0 16px rgba(232, 134, 46, .20), 0 1px 3px rgba(13, 43, 82, .06); }
 /* Movimientos de caja: renglones de ingresos (+) y egresos (−) con el
    saldo acumulado a la derecha. */
 .mov-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border, #dde4ec); }
@@ -775,6 +775,26 @@ details.card summary { cursor: pointer; }
 .cartera-switch-item { display: flex; align-items: center; padding: 13px 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 1.05rem; }
 a.cartera-switch-item:active { background: var(--bg); }
 .cartera-switch-item.actual { color: var(--navy); font-weight: 700; cursor: default; }
+/* Tarjeta de estado de la cartera en Ventas (2026-12-03): el selector de
+   cartera, el día y el día de cobranza en renglones ordenados, y el
+   estado de la caja como píldora de tinte claro — misma paleta, menos
+   carga de color: predominan el blanco y los grises claros, el color va
+   como acento. La lista flotante del selector se posiciona contra
+   .cartera-switch (position: relative), así que meterlo en la tarjeta
+   no la recorta: .card no tiene overflow oculto. */
+.cartera-estado { padding: 14px 16px; }
+.cartera-estado .cartera-switch { margin: 0 0 2px; }
+.cartera-estado .drow b { text-align: right; }
+.cartera-estado-pie { margin-top: 10px; }
+.cartera-estado-pie .rc-chip { font-size: .88rem; padding: 5px 12px; white-space: normal; }
+/* Pie de la tarjeta de cartera en el inicio: estado en píldora clara. */
+.cartera-card-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+/* Tarjeta que envuelve una tabla (Bitácora): menos aire arriba/abajo. */
+.card.tabla-card { padding: 4px 16px 10px; }
+/* Renglones «Ya terminaron» de Ventas: nombre y detalle a la izquierda,
+   botón a la derecha, en una sola fila ordenada. */
+.client-card.done { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.client-card.done .done-main { flex: 1; min-width: 0; }
 .cs-check { flex: none; width: 1.3em; text-align: center; font-weight: 800; color: var(--navy); }
 
 /* ===== Corte y Resumen del día: secciones en tarjetas (Víctor, 2026-12-03) =====

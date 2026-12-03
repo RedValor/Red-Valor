@@ -853,7 +853,7 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
         ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
       </div>
       ${moraLineaHtml(s)}
-      <div class="muted">${estadoCard} · Desembolsado hoy: ${fmtMoney(s.desembolsado)}</div>
+      <div class="cartera-card-pie"><span class="rc-chip ${s.caja ? 'abierta' : s.cerrado ? 'info' : 'cerrada'}">${estadoCard}</span><span class="muted">Desembolsado hoy: ${fmtMoney(s.desembolsado)}</span></div>
     </a>`;
   }).join('');
   res.send(layout(req, 'Carteras', `
@@ -927,7 +927,7 @@ function terminadosHtmlDe(s, idsCondonadosHoy) {
   const terminadosLista = s.terminados.filter(c => !idsCondonadosHoy.has(c.id));
   return terminadosLista.length ? `
     <h2>Ya terminaron</h2>
-    ${terminadosLista.map(c => `<div class="card client-card done"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
+    ${terminadosLista.map(c => `<div class="card client-card done"><div class="done-main"><strong>${esc(c.name)}</strong> <span class="muted">— ${c.termino_motivo === 'condonacion' ? 'crédito condonado el' : 'terminó el'} ${fmtFechaCorta(c.termino_day_key)}</span></div> <a class="btn small" href="/cliente/${c.id}/estado">Estado de cuenta</a></div>`).join('')}` : '';
 }
 
 // Sello de versión de la vista de la cartera: cambia cuando cambia
@@ -1067,6 +1067,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/carteras">← Carteras</a></p>
+    <div class="card cartera-estado">
     <div class="cartera-switch" id="cartera-switch">
       <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
       <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
@@ -1105,7 +1106,10 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') poner(false); });
     })();
     </script>
-    <p class="muted">${esc(fmtFechaLarga(day))} · Día de cobranza: <b>${diaCobranzaNombre(portfolio)}</b> · ${caja ? `<b>🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</b>` : s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>🔒 Caja cerrada</b>'}</p>
+      <div class="drow"><span>Día</span><b>${esc(fmtFechaLarga(day))}</b></div>
+      <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(portfolio)}</b></div>
+      <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta">🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : '<span class="rc-chip cerrada">🔒 Caja cerrada</span>'}</div>
+    </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     <div class="actions-row">
@@ -2922,7 +2926,7 @@ app.get('/cartera/:id/mapa', auth.requireLogin, (req, res) => {
     <h1>Ruta en mapa · ${esc(portfolio.name)}</h1>
     <p class="muted">${conUbi.length} de ${activos.length} clientes con ubicación guardada.</p>
     ${mapaHtml}
-    ${sinUbi.length ? `<div class="card"><h2>Sin ubicación guardada (${sinUbi.length})</h2><ul class="plain-list">${sinUbi.map(c => `<li>${esc(c.name)} — <a href="/cliente/${c.id}/editar">Editar para guardar su ubicación</a></li>`).join('')}</ul></div>` : ''}
+    ${sinUbi.length ? `<div class="card"><h2>Sin ubicación guardada (${sinUbi.length})</h2>${sinUbi.map(c => `<div class="sec-row"><div class="sec-main"><div class="sec-nombre">${esc(c.name)}</div><div class="sec-det"><a href="/cliente/${c.id}/editar">Editar para guardar su ubicación</a></div></div></div>`).join('')}</div>` : ''}
   `, '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">'));
 });
 
@@ -2950,7 +2954,7 @@ app.get('/bitacora', auth.requireAdmin, (req, res) => {
       <label>Día <input type="date" name="dia" value="${fDia}"></label>
       <button class="btn small primary" type="submit">Filtrar</button>
     </form>
-    ${rows.length ? `<div class="tabla-wrap"><table class="tabla">
+    ${rows.length ? `<div class="card tabla-card"><div class="tabla-wrap"><table class="tabla">
       <thead><tr><th>Hora</th><th>Asesor</th><th>Acción</th><th>Detalle</th><th>Ubicación</th></tr></thead>
       <tbody>${rows.map(r => `<tr>
         <td>${fmtHora(r.ts)}</td>
@@ -2958,7 +2962,7 @@ app.get('/bitacora', auth.requireAdmin, (req, res) => {
         <td>${esc(r.accion)}</td>
         <td>${esc(r.detalle || '')}</td>
         <td>${r.lat ? `<a target="_blank" rel="noopener" href="${mapaLink(r.lat, r.lng)}">Ver</a>` : '<span class="muted">—</span>'}</td>
-      </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sin actividad registrada con esos filtros.</p>'}
+      </tr>`).join('')}</tbody></table></div></div>` : '<div class="card"><p class="muted">Sin actividad registrada con esos filtros.</p></div>'}
   `));
 });
 
@@ -3321,12 +3325,13 @@ app.get('/pago/:id/recibo', auth.requireLogin, (req, res) => {
     <div class="card">
       <h1>Recibo de pago</h1>
       ${req.query.msg ? `<div class="flash ok">${esc(req.query.msg)}</div>` : ''}
-      <p><b>Cliente:</b> ${esc(c.name)}<br>
-      <b>Fecha del pago:</b> ${esc(fmtFechaLarga(p.day_key))}<br>
-      <b>Monto del pago:</b> ${fmtMoney(p.amount_cents)}<br>
-      <b>Forma de pago:</b> ${metodoPagoLabel(p.metodo)}<br>
-      <b>Nuevo saldo:</b> ${fmtMoney(saldoDespues)}<br>
-      <b>Pagos que lleva:</b> ${lleva} · <b>Pagos que le restan:</b> ${fmtCuotas(restan)}</p>
+      <div class="drow"><span>Cliente</span><b>${esc(c.name)}</b></div>
+      <div class="drow"><span>Fecha del pago</span><b>${esc(fmtFechaLarga(p.day_key))}</b></div>
+      <div class="drow"><span>Monto del pago</span><b>${fmtMoney(p.amount_cents)}</b></div>
+      <div class="drow"><span>Forma de pago</span><b>${metodoPagoLabel(p.metodo)}</b></div>
+      <div class="drow"><span>Nuevo saldo</span><b>${fmtMoney(saldoDespues)}</b></div>
+      <div class="drow"><span>Pagos que lleva</span><b>${lleva}</b></div>
+      <div class="drow"><span>Pagos que le restan</span><b>${fmtCuotas(restan)}</b></div>
       <div class="actions-row">
         <a class="btn primary" href="/pago/${p.id}/recibo.pdf">Descargar recibo PDF</a>
         <button class="btn" type="button" data-share-pdf="/pago/${p.id}/recibo.pdf" data-share-title="Recibo de pago — ${esc(c.name)}">Enviar recibo PDF por WhatsApp</button>

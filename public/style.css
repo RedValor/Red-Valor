@@ -846,3 +846,20 @@ a.cartera-switch-item:active { background: var(--bg); }
 .sec-card .drow.subtotal { border-bottom: 1px solid var(--border); }
 .sec-card .drow.subtotal span { color: var(--navy); font-weight: 700; }
 .sec-card .drow.subtotal b { color: var(--navy); font-size: 1.02rem; }
+
+/* ============ Vista de PC: menú lateral fijo y contenido a todo el ancho ============
+   En pantallas anchas (1024px o más) el menú lateral queda siempre abierto
+   a la izquierda, como la app de referencia que mostró Víctor, y la barra
+   superior y el contenido ocupan todo el espacio restante. En el celular
+   no cambia nada. Solo pantalla (screen): la impresión no se afecta. */
+@media screen and (min-width: 1024px) {
+  .drawer { transform: none; width: 320px; box-shadow: none; border-right: 1px solid var(--border); }
+  .drawer-overlay { display: none !important; }
+  .drawer-close { display: none; }
+  .topbar { margin-left: 320px; }
+  .container { margin-left: 320px; margin-right: 0; max-width: none; }
+  .sheet { left: 320px; }
+  .mov-overlay { left: 320px; }
+  .offline-pill { left: calc(320px + (100vw - 320px) / 2); }
+  .anim-overlay { left: 320px; }
+}

@@ -1400,11 +1400,22 @@
   // lado no mueva la página ni sus barras horizontales.
   var menuAbierto = false;
   var scrollAntesDelMenu = 0;
+  // En PC (pantalla ancha) el menú lateral está fijo y siempre abierto, como
+  // pidió Víctor: no se abre ni se cierra con toques, nunca bloquea el fondo
+  // y no lleva la clase .open (así la actualización en vivo no lo confunde
+  // con un menú abierto encima de la lista).
+  var esPC = window.matchMedia('(min-width: 1024px)');
   function toqueFueraDelMenu(e) {
     if (drawer && !drawer.contains(e.target)) e.preventDefault();
   }
   function abrirMenu(abrir) {
-    if (!drawer || abrir === menuAbierto) return;
+    if (!drawer) return;
+    if (esPC.matches) {
+      drawer.setAttribute('aria-hidden', 'false');
+      if (drawerOverlay) drawerOverlay.hidden = true;
+      return;
+    }
+    if (abrir === menuAbierto) return;
     menuAbierto = abrir;
     drawer.classList.toggle('open', abrir);
     drawer.setAttribute('aria-hidden', abrir ? 'false' : 'true');
@@ -1421,6 +1432,20 @@
       window.scrollTo(0, scrollAntesDelMenu);
     }
   }
+  if (drawer && esPC.matches) drawer.setAttribute('aria-hidden', 'false');
+  if (esPC.addEventListener) esPC.addEventListener('change', function () {
+    // Al pasar de celular a PC con el menú abierto, se suelta el bloqueo del
+    // fondo y el menú queda fijo por CSS, sin la clase .open.
+    if (esPC.matches && menuAbierto) {
+      menuAbierto = false;
+      drawer.classList.remove('open');
+      drawer.setAttribute('aria-hidden', 'false');
+      if (drawerOverlay) drawerOverlay.hidden = true;
+      document.removeEventListener('touchmove', toqueFueraDelMenu);
+      document.body.classList.remove('drawer-open');
+      document.body.style.top = '';
+    }
+  });
   if (btnMenu) btnMenu.addEventListener('click', function () { abrirMenu(true); });
   var btnCerrarMenu = document.getElementById('drawer-close');
   if (btnCerrarMenu) btnCerrarMenu.addEventListener('click', function () { abrirMenu(false); });

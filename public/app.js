@@ -534,6 +534,17 @@
         && card.getAttribute('data-adelanto') !== '1';
     }
     function aplicarFiltro() {
+      // Halo difuminado del apartado activo (pedido de Víctor, 2026-12-03):
+      // con «Pagaron», «No pagaron», «Condonaciones» o «Adelantos» activo,
+      // las tarjetas llevan un resplandor tenue y difuminado del color de
+      // la categoría (la clase va en el contenedor y las reglas están en
+      // style.css: #lista-clientes.glow-*). En los demás filtros no hay
+      // halo. Como aplicarFiltro se corre al cargar, al cambiar de chip,
+      // tras cada registro por AJAX y tras cada refresco en vivo, el
+      // efecto se mantiene solo sin recargar.
+      lista.classList.remove('glow-pagado', 'glow-nopago', 'glow-cond', 'glow-adelanto');
+      var glowClase = { pagado: 'glow-pagado', nopago: 'glow-nopago', condonaciones: 'glow-cond', adelantos: 'glow-adelanto' }[filtroActivo];
+      if (glowClase) lista.classList.add(glowClase);
       var q = normalizar(inputBuscar ? inputBuscar.value : '');
       var visibles = 0;
       lista.querySelectorAll('.client-card').forEach(function (card) {

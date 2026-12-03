@@ -344,6 +344,20 @@ details.card summary { cursor: pointer; }
 .fchip.cond.active { background: #2a7f8f; border-color: #2a7f8f; color: #fff; }
 .fchip.adelanto { color: #c56f00; }
 .fchip.adelanto.active { background: #e8862e; border-color: #e8862e; color: #fff; }
+/* Halo difuminado por apartado (pedido de Víctor, 2026-12-03): con el
+   filtro «Pagaron», «No pagaron», «Condonaciones» o «Adelantos» activo,
+   cada tarjeta de la lista lleva un resplandor exterior suave y difuso
+   del color de su categoría — tipo neón pero TENUE, profesional, sobre
+   el fondo claro — más un borde sutil del mismo tono que define el
+   contorno. La clase glow-* la pone app.js en #lista-clientes según el
+   filtro activo; en «Todos», «Sin registrar», «Nuevos» y «Críticos» no
+   hay halo. Es solo box-shadow (no ocupa layout): no mueve tamaños ni
+   provoca desborde horizontal. */
+.client-card { transition: box-shadow .25s ease, border-color .25s ease; }
+#lista-clientes.glow-pagado .client-card { border-color: rgba(23, 114, 69, .45); box-shadow: 0 0 16px rgba(23, 114, 69, .30), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-nopago .client-card { border-color: rgba(179, 38, 30, .42); box-shadow: 0 0 16px rgba(179, 38, 30, .27), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-cond .client-card { border-color: rgba(42, 127, 143, .48); box-shadow: 0 0 16px rgba(42, 127, 143, .30), 0 1px 3px rgba(13, 43, 82, .06); }
+#lista-clientes.glow-adelanto .client-card { border-color: rgba(232, 134, 46, .55); box-shadow: 0 0 16px rgba(232, 134, 46, .36), 0 1px 3px rgba(13, 43, 82, .06); }
 /* Movimientos de caja: renglones de ingresos (+) y egresos (−) con el
    saldo acumulado a la derecha. */
 .mov-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border, #dde4ec); }

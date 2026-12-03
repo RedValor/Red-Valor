@@ -92,7 +92,7 @@ function drawerHtml(req) {
         <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
         <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
         <div class="drow"><span>Esperado hoy</span><b>${fmtMoney(s.esperado)}</b></div>
-        <div class="drow${s.moraSaldoCents ? ' mora' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}%` : '0%'}</b></div>
+        <a class="drow drow-link${s.moraSaldoCents ? ' mora' : ''}" href="/cartera/${d.portfolio.id}/mora"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? `${s.pctMoraSaldo.toFixed(1)}%` : '0%'} ›</b></a>
       </div>
       <div class="drawer-dinero">
         <span class="drawer-label">DINERO DEL DÍA</span>
@@ -2837,7 +2837,7 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
     </div>
     <div class="grid stats-grid">
       ${req.user.role === 'admin' ? `<div class="card stat"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b><small>total de la cartera · solo cuenta maestra</small></div>` : ''}
-      <div class="card stat${s.moraSaldoCents ? ' mora-on' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? s.pctMoraSaldo.toFixed(1) : '0'}%</b><small>${s.moraSaldoCents ? `${fmtMoney(s.moraSaldoCents)} en mora · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'} (saldo completo, semáforo)` : 'Sin mora'}</small></div>
+      <div class="card stat${s.moraSaldoCents ? ' mora-on' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? s.pctMoraSaldo.toFixed(1) : '0'}%</b><small>${s.moraSaldoCents ? `${fmtMoney(s.moraSaldoCents)} en mora · ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'} (saldo completo, semáforo)` : 'Sin mora'} · <a href="/cartera/${portfolio.id}/mora?day=${day}">Ver clientes ›</a></small></div>
     </div>
     <div class="card"><h2>Ya pagaron (${s.pagos.length})</h2>
       ${listaNombres(s.pagos, p => `<li>${esc(p.client_name)} — <b>${fmtMoney(p.amount_cents)}</b> <span class="muted">(${metodoPagoLabel(p.metodo)})</span>${pagoExtraHtml(p)}</li>`)}</div>
@@ -2857,6 +2857,52 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/resumen.pdf?day=${day}" data-share-title="Resumen del día — ${esc(portfolio.name)}">Enviar PDF por WhatsApp</button>
       <a class="btn" target="_blank" rel="noopener" href="${waLink('', resumenTexto(portfolio, day, s))}">Enviar en texto por WhatsApp</a>
     </div>
+  `));
+});
+
+// ================= Clientes en mora de la cartera =================
+// Vista que abren el renglón «Mora de la cartera» del menú lateral y el
+// «Ver clientes ›» del Resumen del día (Víctor, 2026-12-02): para que el
+// asesor sepa CUÁLES son los clientes que traen en mora. Lista
+// EXACTAMENTE a los que cuentan en el indicador de mora de la cartera
+// (regla del semáforo: 1 o más faltas «No dio pago» en los últimos 30
+// días, por su saldo completo — la lista `enMora` de statsCartera sale
+// del mismo cálculo, así que el encabezado cuadra con el indicador).
+// Privacidad: aquí NO va el saldo total por recaudar de la cartera ni
+// ningún otro total ajeno a la mora; solo el % y el monto de la mora y
+// los datos de esos clientes, igual que en el Resumen del día.
+app.get('/cartera/:id/mora', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const day = diaVista(req, portfolio.id);
+  const s = stats.statsCartera(portfolio, day);
+  req.drawerData = { portfolio, s };
+  const filas = s.enMora.map(c => {
+    const chip = c.faltas >= 2
+      ? `<span class="cc-badge critico">Crítico · ${c.faltas} faltas</span>`
+      : '<span class="cc-badge atrasado">Atrasado · 1 falta</span>';
+    const avatar = c.foto
+      ? `<a class="cli-ava foto" href="/cliente/${c.id}/estado"><img src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}" loading="lazy"></a>`
+      : `<a class="cli-ava" style="background:${colorAvatar(c)}" href="/cliente/${c.id}/estado">${esc(inicialesNombre(c.name))}</a>`;
+    return `<div class="cli-row" data-href="/cliente/${c.id}/estado">
+      ${avatar}
+      <div class="cli-info">
+        <a class="cli-nombre" href="/cliente/${c.id}/estado">${esc(c.name)}</a>
+        <div class="cli-extra">Saldo: <b>${fmtMoney(c.saldo_cents)}</b> · Cuota semanal: ${fmtMoney(c.cuota_cents)}</div>
+      </div>
+      <div class="cli-side">${chip}</div>
+    </div>`;
+  }).join('');
+  res.send(layout(req, 'Clientes en mora', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    <h1>Clientes en mora — ${esc(portfolio.name)}</h1>
+    <p class="muted">Los clientes con 1 o más faltas «No dio pago» en los últimos 30 días (el semáforo). La mora de la cartera se calcula con el saldo completo de estos clientes. Toca un cliente para ver su estado de cuenta.</p>
+    <div class="grid stats-grid">
+      <div class="card stat${s.moraSaldoCents ? ' mora-on' : ''}"><span>Mora de la cartera</span><b>${s.moraSaldoCents ? s.pctMoraSaldo.toFixed(1) : '0'}%</b></div>
+      <div class="card stat"><span>Monto en mora</span><b>${fmtMoney(s.moraSaldoCents)}</b><small>saldo completo de los clientes en mora</small></div>
+      <div class="card stat"><span>Clientes en mora</span><b>${s.moraClientes}</b></div>
+    </div>
+    ${s.enMora.length ? `<div class="dir-lista">${filas}</div>` : '<div class="card"><p class="muted">Sin clientes en mora. Ningún cliente de esta cartera trae faltas en los últimos 30 días. 🎉</p></div>'}
   `));
 });
 

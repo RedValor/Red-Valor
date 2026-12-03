@@ -233,6 +233,15 @@ function statsCartera(portfolio, dayKey) {
   const clientesEnMora = activosAhora.filter(c => (faltasPorCliente[c.id] || 0) >= 1);
   const moraSaldoCents = clientesEnMora.reduce((s, c) => s + c.saldo_cents, 0);
   const moraClientes = clientesEnMora.length;
+  // La lista de esos clientes, para la vista «Clientes en mora» (la que
+  // abren el menú lateral y el Resumen del día): con su número de faltas
+  // y ordenada primero los Críticos (2 o más faltas), luego por más
+  // faltas y luego por mayor saldo. Sale del MISMO cálculo del indicador
+  // (moraSaldoCents / moraClientes / pctMoraSaldo), así que la vista
+  // siempre cuadra con la cifra que ya se muestra.
+  const enMora = clientesEnMora
+    .map(c => ({ ...c, faltas: faltasPorCliente[c.id] || 0 }))
+    .sort((a, b) => ((b.faltas >= 2) - (a.faltas >= 2)) || (b.faltas - a.faltas) || (b.saldo_cents - a.saldo_cents));
 
   const conPago = new Set(pagos.map(p => p.client_id));
   const conMarca = new Set(marcas.map(m => m.client_id));
@@ -292,6 +301,7 @@ function statsCartera(portfolio, dayKey) {
     moraSaldoCents,
     pctMoraSaldo,
     moraClientes,
+    enMora,
     saldoPorRecaudar,
     capitalPorRecaudar,
     interesPorRecaudar,

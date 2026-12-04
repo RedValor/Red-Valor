@@ -124,6 +124,7 @@ function drawerHtml(req) {
       </label>
     </div>`;
   }
+  const nPorTerminar = d ? clientesPorTerminar(d.portfolio.id).length : 0;
   return `
   <div class="drawer-overlay" id="drawer-overlay" hidden></div>
   <aside class="drawer" id="drawer" aria-hidden="true">
@@ -138,6 +139,7 @@ function drawerHtml(req) {
       ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
       <a href="/cartera/${d.portfolio.id}">🛒 Ventas</a>
       <a href="/cartera/${d.portfolio.id}/directorio">👤 Clientes</a>
+      <a href="/cartera/${d.portfolio.id}/por-terminar">🔔 Por terminar${nPorTerminar ? ` (${nPorTerminar})` : ''}</a>
       <a href="/cartera/${d.portfolio.id}/resumen">📋 Resumen del día</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
@@ -285,6 +287,30 @@ function waMensajePagoLink(c) {
   if (!c.phone) return null;
   const texto = `Buen día, ${c.name}. Me comunico de la financiera Red Valor. Le escribo para recordarle amablemente su pago: su cuota semanal es de ${fmtMoney(c.cuota_cents)}. Quedamos al pendiente. ¡Que tenga un excelente día!`;
   return waLink(c.phone, texto);
+}
+// ---------- Por terminar (renovaciones) ----------
+// Clientes cuyo crédito está por terminar: les quedan 2 pagos o menos
+// (dos semanas). Alimenta el apartado «Por terminar», su acceso en el
+// menú lateral con conteo y el aviso en Ventas, para que el asesor no
+// olvide preguntarle al cliente si desea renovar (Víctor, 2026-12-04).
+function clientesPorTerminar(portfolioId) {
+  return db.prepare(
+    `SELECT * FROM clients WHERE portfolio_id = ? AND termino_day_key IS NULL AND saldo_cents > 0 AND cuotas_restantes > 0 AND cuotas_restantes <= 2 ORDER BY cuotas_restantes ASC, name COLLATE NOCASE ASC`
+  ).all(portfolioId);
+}
+// Mensaje de WhatsApp para avisar que el crédito está por terminar y
+// preguntar si desea renovar. Como el recordatorio de pago, no menciona
+// el saldo: solo los pagos que le quedan. Null sin teléfono registrado.
+function waMensajeRenovacionLink(c) {
+  if (!c.phone) return null;
+  const quedan = Number(c.cuotas_restantes) === 1 ? 'le queda 1 pago' : `le quedan ${fmtCuotas(c.cuotas_restantes)} pagos`;
+  const texto = `Buen día, ${c.name}. Me comunico de la financiera Red Valor. Su crédito está por terminar: ${quedan}. ¿Desea renovarlo al terminar? Con gusto le damos la información. ¡Que tenga un excelente día!`;
+  return waLink(c.phone, texto);
+}
+// Suma días a una clave YYYY-MM-DD (matemática en UTC para no mover la fecha).
+function sumarDiasKey(key, dias) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10);
 }
 // Iniciales para el avatar de la tarjeta (primeras letras de nombre y apellido).
 function inicialesNombre(name) {
@@ -1159,6 +1185,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
 ${agregarClienteHtml}
 
+${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <a class="pt-aviso" href="/cartera/${portfolio.id}/por-terminar">🔔 <span><b>${n} ${n === 1 ? 'cliente está' : 'clientes están'} por terminar su crédito</b> (2 pagos o menos). Toca para ver quiénes y preguntarles si desean renovar.</span></a>` : ''; })()}
     <h2 id="clientes-titulo">Clientes (${listaClientes.length})</h2>
     <div class="sticky-tools">
       <div class="cc-search">
@@ -2578,6 +2605,39 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
 });
 
 // ================= Clientes por semana =================
+// ================= Por terminar (aviso de renovación) =================
+// Apartado para el asesor: los clientes de la cartera a los que les
+// quedan 2 pagos o menos, para recordarles que su crédito está por
+// terminar y preguntarles si desean renovar (Víctor, 2026-12-04).
+app.get('/cartera/:id/por-terminar', auth.requireLogin, (req, res) => {
+  const portfolio = getPortfolio(req, res, req.params.id);
+  if (!portfolio) return;
+  const day = stats.diaDeTrabajo(portfolio.id) || todayKey();
+  req.drawerData = { portfolio, s: stats.statsCartera(portfolio, day) };
+  const lista = clientesPorTerminar(portfolio.id);
+  const filas = lista.map(c => {
+    const n = fmtCuotas(c.cuotas_restantes);
+    const uno = Number(c.cuotas_restantes) === 1;
+    const wa = waMensajeRenovacionLink(c);
+    const fechaTermino = sumarDiasKey(day, Math.ceil(Number(c.cuotas_restantes)) * 7);
+    return `<div class="card pt-row">
+      <div class="pt-avatar">${esc(inicialesNombre(c.name))}</div>
+      <div class="pt-info">
+        <b>${esc(c.name)}</b>
+        <div class="muted">Saldo ${fmtMoney(c.saldo_cents)} · Cuota ${fmtMoney(c.cuota_cents)} · Termina aprox. el ${esc(fmtFechaCorta(fechaTermino))}</div>
+      </div>
+      <span class="pt-badge">Le falta${uno ? '' : 'n'} ${n} pago${uno ? '' : 's'}</span>
+      ${wa ? `<a class="btn pt-wa" href="${wa}" target="_blank" rel="noopener">💬 Preguntar por WhatsApp</a>` : '<span class="muted">Sin teléfono registrado</span>'}
+    </div>`;
+  }).join('');
+  res.send(layout(req, 'Por terminar', `
+    <p><a href="/cartera/${portfolio.id}">← Volver a Ventas</a></p>
+    <h1>🔔 Por terminar — ${esc(portfolio.name)}</h1>
+    <p class="muted">Clientes a los que les quedan <b>2 pagos o menos</b>: su crédito está por terminar. Recuérdales y pregúntales si desean <b>renovar</b>, para que no se les pase.</p>
+    ${lista.length ? filas : '<div class="card"><p class="muted">Ningún cliente está por terminar su crédito en esta cartera. Aquí aparecen en cuanto les queden 2 pagos o menos.</p></div>'}
+  `));
+});
+
 app.get('/cartera/:id/semana', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;

@@ -983,3 +983,15 @@ a.cartera-switch-item:active { background: var(--bg); }
    «✓ Pago» sólido) y la leyenda de que sigue visible por si hay que
    corregir algo. */
 .cc-status.saldada { background: #e2f3ea; color: var(--ok); box-shadow: 0 0 14px rgba(23, 114, 69, .45), 0 0 36px rgba(23, 114, 69, .22); }
+
+/* ===== Por terminar (aviso de renovación, 2026-12-04) =====
+   Aviso en Ventas y apartado con los clientes a los que les quedan
+   2 pagos o menos, para que el asesor les pregunte si renuevan. */
+.pt-aviso { display: flex; gap: 10px; align-items: center; background: #fdf3e0; border: 1px solid #ecd29a; color: #7a5410; border-radius: 14px; padding: 12px 14px; margin: 12px 0 4px; text-decoration: none; font-size: .95rem; box-shadow: 0 0 16px rgba(217, 164, 32, .25); }
+.pt-aviso:active { transform: scale(.99); }
+.pt-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pt-avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.02rem; flex: none; }
+.pt-info { flex: 1 1 200px; min-width: 0; }
+.pt-info b { display: block; font-size: 1.02rem; }
+.pt-badge { background: #fdf3e0; color: #7a5410; border: 1px solid #ecd29a; font-weight: 700; border-radius: 999px; padding: 5px 11px; font-size: .85rem; white-space: nowrap; }
+.pt-wa { background: #e7f6ec; color: #177245; border-color: #a9d8ba; }

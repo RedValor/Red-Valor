@@ -187,15 +187,15 @@ details.card summary { cursor: pointer; }
 .fchip b { font-weight: 800; }
 .fchip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
 
-.client-card.cc { padding: 16px; border-left: 5px solid var(--navy2); }
-.cc-head { display: flex; gap: 12px; align-items: flex-start; }
+.client-card.cc { padding: 11px 14px; margin: 8px 0; border-left: 4px solid var(--navy2); }
+.cc-head { display: flex; gap: 10px; align-items: flex-start; }
 .cc-main { flex: 1; min-width: 0; }
-.cc-name { font-size: 1.18rem; font-weight: 800; color: var(--text); line-height: 1.25; }
-.cc-addr { color: var(--muted); font-size: .93rem; margin-top: 3px; display: flex; align-items: center; gap: 4px; }
+.cc-name { font-size: 1.06rem; font-weight: 800; color: var(--text); line-height: 1.2; }
+.cc-addr { color: var(--muted); font-size: .88rem; margin-top: 2px; display: flex; align-items: center; gap: 4px; line-height: 1.25; }
 .cc-addr .pin { color: var(--navy2); flex-shrink: 0; }
-.cc-fecha { color: var(--muted); font-size: .88rem; margin-top: 2px; }
-.cc-badge { display: inline-block; margin-top: 6px; background: var(--navy); color: #fff; font-size: .8rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
-.cc-avatar { width: 62px; height: 62px; border-radius: 14px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; font-weight: 800; letter-spacing: .5px; flex-shrink: 0; }
+.cc-fecha { color: var(--muted); font-size: .82rem; margin-top: 1px; line-height: 1.25; }
+.cc-badge { display: inline-block; margin-top: 4px; background: var(--navy); color: #fff; font-size: .74rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.cc-avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.02rem; font-weight: 800; letter-spacing: .5px; flex-shrink: 0; }
 .cc-avatar.foto { padding: 0; overflow: hidden; background: #dbe4f0; }
 .cc-avatar.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dir-foto { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; vertical-align: middle; margin-right: 6px; }
@@ -204,23 +204,23 @@ details.card summary { cursor: pointer; }
 .foto-actual.foto-vacia { background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; }
 .foto-acciones { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .foto-preview { max-width: 110px; border-radius: 12px; display: block; margin: 8px 0; }
-.cc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.cc-label { font-size: .78rem; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
-.cc-amount { font-size: 1.4rem; font-weight: 800; margin: 2px 0; color: var(--text); }
+.cc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.cc-label { font-size: .72rem; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+.cc-amount { font-size: 1.22rem; font-weight: 800; margin: 1px 0; color: var(--text); line-height: 1.15; }
 .cc-amount.navy { color: var(--navy); }
-.cc-sub { color: var(--muted); font-size: .88rem; }
-.cc-progress { height: 9px; margin: 12px 0 6px; }
-.cc-progress-txt { margin: 0 0 4px; font-size: .93rem; color: var(--muted); }
+.cc-sub { color: var(--muted); font-size: .85rem; line-height: 1.3; }
+.cc-progress { height: 7px; margin: 8px 0 4px; }
+.cc-progress-txt { margin: 0; font-size: .88rem; color: var(--muted); line-height: 1.25; }
 .cc-progress-txt b { color: var(--text); }
-.cc-status { margin-top: 12px; text-align: center; font-weight: 700; padding: 11px 10px; border-radius: 9px; font-size: 1rem; }
+.cc-status { margin-top: 9px; text-align: center; font-weight: 700; padding: 8px 10px; border-radius: 9px; font-size: .92rem; }
 .cc-status.pagado { background: var(--ok); color: #fff; }
 .cc-status.nopago { background: #fbe9e7; color: var(--bad); }
 .cc-status.desembolso { background: var(--navy); color: #fff; }
 .cc-status.pendiente { background: #fff4d6; color: #7a5b00; border: 1px dashed #d9a400; }
 .cc-status.condonada { background: #2a7f8f; color: #fff; }
-.cc-leyenda { margin: 8px 0 0; text-align: center; font-size: .85rem; color: var(--muted); }
-.cc-cond-nota { margin-top: 8px; text-align: center; font-size: .88rem; font-weight: 600; color: #2a7f8f; }
-.cc-adelanto-nota { margin-top: 8px; text-align: center; font-size: .88rem; font-weight: 600; color: #c56f00; }
+.cc-leyenda { margin: 5px 0 0; text-align: center; font-size: .82rem; color: var(--muted); }
+.cc-cond-nota { margin-top: 5px; text-align: center; font-size: .84rem; font-weight: 600; color: #2a7f8f; }
+.cc-adelanto-nota { margin-top: 5px; text-align: center; font-size: .84rem; font-weight: 600; color: #c56f00; }
 .cc-status.adelanto { background: #e8862e; color: #fff; }
 .btn.adelanto { background: #e8862e; color: #fff; border-color: #d97a00; }
 .btn.adelanto:hover { background: #d97a00; }
@@ -862,4 +862,78 @@ a.cartera-switch-item:active { background: var(--bg); }
   .mov-overlay { left: 320px; }
   .offline-pill { left: calc(320px + (100vw - 320px) / 2); }
   .anim-overlay { left: 320px; }
+}
+
+/* ============ Hoja del cliente en estilo «glass» (Víctor, 2026-12-04) ============
+   Igual que en Crecimiento Futuro: al tocar un crédito, TODO lo
+   accionable de la hoja va como botón de cristal: fondo translúcido con
+   desenfoque (backdrop-filter, también -webkit- para el iPhone), borde
+   suave, brillo interior y sombra ligera. Jerarquía: los principales
+   («Registrar pago» azul marino, «Adelanto» naranja, «No dio pago» rojo)
+   conservan su tamaño .big y SU COLOR de Red Valor, en versión glass
+   casi sólida para que el texto blanco se lea como siempre; los demás
+   (Recibo, Quitar pago, Estado de cuenta, Editar, WhatsApp, Más
+   opciones, Información de la venta, Condonar, Atrás y los «Quitar …»
+   de los grupos) van como botones glass chicos, en tintos claros con
+   texto oscuro legible. Solo presentación: funciones y destinos no
+   cambian. Acotado a #client-sheet para no tocar el resto de la app. */
+#client-sheet .btn.big {
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -10px 18px rgba(255, 255, 255, .07), 0 4px 14px rgba(13, 43, 82, .16);
+  backdrop-filter: blur(8px) saturate(1.30);
+  -webkit-backdrop-filter: blur(8px) saturate(1.30);
+}
+#client-sheet .btn.primary.abrir-pago,
+#client-sheet .btn.primary.pago-guardar,
+#client-sheet .btn.primary.condonar-guardar,
+#client-sheet .pay-form .btn.primary {
+  background: linear-gradient(165deg, rgba(23, 69, 126, .94), rgba(13, 43, 82, .94));
+  border-color: rgba(255, 255, 255, .40);
+}
+#client-sheet .btn.adelanto {
+  background: linear-gradient(165deg, rgba(232, 134, 46, .94), rgba(217, 122, 0, .94));
+  border-color: rgba(255, 255, 255, .40);
+}
+#client-sheet .btn.nopago {
+  background: linear-gradient(165deg, rgba(192, 48, 40, .94), rgba(163, 30, 24, .94));
+  border-color: rgba(255, 255, 255, .40);
+}
+#client-sheet .btn.big.danger {
+  background: linear-gradient(165deg, rgba(253, 238, 236, .82), rgba(251, 233, 231, .66));
+  border-color: rgba(179, 38, 30, .32);
+  color: #8f1d17;
+}
+#client-sheet .sheet-opt,
+#client-sheet .sheet-opt-btn {
+  border: 1px solid rgba(195, 204, 214, .55);
+  border-radius: 13px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, .62), rgba(238, 241, 244, .55));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), 0 2px 8px rgba(13, 43, 82, .07);
+  backdrop-filter: blur(8px) saturate(1.25);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  padding: 11px 13px;
+  margin: 8px 0;
+  font-size: .97rem;
+  font-weight: 600;
+}
+#client-sheet .sheet-group .btn.small {
+  border-radius: 10px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, .85), rgba(238, 241, 244, .65));
+  border: 1px solid rgba(195, 204, 214, .60);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .60), 0 2px 6px rgba(13, 43, 82, .07);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 6px 11px;
+}
+#client-sheet .sheet-group .btn.small.danger {
+  background: linear-gradient(165deg, rgba(253, 238, 236, .85), rgba(251, 233, 231, .65));
+  border: 1px solid rgba(179, 38, 30, .30);
+}
+#client-sheet .sheet-cancel {
+  background: rgba(253, 232, 232, .78);
+  border: 1px solid rgba(179, 38, 30, .18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .60), 0 2px 8px rgba(13, 43, 82, .07);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }

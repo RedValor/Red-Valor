@@ -976,3 +976,10 @@ a.cartera-switch-item:active { background: var(--bg); }
   color: var(--navy);
 }
 #client-sheet .btn.big.estado:hover { background: linear-gradient(165deg, rgba(221, 232, 245, .95), rgba(192, 208, 230, .80)); }
+
+/* ============ Barra «Terminó de pagar hoy» (Víctor, 2026-12-04) ============
+   El crédito liquidado hoy se queda en la lista hasta el cierre de la
+   caja; su tarjeta lleva esta barra verde suave con halo (distinta del
+   «✓ Pago» sólido) y la leyenda de que sigue visible por si hay que
+   corregir algo. */
+.cc-status.saldada { background: #e2f3ea; color: var(--ok); box-shadow: 0 0 14px rgba(23, 114, 69, .45), 0 0 36px rgba(23, 114, 69, .22); }

@@ -355,6 +355,10 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   // la cartera). Si la condonación fue parcial, solo va una nota discreta.
   const condonadoHoyCents = (s.condonaciones || []).filter(cd => cd.client_id === c.id).reduce((a, cd) => a + cd.amount_cents, 0);
   const condonadaHoy = c.termino_day_key === day && c.termino_motivo === 'condonacion';
+  // Crédito que terminó HOY por pago (liquidado): mismo caso que el
+  // condonado — su tarjeta se queda en la lista mientras la caja sigue
+  // abierta, para poder corregir lo que sea (Víctor, 2026-12-04).
+  const saldadaHoy = c.termino_day_key === day && c.termino_motivo !== 'condonacion';
   const condonacionesHoyCliente = (s.condonaciones || []).filter(cd => cd.client_id === c.id);
   // Adelantos del cliente (marca de control, sin dinero): la marca
   // cubre EL MISMO DÍA en que se registra, así que si tiene una marca
@@ -404,6 +408,8 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   let condNota = '';
   if (condonadaHoy) {
     statusBar = `<div class="cc-status condonada">💙 Venta condonada · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`;
+  } else if (saldadaHoy) {
+    statusBar = `<div class="cc-status saldada">✅ Terminó de pagar hoy · Pagó ${fmtMoney(totalPagadoHoy)}</div><p class="cc-leyenda">Seguirá visible hasta el cierre de la caja, por si hay que corregir algo.</p>`;
   } else if (condonadoHoyCents > 0) {
     condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
   }
@@ -569,7 +575,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         </div>
         <div class="sheet-view sheet-view-opciones">
         ${soloLectura ? `<p class="muted">🔒 Caja cerrada: esta cartera está en modo de consulta. Víctor debe abrir la caja para registrar pagos o marcas.</p>`
-        : condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
+        : condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : saldadaHoy ? `<p class="muted">✅ <b>Venta saldada</b>: liquidó hoy con ${fmtMoney(totalPagadoHoy)} y su saldo quedó en $0. Si fue un error, quita el pago de hoy aquí abajo y el cliente vuelve a estar activo con su saldo. Al cerrar la caja ya no aparecerá en esta lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
         <button type="button" class="btn adelanto big abrir-adelanto">🟠 Adelanto</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="btn big danger" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn big nopago" type="submit">No dio pago</button></form>`}`}
@@ -894,13 +900,24 @@ function vistaCartera(portfolio) {
   // terminado; su estado de cuenta sigue accesible desde ahí.
   const condonadosHoy = s.cerrado ? [] : s.terminadosHoy.filter(c => c.termino_motivo === 'condonacion');
   const idsCondonadosHoy = new Set(condonadosHoy.map(c => c.id));
-  const listaClientes = activos.concat(condonadosHoy);
+  // Mismo caso con los créditos que terminaron HOY por pago (liquidados):
+  // también se quedan en la lista mientras la caja sigue abierta, con su
+  // tarjeta y su hoja completas, para poder editar o corregir lo que sea
+  // — quitar el pago de hoy lo revive tal cual (Víctor, 2026-12-04). Al
+  // cerrar la caja salen de la lista y quedan solo en «Ya terminaron».
+  const liquidadosHoy = s.cerrado ? [] : s.terminadosHoy.filter(c => c.termino_motivo !== 'condonacion');
+  const idsTerminadosVisibles = new Set([...idsCondonadosHoy, ...liquidadosHoy.map(c => c.id)]);
+  const listaClientes = activos.concat(condonadosHoy, liquidadosHoy);
   const idsPagaron = new Set(s.pagos.map(p => p.client_id));
   const idsPagaronAdelanto = new Set(s.pagadosConAdelanto || []);
-  const nPagaron = activos.filter(c => idsPagaron.has(c.id) || idsPagaronAdelanto.has(c.id)).length;
+  // «Pagaron» se cuenta sobre la lista visible (sin los condonados, cuya
+  // barra es «condonado»): así el número del servidor coincide con el
+  // reconteo del navegador sobre los data-status de las tarjetas, que
+  // ahora incluye a los liquidados de hoy (su estado es «pagado»).
+  const nPagaron = listaClientes.filter(c => !idsCondonadosHoy.has(c.id) && (idsPagaron.has(c.id) || idsPagaronAdelanto.has(c.id))).length;
   const nNoPagaron = s.sinPago.length;
   const nSinRegistrar = s.sinRegistrar.length;
-  const nCriticos = activos.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
+  const nCriticos = listaClientes.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
   // «Nuevos» cuenta igual que el data-nuevo de las tarjetas: altas de hoy y
   // clientes con desembolso de hoy (incluye redesembolsos).
   const idsDesembolsoHoy = new Set(s.desembolsos.map(d => d.client_id));
@@ -924,13 +941,14 @@ function vistaCartera(portfolio) {
   const idsMarcasHoy = new Set(s.marcas.map(m => m.client_id));
   const nPendientes = listaClientes.filter(c => !idsPagaron.has(c.id) && !idsPagaronAdelanto.has(c.id) && !idsMarcasHoy.has(c.id) && !idsCondonacionesHoy.has(c.id) && !idsCondonadosHoy.has(c.id)).length;
   return {
-    caja, day, s, soloLectura, activos, condonadosHoy, idsCondonadosHoy, listaClientes,
+    caja, day, s, soloLectura, activos, condonadosHoy, idsCondonadosHoy, idsTerminadosVisibles, listaClientes,
     conteos: { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes },
   };
 }
 
-// Sección «Ya terminaron» de la página de la cartera (sin los condonados
-// de hoy, que mientras el día está abierto van en la lista principal).
+// Sección «Ya terminaron» de la página de la cartera (sin los terminados
+// de hoy que mientras la caja está abierta van en la lista principal:
+// condonados y liquidados).
 function terminadosHtmlDe(s, idsCondonadosHoy) {
   const terminadosLista = s.terminados.filter(c => !idsCondonadosHoy.has(c.id));
   return terminadosLista.length ? `
@@ -978,7 +996,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   }
   stats.ensureWeeklySnapshots();
   const v = vistaCartera(portfolio);
-  const { caja, day, s, soloLectura, idsCondonadosHoy, listaClientes } = v;
+  const { caja, day, s, soloLectura, idsCondonadosHoy, idsTerminadosVisibles, listaClientes } = v;
   const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes } = v.conteos;
   req.drawerData = { portfolio, s };
   // La lista se muestra completa: el buscador y los filtros de estado de hoy
@@ -1069,9 +1087,9 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <button class="btn primary big" type="button" id="crear-guardar-2">Guardar y seleccionar</button>
       </form>
     </div>`;
-  // Los condonados de hoy no se repiten aquí: mientras el día está abierto
-  // van en la lista principal con su leyenda (ver listaClientes).
-  const terminadosHtml = terminadosHtmlDe(s, idsCondonadosHoy);
+  // Los terminados de hoy que van en la lista principal (condonados y
+  // liquidados, mientras la caja está abierta) no se repiten aquí.
+  const terminadosHtml = terminadosHtmlDe(s, idsTerminadosVisibles);
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/carteras">← Carteras</a></p>
@@ -1193,7 +1211,7 @@ app.get('/cartera/:id/estado', auth.requireLogin, (req, res) => {
     cajaAbierta: !!v.caja,
     totalClientes: v.listaClientes.length,
     cardsHtml: v.listaClientes.map(c => clienteCardHtml(req, c, s, v.soloLectura)).join('') || '<p class="muted">Sin clientes.</p>',
-    terminadosHtml: terminadosHtmlDe(s, v.idsCondonadosHoy),
+    terminadosHtml: terminadosHtmlDe(s, v.idsTerminadosVisibles),
     // Mismos totales que la respuesta en vivo del registro de pago: la
     // tira de efectivo/transferencia, las bandas «DINERO DEL DÍA» del
     // menú lateral y la barra de avance se repintan con actualizarTotales.

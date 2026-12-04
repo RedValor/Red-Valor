@@ -9,7 +9,7 @@ const pdfs = require('./pdf');
 const push = require('./push');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
-  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel, normalizarTexto,
+  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, ajustarMontoCerrado, metodoPagoLabel, normalizarTexto,
 } = require('./util');
 
 const app = express();
@@ -201,6 +201,14 @@ function getPortfolio(req, res, id) {
   if (!auth.canAccessPortfolio(req.user, portfolio.id)) { res.status(403).send(auth.forbiddenPage()); return null; }
   return portfolio;
 }
+// ¿Este usuario puede condonar deuda? La cuenta maestra siempre; un
+// asesor solo si Víctor le dio el permiso individual (users.puede_condonar,
+// que se otorga o se quita en Administración). Junior lo tiene desde el
+// 2026-12-04, para que pueda cuadrar bien su caja.
+function puedeCondonar(user) {
+  return !!user && (user.role === 'admin' || !!user.puede_condonar);
+}
+
 function getClient(req, res, id) {
   const client = db.prepare('SELECT * FROM clients WHERE id = ?').get(Number(id));
   if (!client) { res.status(404).send('Cliente no encontrado'); return null; }
@@ -438,7 +446,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
     ...adelantosHoyCliente.map(a => `<span class="sheet-group-title">Adelanto de hoy:</span> cubierto, hoy no paga${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar el adelanto de hoy? El cliente vuelve a contar como sin registrar hoy.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
   ];
   const adelantoSheetHtml = adelantoGrupoFilas.length ? `<div class="sheet-group">${adelantoGrupoFilas.join('<br>')}</div>` : '';
-  const condSheetHtml = condonacionesHoyCliente.length ? `<div class="sheet-group"><span class="sheet-group-title">Condonación de hoy:</span> ${condonacionesHoyCliente.map(cd => `${fmtMoney(cd.amount_cents)}${req.user.role === 'admin' && puedeQuitar ? ` <form method="post" action="/condonacion/${cd.id}/cancelar" class="inline" onsubmit="return confirm('¿Quitar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar condonación</button></form>` : ''}`).join(' · ')}</div>` : '';
+  const condSheetHtml = condonacionesHoyCliente.length ? `<div class="sheet-group"><span class="sheet-group-title">Condonación de hoy:</span> ${condonacionesHoyCliente.map(cd => `${fmtMoney(cd.amount_cents)}${puedeCondonar(req.user) && puedeQuitar ? ` <form method="post" action="/condonacion/${cd.id}/cancelar" class="inline" onsubmit="return confirm('¿Quitar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar condonación</button></form>` : ''}`).join(' · ')}</div>` : '';
   // «Nuevo» para el filtro de la lista: dado de alta hoy O con un desembolso
   // de hoy (un redesembolso es de un cliente ya registrado: su created_at no
   // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
@@ -603,13 +611,13 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
           <button type="button" class="sheet-opt-btn volver-opciones">‹ Atrás</button>
           <button type="button" class="sheet-opt-btn abrir-info">ℹ️ Información de la venta</button>
           ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
-          ${req.user.role === 'admin' && !c.termino_day_key && !soloLectura ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
+          ${puedeCondonar(req.user) && !c.termino_day_key && !soloLectura ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
         </div>
         <div class="sheet-view sheet-view-info" hidden>
           <button type="button" class="sheet-opt-btn volver-mas">‹ Atrás</button>
           ${infoVentaHtml(c, s)}
         </div>
-        ${req.user.role === 'admin' && !c.termino_day_key && !soloLectura ? `<div class="sheet-view sheet-view-condonar" hidden>
+        ${puedeCondonar(req.user) && !c.termino_day_key && !soloLectura ? `<div class="sheet-view sheet-view-condonar" hidden>
         <form method="post" action="/cliente/${c.id}/condonar" class="condonar-form sheet-pay" data-cliente="${c.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${c.saldo_cents}">
           ${csrfField(req)}
           <div class="pago-resumen">
@@ -1379,8 +1387,9 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     }
     data = { fecha: req.body.fecha_lista || diaCaja, cuotas, saldo, cuota, monto: null };
   } else {
-    const monto = parsePesosToCents(req.body.monto);
-    if (!monto) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'Escribe el monto otorgado.' }));
+    const montoCrudo = parsePesosToCents(req.body.monto);
+    if (!montoCrudo) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'Escribe el monto otorgado.' }));
+    const monto = ajustarMontoCerrado(montoCrudo);
     const c = creditoDesdeMonto(monto);
     data = { fecha: req.body.fecha || diaCaja, cuotas: c.cuotas, saldo: c.saldoCents, cuota: c.cuotaCents, monto };
   }
@@ -1733,10 +1742,11 @@ function aplicarCondonacionAlCliente(c, amount, dayKey) {
 app.post('/cliente/:id/condonar', auth.requireLogin, (req, res) => {
   const c = getClient(req, res, req.params.id);
   if (!c) return;
-  // Condonar deuda es facultad solo de la cuenta maestra (Víctor lo
-  // confirmó el 2026-12-01), igual que registrar desembolsos: el asesor
-  // ni ve la opción en la hoja ni puede usar la ruta directamente.
-  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  // Condonar deuda: la cuenta maestra y los asesores con el permiso
+  // individual (puedeCondonar; Junior lo tiene desde el 2026-12-04 para
+  // cuadrar su caja). Sin el permiso, ni se ve la opción en la hoja ni
+  // se puede usar la ruta directamente.
+  if (!puedeCondonar(req.user)) return res.status(403).send(auth.forbiddenPage());
   // La condonación es un registro del día de trabajo: exige caja abierta
   // y queda con el day_key de la caja.
   const day = stats.diaDeTrabajo(c.portfolio_id);
@@ -1959,7 +1969,7 @@ app.post('/condonacion/:id/cancelar', auth.requireLogin, (req, res) => {
   const cd = db.prepare('SELECT * FROM condonaciones WHERE id = ?').get(Number(req.params.id));
   if (!cd) return res.status(404).send('Condonación no encontrada');
   if (!auth.canAccessPortfolio(req.user, cd.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
-  if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
+  if (!puedeCondonar(req.user)) return res.status(403).send(auth.forbiddenPage());
   const volverEstado = req.body.volver === 'estado';
   const destino = volverEstado ? `/cliente/${cd.client_id}/estado` : `/cartera/${cd.portfolio_id}`;
   const day = stats.diaDeTrabajo(cd.portfolio_id);
@@ -2202,8 +2212,9 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
   // Y con la caja abierta: el desembolso entra al día de la caja.
   const day = stats.diaDeTrabajo(c.portfolio_id);
   if (!day) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: MSJ_SIN_CAJA }));
-  const monto = parsePesosToCents(req.body.monto);
-  if (!monto) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: 'Escribe el monto otorgado del nuevo crédito.' }));
+  const montoCrudo = parsePesosToCents(req.body.monto);
+  if (!montoCrudo) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: 'Escribe el monto otorgado del nuevo crédito.' }));
+  const monto = ajustarMontoCerrado(montoCrudo);
   const pagoHoy = db.prepare('SELECT 1 AS ok FROM payments WHERE client_id = ? AND day_key = ?').get(c.id, day);
   if (pagoHoy) return res.redirect(back(`/cartera/${c.portfolio_id}`, { err: `${c.name} ya tiene un pago registrado hoy; no se le puede registrar un desembolso.` }));
   const nc = creditoDesdeMonto(monto);
@@ -3228,9 +3239,10 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
     if (ev.tipo === 'condonacion') {
       const cd = ev.cd;
       const hora = fmtHora(cd.created_at);
-      // Cancelar la condonación desde aquí: solo la cuenta maestra y solo
-      // mientras la caja del día de la condonación siga abierta.
-      const btnCancelar = (req.user.role === 'admin' && diaTrabajoEstado === cd.day_key)
+      // Cancelar la condonación desde aquí: la cuenta maestra o un asesor
+      // con permiso de condonar, y solo mientras la caja del día de la
+      // condonación siga abierta.
+      const btnCancelar = (puedeCondonar(req.user) && diaTrabajoEstado === cd.day_key)
         ? `<div class="tl-div"></div><form method="post" action="/condonacion/${cd.id}/cancelar" onsubmit="return confirm('¿Cancelar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<input type="hidden" name="volver" value="estado"><button class="btn small danger" type="submit">Cancelar condonación</button></form>`
         : '';
       return `<div class="tl-item">
@@ -3683,11 +3695,12 @@ app.get('/admin', auth.requireAdmin, (req, res) => {
     const asignadas = new Set(db.prepare('SELECT portfolio_id FROM user_portfolios WHERE user_id = ?').all(u.id).map(r => r.portfolio_id));
     const checks = portfolios.map(p => `<label class="check"><input type="checkbox" name="portfolio_${p.id}" ${asignadas.has(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('');
     return `<div class="card">
-      <h3>${esc(u.display_name)} <span class="muted">(${esc(u.username)})</span> ${u.role === 'admin' ? '<span class="chip warn">Maestra</span>' : '<span class="chip neutral">Asesor</span>'} ${u.active ? '' : '<span class="chip bad">Desactivado</span>'}</h3>
+      <h3>${esc(u.display_name)} <span class="muted">(${esc(u.username)})</span> ${u.role === 'admin' ? '<span class="chip warn">Maestra</span>' : '<span class="chip neutral">Asesor</span>'} ${u.role !== 'admin' && u.puede_condonar ? '<span class="chip ok">Puede condonar</span>' : ''} ${u.active ? '' : '<span class="chip bad">Desactivado</span>'}</h3>
       ${u.role !== 'admin' ? `<form method="post" action="/admin/usuarios/${u.id}/carteras">${csrfField(req)}<div class="checks">${checks}</div><button class="btn small" type="submit">Guardar carteras</button></form>` : '<p class="muted">La cuenta maestra ve todas las carteras.</p>'}
       <div class="actions-row">
         <form method="post" action="/admin/usuarios/${u.id}/clave" class="inline">${csrfField(req)}<input type="text" name="password" placeholder="Nueva contraseña" required minlength="6"><button class="btn small" type="submit">Restablecer contraseña</button></form>
         <form method="post" action="/admin/usuarios/${u.id}/activar" class="inline">${csrfField(req)}<button class="btn small ${u.active ? 'danger' : 'primary'}" type="submit">${u.active ? 'Desactivar' : 'Activar'}</button></form>
+        ${u.role !== 'admin' ? `<form method="post" action="/admin/usuarios/${u.id}/condonar-permiso" class="inline">${csrfField(req)}<button class="btn small" type="submit">${u.puede_condonar ? 'Quitar permiso de condonar' : 'Permitir condonar'}</button></form>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -3745,6 +3758,18 @@ app.post('/admin/usuarios/:id/carteras', auth.requireAdmin, (req, res) => {
     }
   }
   res.redirect(back('/admin', { msg: 'Carteras actualizadas.' }));
+});
+// Permiso individual de condonar (Víctor, 2026-12-04): la cuenta maestra
+// lo da o lo quita por asesor desde Administración. Junior lo estrenó
+// para poder cuadrar su caja; el permiso se guarda en users.puede_condonar.
+app.post('/admin/usuarios/:id/condonar-permiso', auth.requireAdmin, (req, res) => {
+  const uid = Number(req.params.id);
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
+  if (!u || u.role === 'admin') return res.redirect(back('/admin', { err: 'Usuario no válido.' }));
+  const nuevo = u.puede_condonar ? 0 : 1;
+  db.prepare('UPDATE users SET puede_condonar = ? WHERE id = ?').run(nuevo, uid);
+  logActividad(req.user, nuevo ? 'Dio permiso de condonar' : 'Quitó permiso de condonar', u.display_name, {});
+  res.redirect(back('/admin', { msg: nuevo ? `${u.display_name} ya puede condonar.` : `${u.display_name} ya no puede condonar.` }));
 });
 app.post('/admin/usuarios/:id/clave', auth.requireAdmin, (req, res) => {
   const uid = Number(req.params.id);

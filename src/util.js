@@ -118,10 +118,20 @@ function creditoDesdeMonto(montoCents) {
   return { saldoCents: saldo, cuotaCents: cuota, cuotas: 8 };
 }
 
+// Los desembolsos son cantidades cerradas (Víctor, 2026-12-04): si un
+// monto otorgado queda a un centavo de un peso entero (p. ej. $2,999.99
+// en vez de $3,000, como le pasó al redesembolso de Cynthia Mendez), se
+// ajusta al peso exacto. Un monto con centavos de verdad (p. ej.
+// $2,500.50) no se toca.
+function ajustarMontoCerrado(cents) {
+  const entero = Math.round(cents / 100) * 100;
+  return Math.abs(cents - entero) <= 1 ? entero : cents;
+}
+
 // Forma de pago de un cobro: «efectivo» o «transferencia». Los pagos
 // registrados antes de que existiera el dato (NULL) se tratan como efectivo.
 function metodoPagoLabel(m) {
   return m === 'transferencia' ? 'Transferencia' : 'Efectivo';
 }
 
-module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, metodoPagoLabel, normalizarTexto };
+module.exports = { fmtMoney, parsePesosToCents, fmtCuotas, todayKey, fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, weekStartKey, weekEndKey, esc, waLink, creditoDesdeMonto, ajustarMontoCerrado, metodoPagoLabel, normalizarTexto };

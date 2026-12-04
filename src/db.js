@@ -415,6 +415,41 @@ CREATE TABLE IF NOT EXISTS personas (
   if (!ucols.includes('last_portfolio_id')) db.exec('ALTER TABLE users ADD COLUMN last_portfolio_id INTEGER');
 }
 
+// Migración: permiso individual de condonar (2026-12-04). La condonación
+// era solo de la cuenta maestra; Víctor pidió que Junior también pueda
+// condonar para cuadrar bien su caja. El permiso es por usuario
+// (users.puede_condonar), la maestra lo da o lo quita en Administración,
+// y aquí se enciende una sola vez para «junior».
+{
+  const ucols = db.prepare('PRAGMA table_info(users)').all().map(r => r.name);
+  if (!ucols.includes('puede_condonar')) db.exec('ALTER TABLE users ADD COLUMN puede_condonar INTEGER NOT NULL DEFAULT 0');
+  db.exec("CREATE TABLE IF NOT EXISTS import_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
+  if (!db.prepare('SELECT 1 AS ok FROM import_marks WHERE key = ?').get('permiso-condonar-junior-2026-12-04')) {
+    db.prepare("UPDATE users SET puede_condonar = 1 WHERE username = 'junior'").run();
+    db.prepare('INSERT INTO import_marks (key) VALUES (?)').run('permiso-condonar-junior-2026-12-04');
+  }
+}
+
+// Corrección única (2026-12-04): el redesembolso de Cynthia Esther
+// Mendez Tapia (cliente 285, Junior Sábado) quedó capturado en $2,999.99
+// en vez de $3,000 — los desembolsos son cantidades cerradas — y su
+// saldo en $4,319.99 en vez de $4,320 (su cuota de $540 siempre estuvo
+// bien). Se regresa el centavo a su crédito y a su desembolso, como
+// ajuste de +1 centavo para que cuadre aunque ya hubiera dado un pago,
+// y queda asentado en la bitácora. Se aplica una sola vez.
+{
+  db.exec("CREATE TABLE IF NOT EXISTS import_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
+  if (!db.prepare('SELECT 1 AS ok FROM import_marks WHERE key = ?').get('fix-centavo-cynthia-2026-12-04')) {
+    const cli = db.prepare('SELECT monto_otorgado_cents FROM clients WHERE id = 285').get();
+    if (cli && cli.monto_otorgado_cents === 299999) {
+      db.prepare('UPDATE clients SET monto_otorgado_cents = monto_otorgado_cents + 1, saldo_cents = saldo_cents + 1 WHERE id = 285').run();
+      db.prepare('UPDATE disbursements SET monto_cents = monto_cents + 1, saldo_cents = saldo_cents + 1 WHERE client_id = 285 AND monto_cents = 299999').run();
+      db.prepare("INSERT INTO actividad (user_id, username, accion, detalle) VALUES (NULL, 'sistema', 'Corrección de centavo en desembolso', 'Cynthia Esther Mendez Tapia: monto $2,999.99 → $3,000.00 y saldo $4,319.99 → $4,320.00')").run();
+    }
+    db.prepare('INSERT INTO import_marks (key) VALUES (?)').run('fix-centavo-cynthia-2026-12-04');
+  }
+}
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

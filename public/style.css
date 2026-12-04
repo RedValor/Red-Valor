@@ -960,3 +960,19 @@ a.cartera-switch-item:active { background: var(--bg); }
 .rc-topbar .rc-volver { margin: 10px 0 6px; }
 .cartera-switch.der { margin: 6px 0 6px; }
 .cartera-switch.der .cartera-switch-lista { left: auto; right: 0; }
+
+/* ============ «Estado de cuenta» grande (Víctor, 2026-12-04) ============
+   El estado de cuenta también es muy importante: sale de la fila de
+   botones medianos y queda como botón GRANDE a todo el ancho, justo
+   debajo de los tres principales. Para no confundirlo con «Registrar
+   pago» (azul marino sólido), va en tinte azul claro glass con texto
+   azul marino y borde marcado: se ve grande sin pelear con el de pago.
+   El «Recibo del pago del día» se queda mediano en su fila. */
+.btn.big.estado { background: #eaf1f9; border-color: #b9cde6; color: var(--navy); font-weight: 800; margin-top: 8px; }
+.btn.big.estado:hover { background: #dde8f5; }
+#client-sheet .btn.big.estado {
+  background: linear-gradient(165deg, rgba(234, 241, 249, .92), rgba(205, 218, 236, .75));
+  border-color: rgba(23, 69, 126, .38);
+  color: var(--navy);
+}
+#client-sheet .btn.big.estado:hover { background: linear-gradient(165deg, rgba(221, 232, 245, .95), rgba(192, 208, 230, .80)); }

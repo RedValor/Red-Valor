@@ -573,10 +573,10 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         <button type="button" class="btn adelanto big abrir-adelanto">🟠 Adelanto</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="btn big danger" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn big nopago" type="submit">No dio pago</button></form>`}`}
-        <div class="sheet-btnrow">
-          ${pagoReciboDia ? `<a class="btn sheet-mid" href="/pago/${pagoReciboDia.id}/recibo">🧾 Recibo del pago del día</a>` : ''}
-          <a class="btn sheet-mid" href="/cliente/${c.id}/estado">📄 Estado de cuenta</a>
-        </div>
+        <a class="btn big estado" href="/cliente/${c.id}/estado">📄 Estado de cuenta</a>
+        ${pagoReciboDia ? `<div class="sheet-btnrow">
+          <a class="btn sheet-mid" href="/pago/${pagoReciboDia.id}/recibo">🧾 Recibo del pago del día</a>
+        </div>` : ''}
         ${quitarPagoHtml ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${quitarPagoHtml}</div>` : ''}
         ${adelantoSheetHtml}
         ${condSheetHtml}

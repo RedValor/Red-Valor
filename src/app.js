@@ -371,9 +371,16 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   if (pagosHoy.length) status = 'pagado';
   else if (pagadoConAdelanto) status = 'pagado';
   else if (marca) status = marca.reason === 'sin_pago' ? 'nopago' : 'desembolso';
-  if (condonadaHoy) status = 'condonado';
+  // Si pagó hoy una parte y el resto se condonó, su estado sigue siendo
+  // «pagado» (también aparece en «Pagaron», no solo en «Condonaciones»):
+  // es el caso de Lázaro, de la cartera de Junior (Víctor, 2026-12-04).
+  if (condonadaHoy && !pagosHoy.length && !pagadoConAdelanto) status = 'condonado';
   // Progreso del crédito: todos los créditos de Red Valor son a 8 cuotas.
   const totalCredito = c.cuota_cents * 8;
+  // En la tarjeta solo aparece el MONTO del crédito (lo otorgado), nunca
+  // el total con intereses (Víctor, 2026-12-04, como en Crecimiento
+  // Futuro). El total solo se usa por dentro para el progreso.
+  const montoCredito = c.monto_otorgado_cents != null ? c.monto_otorgado_cents : Math.round(totalCredito / 1.44);
   const pagadoTotal = Math.max(0, totalCredito - c.saldo_cents);
   const progreso = Math.min(8, Math.max(0, 8 - (Number(c.cuotas_restantes) || 0)));
   const pctProgreso = Math.round((progreso / 8) * 100);
@@ -407,7 +414,9 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   // condonación parcial de hoy, bajo la barra de estado del día.
   let condNota = '';
   if (condonadaHoy) {
-    statusBar = `<div class="cc-status condonada">💙 Venta condonada · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`;
+    statusBar = pagosHoy.length
+      ? `<div class="cc-status condonada">💙 Venta condonada · Pagó hoy ${fmtMoney(totalPagadoHoy)} · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`
+      : `<div class="cc-status condonada">💙 Venta condonada · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`;
   } else if (saldadaHoy) {
     statusBar = `<div class="cc-status saldada">✅ Terminó de pagar hoy · Pagó ${fmtMoney(totalPagadoHoy)}</div><p class="cc-leyenda">Seguirá visible hasta el cierre de la caja, por si hay que corregir algo.</p>`;
   } else if (condonadoHoyCents > 0) {
@@ -454,7 +463,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         <div>
           <div class="cc-label">SALDO ACTUAL</div>
           <div class="cc-amount navy">${fmtMoney(c.saldo_cents)}</div>
-          <div class="cc-sub">Total del crédito: ${fmtMoney(totalCredito)}</div>
+          <div class="cc-sub">Monto del crédito: ${fmtMoney(montoCredito)}</div>
         </div>
       </div>
       <div class="progress cc-progress"><div class="fill" style="width:${(progreso / 8 * 100).toFixed(1)}%"></div></div>
@@ -586,7 +595,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         ${quitarPagoHtml ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${quitarPagoHtml}</div>` : ''}
         ${adelantoSheetHtml}
         ${condSheetHtml}
-        <a class="sheet-opt" href="/cliente/${c.id}/editar">✏️ Editar</a>
+        ${req.user.role === 'admin' ? `<a class="sheet-opt" href="/cliente/${c.id}/editar?modo=venta">✏️ Editar venta</a>` : `<a class="sheet-opt" href="/cliente/${c.id}/editar">✏️ Editar</a>`}
         ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
         <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
@@ -699,8 +708,6 @@ function infoVentaHtml(c, s) {
     ${fila('Cartera', esc(s.portfolio.name))}
     ${fila('Fecha de desembolso', fmtFechaCorta(c.fecha_desembolso))}
     ${fila('Monto otorgado (capital)', fmtMoney(capital))}
-    ${fila('Total del crédito', fmtMoney(totalCredito))}
-    ${fila('Interés', fmtMoney(interes))}
     ${fila('Cuota semanal', fmtMoney(c.cuota_cents))}
     ${fila('Pagos realizados', `${fmtCuotas(Math.round(progreso * 100) / 100)} de 8`)}
     ${fila('Pagos por cobrar', fmtCuotas(c.cuotas_restantes))}
@@ -910,11 +917,11 @@ function vistaCartera(portfolio) {
   const listaClientes = activos.concat(condonadosHoy, liquidadosHoy);
   const idsPagaron = new Set(s.pagos.map(p => p.client_id));
   const idsPagaronAdelanto = new Set(s.pagadosConAdelanto || []);
-  // «Pagaron» se cuenta sobre la lista visible (sin los condonados, cuya
-  // barra es «condonado»): así el número del servidor coincide con el
-  // reconteo del navegador sobre los data-status de las tarjetas, que
-  // ahora incluye a los liquidados de hoy (su estado es «pagado»).
-  const nPagaron = listaClientes.filter(c => !idsCondonadosHoy.has(c.id) && (idsPagaron.has(c.id) || idsPagaronAdelanto.has(c.id))).length;
+  // «Pagaron» se cuenta sobre la lista visible con el mismo criterio que
+  // el data-status de las tarjetas y el reconteo del navegador: cuenta
+  // quien pagó hoy o quedó cubierto con adelanto — incluido quien pagó
+  // una parte y el resto se le condonó (su estado es «pagado»).
+  const nPagaron = listaClientes.filter(c => idsPagaron.has(c.id) || idsPagaronAdelanto.has(c.id)).length;
   const nNoPagaron = s.sinPago.length;
   const nSinRegistrar = s.sinRegistrar.length;
   const nCriticos = listaClientes.filter(c => (s.faltasPorCliente[c.id] || 0) >= 2).length;
@@ -1458,6 +1465,26 @@ app.get('/cliente/:id/editar', auth.requireLogin, (req, res) => {
     ${fotoClienteHtml(req, c, 'directorio')}
     ${ubicacionClienteHtml(req, c, 'directorio')}`));
   }
+  // «Editar venta» desde Ventas (solo la cuenta maestra): únicamente los
+  // datos de la venta — cuota, saldo, pagos y fecha de desembolso — sin
+  // mostrar ni tocar la información del cliente (Víctor, 2026-12-04).
+  if (req.query.modo === 'venta') {
+    return res.send(layout(req, 'Editar venta', `
+    <p><a href="/cartera/${c.portfolio_id}">← Volver a la cartera</a></p>
+    <h1>Editar venta</h1>
+    <p class="muted">Cliente: <b>${esc(c.name)}</b>. Aquí solo se corrigen los datos de la venta; la información del cliente no se toca.</p>
+    <div class="card">
+      <form method="post" action="/cliente/${c.id}/editar">
+        ${csrfField(req)}
+        <input type="hidden" name="modo" value="venta">
+        <label>Cuota semanal $<input type="number" name="cuota" step="0.01" min="0" value="${(c.cuota_cents / 100).toFixed(2)}" required></label>
+        <label>Saldo restante $<input type="number" name="saldo" step="0.01" min="0" value="${(c.saldo_cents / 100).toFixed(2)}" required></label>
+        <label>Pagos por cobrar<input type="number" name="cuotas" step="0.00001" min="0" value="${c.cuotas_restantes}" required></label>
+        <label>Fecha de desembolso<input type="date" name="fecha" value="${esc(c.fecha_desembolso)}" required></label>
+        <button class="btn primary" type="submit">Guardar venta</button>
+      </form>
+    </div>`));
+  }
   const desdeDirectorio = req.query.volver === 'directorio';
   const urlVolver = desdeDirectorio ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
   const campoVolver = desdeDirectorio ? '<input type="hidden" name="volver" value="directorio">' : '';
@@ -1502,6 +1529,31 @@ app.post('/cliente/:id/editar', auth.requireLogin, (req, res) => {
         c.id);
     logActividad(req.user, 'Actualizó datos de contacto', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
     return res.redirect(back(`/cartera/${c.portfolio_id}/directorio`, { msg: 'Datos de contacto actualizados.' }));
+  }
+  // «Editar venta» (solo la cuenta maestra): actualiza únicamente la
+  // cuota, el saldo, los pagos y la fecha de desembolso; la información
+  // del cliente queda intacta (Víctor, 2026-12-04).
+  if (req.body.modo === 'venta') {
+    // El saldo SÍ puede ser $0 (corregir una venta ya liquidada), así que
+    // aquí se acepta el cero; el parser general es solo para montos de
+    // pago, que siempre son positivos.
+    const parseMonto = (v) => {
+      if (v === null || v === undefined) return null;
+      const s = String(v).replace(/[$,\s]/g, '');
+      if (s === '') return null;
+      const n = Number(s);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+    };
+    const saldoV = parseMonto(req.body.saldo);
+    const cuotaV = parseMonto(req.body.cuota);
+    const cuotasV = Number(req.body.cuotas);
+    if (saldoV === null || cuotaV === null || !Number.isFinite(cuotasV) || cuotasV < 0 || !req.body.fecha) {
+      return res.redirect(`/cliente/${c.id}/editar?modo=venta&err=${encodeURIComponent('Revisa los datos de la venta.')}`);
+    }
+    db.prepare('UPDATE clients SET fecha_desembolso = ?, cuotas_restantes = ?, saldo_cents = ?, cuota_cents = ? WHERE id = ?')
+      .run(req.body.fecha, cuotasV, saldoV, cuotaV, c.id);
+    logActividad(req.user, 'Editó la venta', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
+    return res.redirect(back(`/cartera/${c.portfolio_id}`, { msg: 'Venta actualizada.' }));
   }
   const saldo = parsePesosToCents(req.body.saldo);
   const cuota = parsePesosToCents(req.body.cuota);

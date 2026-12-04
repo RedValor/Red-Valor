@@ -46,7 +46,8 @@ function desembolsosDelDia(portfolioId, dayKey) {
 // aparte solo para mostrarlas en el Corte y en el estado de cuenta.
 function condonacionesDelDia(portfolioId, dayKey) {
   return db.prepare(
-    `SELECT cd.*, c.name AS client_name FROM condonaciones cd JOIN clients c ON c.id = cd.client_id
+    `SELECT cd.*, c.name AS client_name, u.display_name AS user_name FROM condonaciones cd JOIN clients c ON c.id = cd.client_id
+     LEFT JOIN users u ON u.id = cd.user_id
      WHERE cd.portfolio_id = ? AND cd.day_key = ? ORDER BY cd.id ASC`
   ).all(portfolioId, dayKey);
 }

@@ -430,6 +430,19 @@ CREATE TABLE IF NOT EXISTS personas (
   }
 }
 
+// Permiso de condonar para TODOS los asesores (Víctor, 2026-12-04, más
+// tarde el mismo día): primero fue solo Junior y luego Víctor pidió que
+// los demás también puedan condonar, con la condición de que se vea
+// quién lo hizo (las condonaciones muestran «por {nombre}» en Ventas,
+// Corte, Resumen, estado de cuenta y PDFs, y quedan en bitácora).
+{
+  db.exec("CREATE TABLE IF NOT EXISTS import_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
+  if (!db.prepare('SELECT 1 AS ok FROM import_marks WHERE key = ?').get('permiso-condonar-todos-2026-12-04')) {
+    db.prepare("UPDATE users SET puede_condonar = 1 WHERE role = 'asesor'").run();
+    db.prepare('INSERT INTO import_marks (key) VALUES (?)').run('permiso-condonar-todos-2026-12-04');
+  }
+}
+
 // Corrección única (2026-12-04): el redesembolso de Cynthia Esther
 // Mendez Tapia (cliente 285, Junior Sábado) quedó capturado en $2,999.99
 // en vez de $3,000 — los desembolsos son cantidades cerradas — y su

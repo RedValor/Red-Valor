@@ -146,9 +146,9 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
       ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
-      <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">Salir</button></form>
       <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
       <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
+      <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">🚪 Salir</button></form>
     </nav>
   </aside>`;
 }
@@ -162,7 +162,6 @@ function layout(req, title, body, extra = '') {
         <a class="nav-pill" href="/carteras">🗂️ Carteras</a>
         ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
         <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
-        <form method="post" action="/logout" class="inline">${csrfField(req)}<button class="nav-pill salir" type="submit">🚪 Salir (${esc(user.display_name)})</button></form>
       </nav>
     </header>
     ${drawerHtml(req)}` : '';
@@ -201,10 +200,11 @@ function getPortfolio(req, res, id) {
   if (!auth.canAccessPortfolio(req.user, portfolio.id)) { res.status(403).send(auth.forbiddenPage()); return null; }
   return portfolio;
 }
-// ¿Este usuario puede condonar deuda? La cuenta maestra siempre; un
-// asesor solo si Víctor le dio el permiso individual (users.puede_condonar,
-// que se otorga o se quita en Administración). Junior lo tiene desde el
-// 2026-12-04, para que pueda cuadrar bien su caja.
+// ¿Este usuario puede condonar deuda? La cuenta maestra siempre; los
+// asesores también (Víctor lo abrió a todos el 2026-12-04, empezando por
+// Junior), salvo que la maestra le quite el permiso individual en
+// Administración (users.puede_condonar). Cada condonación guarda quién
+// la hizo y así se muestra: «por {nombre}».
 function puedeCondonar(user) {
   return !!user && (user.role === 'admin' || !!user.puede_condonar);
 }
@@ -446,7 +446,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
     ...adelantosHoyCliente.map(a => `<span class="sheet-group-title">Adelanto de hoy:</span> cubierto, hoy no paga${puedeQuitar ? ` <form method="post" action="/adelanto/${a.id}/quitar" class="inline" onsubmit="return confirm('¿Quitar el adelanto de hoy? El cliente vuelve a contar como sin registrar hoy.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar adelanto</button></form>` : ''}`),
   ];
   const adelantoSheetHtml = adelantoGrupoFilas.length ? `<div class="sheet-group">${adelantoGrupoFilas.join('<br>')}</div>` : '';
-  const condSheetHtml = condonacionesHoyCliente.length ? `<div class="sheet-group"><span class="sheet-group-title">Condonación de hoy:</span> ${condonacionesHoyCliente.map(cd => `${fmtMoney(cd.amount_cents)}${puedeCondonar(req.user) && puedeQuitar ? ` <form method="post" action="/condonacion/${cd.id}/cancelar" class="inline" onsubmit="return confirm('¿Quitar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar condonación</button></form>` : ''}`).join(' · ')}</div>` : '';
+  const condSheetHtml = condonacionesHoyCliente.length ? `<div class="sheet-group"><span class="sheet-group-title">Condonación de hoy:</span> ${condonacionesHoyCliente.map(cd => `${fmtMoney(cd.amount_cents)}${cd.user_name ? ` <span class="muted">(por ${esc(cd.user_name)})</span>` : ''}${puedeCondonar(req.user) && puedeQuitar ? ` <form method="post" action="/condonacion/${cd.id}/cancelar" class="inline" onsubmit="return confirm('¿Quitar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar condonación</button></form>` : ''}`).join(' · ')}</div>` : '';
   // «Nuevo» para el filtro de la lista: dado de alta hoy O con un desembolso
   // de hoy (un redesembolso es de un cliente ya registrado: su created_at no
   // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
@@ -2519,7 +2519,7 @@ function pagoDetalleHtml(p) {
 }
 const secPagoRow = p => secRow(esc(p.client_name), pagoDetalleHtml(p), fmtMoney(p.amount_cents), 'ok');
 const secMarcaRow = m => secRow(esc(m.client_name), m.reason === 'sin_pago' ? '<span class="txt-bad">No dio pago</span>' : 'Desembolsó de nuevo');
-const secCondRow = cd => secRow(esc(cd.client_name), cd.descripcion ? esc(cd.descripcion) : '', fmtMoney(cd.amount_cents), 'cond');
+const secCondRow = cd => secRow(esc(cd.client_name), [cd.user_name ? `por ${esc(cd.user_name)}` : '', cd.descripcion ? esc(cd.descripcion) : ''].filter(Boolean).join(' · '), fmtMoney(cd.amount_cents), 'cond');
 const secAdelRow = a => secRow(esc(a.client_name), `cubierto por adelanto (hoy no paga)${a.descripcion ? ` · ${esc(a.descripcion)}` : ''}`);
 app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
@@ -3126,7 +3126,7 @@ function estadoDatos(clientId) {
   const pagos = db.prepare('SELECT * FROM payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const marcas = db.prepare('SELECT * FROM no_payments WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const desembolsos = db.prepare('SELECT * FROM disbursements WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
-  const condonaciones = db.prepare('SELECT * FROM condonaciones WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
+  const condonaciones = db.prepare('SELECT cd.*, u.display_name AS user_name FROM condonaciones cd LEFT JOIN users u ON u.id = cd.user_id WHERE cd.client_id = ? ORDER BY cd.day_key ASC, cd.id ASC').all(clientId);
   const adelantos = db.prepare('SELECT * FROM adelantos WHERE client_id = ? ORDER BY day_key ASC, id ASC').all(clientId);
   const totalPagado = pagos.reduce((s, p) => s + p.amount_cents, 0);
   const totalCondonado = condonaciones.reduce((s, cd) => s + cd.amount_cents, 0);
@@ -3249,7 +3249,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
         <div class="tl-node condonacion">💙</div>
         <div class="tl-card">
           <div class="tl-row"><b>Deuda condonada</b><span class="tl-monto cond">−${fmtMoney(cd.amount_cents)}</span></div>
-          <div class="tl-sub">${fmtFechaCorta(cd.day_key)}${hora ? ` · ${hora}` : ''} · No es dinero en caja</div>
+          <div class="tl-sub">${fmtFechaCorta(cd.day_key)}${hora ? ` · ${hora}` : ''}${cd.user_name ? ` · por ${esc(cd.user_name)}` : ''} · No es dinero en caja</div>
           ${cd.descripcion ? `<div class="tl-div"></div><div class="tl-row"><span class="muted">Motivo</span><span>${esc(cd.descripcion)}</span></div>` : ''}
           ${btnCancelar}
         </div>
@@ -3738,7 +3738,7 @@ app.post('/admin/usuarios', auth.requireAdmin, (req, res) => {
   }
   const exists = db.prepare('SELECT 1 AS ok FROM users WHERE username = ?').get(uname);
   if (exists) return res.redirect(back('/admin', { err: 'Ese usuario ya existe.' }));
-  const info = db.prepare('INSERT INTO users (username, display_name, role, password_hash) VALUES (?, ?, ?, ?)')
+  const info = db.prepare('INSERT INTO users (username, display_name, role, password_hash, puede_condonar) VALUES (?, ?, ?, ?, 1)')
     .run(uname, String(display_name).trim(), 'asesor', auth.hashPassword(password));
   const portfolios = db.prepare('SELECT id FROM portfolios').all();
   for (const p of portfolios) {

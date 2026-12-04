@@ -141,7 +141,7 @@ function cortePDF({ portfolioName, dayKey, stats }) {
     // cliente pero ese dinero nunca entró a la caja.
     seccion(doc, `Condonaciones (${stats.condonaciones.length})`);
     for (const cd of stats.condonaciones) {
-      fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
+      fila(doc, cd.client_name + (cd.user_name ? ` · por ${cd.user_name}` : '') + (cd.descripcion ? ` · ${cd.descripcion}` : ''), fmtMoney(cd.amount_cents));
     }
     fila(doc, 'Total condonado', fmtMoney(stats.condonadoCents || 0));
     nota(doc, 'No es dinero en caja: no suma a lo recaudado ni al saldo de caja.');
@@ -249,7 +249,7 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
   seccion(doc, `Condonados hoy (${stats.condonaciones ? stats.condonaciones.length : 0})`);
   if (!stats.condonaciones || !stats.condonaciones.length) nota(doc, 'Ninguno.');
   for (const cd of (stats.condonaciones || [])) {
-    fila(doc, cd.descripcion ? `${cd.client_name} · ${cd.descripcion}` : cd.client_name, fmtMoney(cd.amount_cents));
+    fila(doc, cd.client_name + (cd.user_name ? ` · por ${cd.user_name}` : '') + (cd.descripcion ? ` · ${cd.descripcion}` : ''), fmtMoney(cd.amount_cents));
   }
 
   seccion(doc, `Adelantos (${stats.adelantos ? stats.adelantos.length : 0})`, NARANJA);
@@ -360,7 +360,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     eventos.push({ fecha: m.day_key, concepto: m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo', monto: null, orden: 1 });
   }
   for (const cd of condonaciones) {
-    eventos.push({ fecha: cd.day_key, concepto: 'Deuda condonada', monto: -cd.amount_cents, orden: 2, descripcion: cd.descripcion || null, notaLabel: 'Motivo' });
+    eventos.push({ fecha: cd.day_key, concepto: cd.user_name ? `Deuda condonada (por ${cd.user_name})` : 'Deuda condonada', monto: -cd.amount_cents, orden: 2, descripcion: cd.descripcion || null, notaLabel: 'Motivo' });
   }
   for (const a of adelantos) {
     // El adelanto es una nota de control sin dinero: un solo evento, el

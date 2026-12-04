@@ -381,13 +381,19 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   const semaforo = faltas >= 2
     ? `<span class="cc-badge critico">Crítico · ${faltas} faltas</span>`
     : faltas === 1 ? '<span class="cc-badge atrasado">Atrasado · 1 falta</span>' : '';
-  const reciboLinks = pagosHoy.map(p =>
-    `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>${(p.saldo_antes_cents != null || !p.applied) && !s.cerrado ? ` <form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago? El saldo del cliente se regresa a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''}`
+  // El recibo del pago del día va promovido a botón mediano con emoji
+  // en la hoja (fila .sheet-btnrow, junto a «Estado de cuenta»), igual
+  // que en Crecimiento Futuro: apunta al pago más reciente del día
+  // (pagosHoy viene por id ASC). Sin pago hoy no hay botón: no existe
+  // recibo que mandar, como siempre.
+  const pagoReciboDia = pagosHoy.length ? pagosHoy[pagosHoy.length - 1] : null;
+  // «Quitar pago» se queda en su grupo «Pago de hoy:», junto al pago al
+  // que corrige. En la tarjeta del condonado de hoy y en modo consulta
+  // no se ofrece: quitar un pago de un crédito ya condonado
+  // desacomodaría el saldo que la condonación dejó en $0.
+  const quitarPagoHtml = (condonadaHoy || soloLectura) ? '' : pagosHoy.map(p =>
+    (p.saldo_antes_cents != null || !p.applied) && !s.cerrado ? `<form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago? El saldo del cliente se regresa a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''
   ).join(' ');
-  // En la tarjeta del condonado de hoy, los recibos se quedan solo de
-  // consulta: quitar un pago de un crédito ya condonado desacomodaría el
-  // saldo que la condonación dejó en $0.
-  const reciboLinksVista = pagosHoy.map(p => `<a class="btn small" href="/pago/${p.id}/recibo">Recibo</a>`).join(' ');
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
   else if (pagadoConAdelanto) statusBar = `<div class="cc-status adelanto">🟠 Pagado con adelanto</div>`;
@@ -567,12 +573,15 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         <button type="button" class="btn adelanto big abrir-adelanto">🟠 Adelanto</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="btn big danger" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn big nopago" type="submit">No dio pago</button></form>`}`}
-        ${reciboLinks ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${condonadaHoy || soloLectura ? reciboLinksVista : reciboLinks}</div>` : ''}
+        <div class="sheet-btnrow">
+          ${pagoReciboDia ? `<a class="btn sheet-mid" href="/pago/${pagoReciboDia.id}/recibo">🧾 Recibo del pago del día</a>` : ''}
+          <a class="btn sheet-mid" href="/cliente/${c.id}/estado">📄 Estado de cuenta</a>
+        </div>
+        ${quitarPagoHtml ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${quitarPagoHtml}</div>` : ''}
         ${adelantoSheetHtml}
         ${condSheetHtml}
-        <a class="sheet-opt" href="/cliente/${c.id}/estado">Estado de cuenta</a>
-        <a class="sheet-opt" href="/cliente/${c.id}/editar">Editar</a>
-        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">Enviar mensaje por WhatsApp</a>` : ''}
+        <a class="sheet-opt" href="/cliente/${c.id}/editar">✏️ Editar</a>
+        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
         <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
         <div class="sheet-view sheet-view-mas" hidden>
@@ -2155,11 +2164,16 @@ app.post('/cliente/:id/desembolso', auth.requireLogin, (req, res) => {
 // seguir trabajando, «abrir» REABRE esa misma caja (se le quita el
 // cierre y se retira el corte del día), para que el día quede otra vez
 // abierto tal como estaba.
+function destinoTrasCaja(req, destinoNormal) {
+  const v = String((req.body && req.body.volver) || '');
+  return /^\/resumen-carteras(\/\d+)?$/.test(v) ? v : destinoNormal;
+}
+
 app.post('/cartera/:id/abrir-caja', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
-  const destino = `/cartera/${portfolio.id}`;
+  const destino = destinoTrasCaja(req, `/cartera/${portfolio.id}`);
   const abierta = stats.cajaAbierta(portfolio.id);
   if (abierta) {
     return res.redirect(back(destino, { err: `La caja de ${portfolio.name} ya está abierta (desde ${fmtFechaHora(abierta.opened_at)}, día ${fmtFechaCorta(abierta.day_key)}).` }));
@@ -2222,7 +2236,8 @@ app.post('/cartera/:id/cerrar-dia', auth.requireLogin, (req, res) => {
   logActividad(req.user, 'Cerró el día', `${portfolio.name}: se aplicaron ${pendientes.length} pagos`, { portfolioId: portfolio.id });
   // Aviso push a la cuenta maestra (sin bloquear la respuesta).
   push.avisarCierreDia({ portfolio, s, usuarioQueCerro: req.user }).catch(() => {});
-  res.redirect(back(`/cartera/${portfolio.id}/corte?day=${day}`, { msg: pendientes.length ? `Día cerrado: se aplicaron ${pendientes.length} pagos que estaban pendientes.` : 'Día cerrado.' }));
+  const destinoCierre = destinoTrasCaja(req, `/cartera/${portfolio.id}/corte?day=${day}`);
+  res.redirect(back(destinoCierre, { msg: pendientes.length ? `Día cerrado: se aplicaron ${pendientes.length} pagos que estaban pendientes.` : 'Día cerrado.' }));
 });
 
 // ================= Movimientos de caja (cuadre por cartera) =================
@@ -3373,6 +3388,52 @@ function diaPanel(portfolio) {
   const ult = stats.ultimaCaja(portfolio.id);
   return { ult, day: stats.diaDeTrabajo(portfolio.id) || (ult ? ult.day_key : todayKey()) };
 }
+// Selector de cartera del detalle del «Resumen de carteras» (Víctor,
+// 2026-12-04, igual que en Crecimiento Futuro): arriba a la derecha, con
+// el nombre de la cartera actual; despliega la lista de carteras y salta
+// directo al resumen de otra sin regresar al panel. Es el mismo patrón
+// del selector de Ventas (mismas clases y el mismo script en línea, por
+// la caché del service worker), solo que sus enlaces van al detalle del
+// resumen en vez de a Ventas.
+function selectorResumenHtml(req, portfolio) {
+  const items = auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
+    ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
+    : `<a class="cartera-switch-item" href="/resumen-carteras/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('');
+  return `
+    <div class="cartera-switch der" id="cartera-switch">
+      <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
+      <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
+        ${items}
+      </div>
+    </div>
+    <script>
+    // Igual que en Ventas: el enlace vive en la propia página y no en
+    // app.js (las páginas se sirven red-primero, siempre frescas, pero
+    // app.js viaja en la caché del service worker y puede llegar viejo
+    // junto con el HTML nuevo). Se enlaza ANTES que app.js y usa
+    // stopImmediatePropagation para que el estado cambie una sola vez
+    // por toque aunque otra versión también enlace el botón.
+    (function () {
+      var btn = document.getElementById('cartera-switch-btn');
+      var lista = document.getElementById('cartera-switch-lista');
+      var wrap = document.getElementById('cartera-switch');
+      if (!btn || !lista) return;
+      function poner(abrir) {
+        lista.hidden = !abrir;
+        btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        if (wrap) wrap.classList.toggle('abierto', abrir);
+      }
+      btn.addEventListener('click', function (e) {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+        poner(lista.hidden);
+      });
+      lista.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.addEventListener('click', function () { poner(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') poner(false); });
+    })();
+    </script>`;
+}
 
 app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
@@ -3393,8 +3454,8 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
       <div class="rc-actions">
         <a class="btn" href="/resumen-carteras/${p.id}">Ver resumen</a>
         ${abierta
-          ? `<form method="post" action="/cartera/${p.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(p.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><button class="btn danger" type="submit">🔴 Cerrar caja</button></form>`
-          : `<form method="post" action="/cartera/${p.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(p.name)}?')">${csrfField(req)}<button class="btn primary" type="submit">🟢 Abrir caja</button></form>`}
+          ? `<form method="post" action="/cartera/${p.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(p.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><input type="hidden" name="volver" value="/resumen-carteras"><button class="btn danger" type="submit">🔴 Cerrar caja</button></form>`
+          : `<form method="post" action="/cartera/${p.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(p.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras"><button class="btn primary" type="submit">🟢 Abrir caja</button></form>`}
       </div>
     </div>`;
   }).join('');
@@ -3485,7 +3546,10 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       </ul>
     </div>`;
   res.send(layout(req, `Resumen de cartera — ${portfolio.name}`, `
-    <p><a href="/resumen-carteras">← Resumen de carteras</a></p>
+    <div class="rc-topbar">
+      <p class="rc-volver"><a href="/resumen-carteras">← Resumen de carteras</a></p>
+      ${selectorResumenHtml(req, portfolio)}
+    </div>
     <h1>Resumen de cartera — ${esc(portfolio.name)}</h1>
     <p class="rc-chips"><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span> <span class="rc-chip info">Día de cobranza: ${diaCobranzaNombre(portfolio)}</span> <span class="rc-chip info">Día de la caja: ${esc(fmtFechaCorta(day))}</span></p>
     ${abierta
@@ -3498,8 +3562,8 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       <a class="btn" href="/cartera/${portfolio.id}/corte?day=${day}">✂️ Ver corte del día</a>
     </div>
     ${abierta
-      ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><button class="btn danger big" type="submit">🔴 Cerrar</button></form>`
-      : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<button class="btn primary big" type="submit">🟢 Abrir caja</button></form>`}
+      ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn danger big" type="submit">🔴 Cerrar</button></form>`
+      : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn primary big" type="submit">🟢 Abrir caja</button></form>`}
     <div class="rc-bandas">
       <div class="rc-banda verde"><span>RECAUDO DEL DÍA</span><b>${fmtMoney(s.recaudado)}</b></div>
       <div class="rc-banda roja"><span>DESEMBOLSOS</span><b>${fmtMoney(s.desembolsado)}</b></div>

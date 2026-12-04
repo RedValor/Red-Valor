@@ -937,3 +937,26 @@ a.cartera-switch-item:active { background: var(--bg); }
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+
+/* ============ Botones medianos de la hoja + selector del Resumen (Víctor, 2026-12-04) ============
+   La fila .sheet-btnrow promueve «🧾 Recibo del pago del día» y «📄
+   Estado de cuenta» a botones medianos visibles bajo los tres botones
+   grandes, igual que en Crecimiento Futuro: tinte azul suave de la
+   paleta, y en la hoja llevan la versión glass de ese tinte. La fila
+   .rc-topbar pone el regreso al panel a la izquierda y el selector de
+   cartera del detalle del Resumen de carteras a la derecha (.der). */
+.sheet-btnrow { display: flex; gap: 8px; padding: 10px 0 2px; }
+.btn.sheet-mid { flex: 1 1 0; text-align: center; padding: 10px 6px; font-size: .95rem; font-weight: 700; border-radius: 11px; background: #eaf1f9; border: 1px solid #c9d8ec; color: var(--navy); }
+.btn.sheet-mid:hover { background: #dde8f5; }
+#client-sheet .btn.sheet-mid {
+  background: linear-gradient(165deg, rgba(234, 241, 249, .88), rgba(219, 228, 240, .60));
+  border-color: rgba(160, 180, 205, .60);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .70), 0 2px 8px rgba(13, 43, 82, .08);
+  backdrop-filter: blur(8px) saturate(1.25);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+}
+#client-sheet .btn.sheet-mid:hover { background: linear-gradient(165deg, rgba(221, 232, 245, .92), rgba(205, 218, 236, .68)); }
+.rc-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.rc-topbar .rc-volver { margin: 10px 0 6px; }
+.cartera-switch.der { margin: 6px 0 6px; }
+.cartera-switch.der .cartera-switch-lista { left: auto; right: 0; }

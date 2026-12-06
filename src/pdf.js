@@ -42,21 +42,42 @@ function header(doc, titulo) {
   doc.fillColor('#111');
 }
 function seccion(doc, titulo, color = NAVY) {
+  // El título no debe quedar huérfano al pie de la página: si no caben el
+  // título y al menos un renglón, la sección completa pasa a la siguiente.
+  if (doc.y + 52 > doc.page.height - 48) doc.addPage();
+  doc.x = 48;
   doc.moveDown(0.6);
   doc.font('Helvetica-Bold').fontSize(12.5).fillColor(color).text(titulo);
   doc.moveTo(48, doc.y + 2).lineTo(doc.page.width - 48, doc.y + 2).strokeColor(color).lineWidth(1).stroke();
   doc.moveDown(0.35);
   doc.fillColor('#111').font('Helvetica').fontSize(11);
+  doc.x = 48;
 }
 // Naranja de los adelantos (el mismo tono de la app).
 const NARANJA = '#d97a00';
 function fila(doc, izquierda, derecha) {
+  const anchoIzq = doc.page.width - 220;
+  doc.font('Helvetica').fontSize(11);
+  const hIzq = doc.heightOfString(izquierda, { width: anchoIzq });
+  doc.font('Helvetica-Bold').fontSize(11);
+  const hDer = doc.heightOfString(String(derecha), { width: 120 });
+  const h = Math.max(hIzq, hDer, 14);
+  // Salto de página ANTES de dibujar la fila, nunca a la mitad: si la fila
+  // no cabe en lo que resta de la página, pasa entera a la siguiente. Sin
+  // este control, PDFKit partía la fila (el nombre en una página y el
+  // monto en la siguiente) y dejaba doc.y fuera de rango, de modo que
+  // cada renglón siguiente consumía dos páginas (corte de 21 páginas).
+  if (doc.y + h > doc.page.height - 48) doc.addPage();
   const y = doc.y;
   doc.font('Helvetica').fontSize(11).fillColor('#111')
-    .text(izquierda, 48, y, { width: doc.page.width - 220 });
-  const h = doc.heightOfString(izquierda, { width: doc.page.width - 220 });
-  doc.font('Helvetica-Bold').text(derecha, doc.page.width - 168, y, { width: 120, align: 'right' });
-  doc.y = y + Math.max(h, 14) + 3;
+    .text(izquierda, 48, y, { width: anchoIzq });
+  doc.font('Helvetica-Bold').fillColor('#111')
+    .text(derecha, doc.page.width - 168, y, { width: 120, align: 'right' });
+  // La columna derecha se dibuja con x absoluta y PDFKit la deja puesta:
+  // sin regresarla al margen, los textos siguientes nacían en una columna
+  // angosta a la derecha de la página.
+  doc.x = 48;
+  doc.y = y + h + 3;
 }
 function nota(doc, texto) {
   doc.font('Helvetica').fontSize(10.5).fillColor(GRAY).text(texto, 48, doc.y, { width: doc.page.width - 96 });
@@ -129,7 +150,9 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   seccion(doc, `Desembolsos (${stats.desembolsos.length})`);
   if (!stats.desembolsos.length) nota(doc, 'Sin desembolsos.');
   for (const d of stats.desembolsos) {
+    doc.x = 48;
     doc.font('Helvetica-Bold').fontSize(11).text(d.client_name);
+    doc.x = 48;
     doc.font('Helvetica').fontSize(11)
       .text(`Monto desembolsado: ${fmtMoney(d.monto_cents)}   ·   Saldo total del nuevo crédito: ${fmtMoney(d.saldo_cents)}   ·   Pagos: ${fmtCuotas(d.cuotas)}   ·   Cuota: ${fmtMoney(d.cuota_cents)}   ·   Fecha de desembolso: ${fmtFechaCorta(d.fecha_desembolso)}`);
     doc.moveDown(0.3);
@@ -177,16 +200,18 @@ function cortePDF({ portfolioName, dayKey, stats }) {
     fila(doc, 'Saldo de caja del día', fmtMoney(stats.cuadre.saldo));
   }
   doc.moveDown(0.3);
+  doc.x = 48;
   doc.font('Helvetica-Bold').fontSize(11.5).fillColor(NAVY)
     .text(`Sin registrar (${stats.sinRegistrar.length})`);
   doc.fillColor('#111').font('Helvetica').fontSize(11);
   if (!stats.sinRegistrar.length) nota(doc, 'Ninguno.');
-  for (const c of stats.sinRegistrar) doc.text(`• ${c.name}`);
+  for (const c of stats.sinRegistrar) { doc.x = 48; doc.text(`• ${c.name}`); }
   if (stats.terminadosHoy.length) {
     doc.moveDown(0.3);
+    doc.x = 48;
     doc.font('Helvetica-Bold').fontSize(11.5).fillColor(NAVY).text('Terminaron de pagar hoy');
     doc.fillColor('#111').font('Helvetica').fontSize(11);
-    for (const c of stats.terminadosHoy) doc.text(`• ${c.name}`);
+    for (const c of stats.terminadosHoy) { doc.x = 48; doc.text(`• ${c.name}`); }
   }
   return toBuffer(doc);
 }

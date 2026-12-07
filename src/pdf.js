@@ -136,28 +136,22 @@ function cortePDF({ portfolioName, dayKey, stats }) {
     .text(`Apertura: ${aperturaTxt}   ·   Cierre: ${cierreTxt}`);
   doc.fillColor('#111');
 
+  // Resultado del corte (Víctor, 2026-12-06): la cuenta del día en el
+  // orden que pidió — esperado, pagos reales, menos condonaciones (la
+  // cuota de cada venta condonada por completo), menos adelantos, menos
+  // no pagos, y el resultado (lo que falta por registrar).
+  seccion(doc, 'Resultado del corte');
+  fila(doc, 'Lo esperado', fmtMoney(stats.esperadoBruto || 0));
+  fila(doc, 'Menos pagos reales', fmtMoney(stats.recaudado));
+  fila(doc, 'Menos condonaciones', fmtMoney(stats.ajusteCondonaciones || 0));
+  fila(doc, 'Menos adelantos', fmtMoney(stats.ajusteAdelantos || 0));
+  fila(doc, 'Menos no pagos', fmtMoney(stats.moraCents || 0));
+  fila(doc, 'Resultado del corte', fmtMoney(stats.resultadoCorte || 0));
+
   seccion(doc, `Pagos recibidos (${stats.pagos.length})`);
   if (!stats.pagos.length) nota(doc, 'Sin pagos registrados.');
   for (const p of stats.pagos) fila(doc, p.client_name, fmtMoney(p.amount_cents));
   fila(doc, 'Total recaudado', fmtMoney(stats.recaudado));
-
-  seccion(doc, `No dieron pago (${stats.marcas.length})`);
-  if (!stats.marcas.length) nota(doc, 'Ninguno.');
-  for (const m of stats.marcas) {
-    fila(doc, m.client_name, m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo');
-  }
-
-  seccion(doc, `Desembolsos (${stats.desembolsos.length})`);
-  if (!stats.desembolsos.length) nota(doc, 'Sin desembolsos.');
-  for (const d of stats.desembolsos) {
-    doc.x = 48;
-    doc.font('Helvetica-Bold').fontSize(11).text(d.client_name);
-    doc.x = 48;
-    doc.font('Helvetica').fontSize(11)
-      .text(`Monto desembolsado: ${fmtMoney(d.monto_cents)}   ·   Saldo total del nuevo crédito: ${fmtMoney(d.saldo_cents)}   ·   Pagos: ${fmtCuotas(d.cuotas)}   ·   Cuota: ${fmtMoney(d.cuota_cents)}   ·   Fecha de desembolso: ${fmtFechaCorta(d.fecha_desembolso)}`);
-    doc.moveDown(0.3);
-  }
-  if (stats.desembolsos.length) fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
 
   if (stats.condonaciones && stats.condonaciones.length) {
     // Apartado propio de las condonaciones del día: bajan la deuda del
@@ -180,6 +174,24 @@ function cortePDF({ portfolioName, dayKey, stats }) {
     }
     nota(doc, 'Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.');
   }
+
+  seccion(doc, `No dieron pago (${stats.marcas.length})`);
+  if (!stats.marcas.length) nota(doc, 'Ninguno.');
+  for (const m of stats.marcas) {
+    fila(doc, m.client_name, m.reason === 'sin_pago' ? 'No dio pago' : 'Desembolsó de nuevo');
+  }
+
+  seccion(doc, `Desembolsos (${stats.desembolsos.length})`);
+  if (!stats.desembolsos.length) nota(doc, 'Sin desembolsos.');
+  for (const d of stats.desembolsos) {
+    doc.x = 48;
+    doc.font('Helvetica-Bold').fontSize(11).text(d.client_name);
+    doc.x = 48;
+    doc.font('Helvetica').fontSize(11)
+      .text(`Monto desembolsado: ${fmtMoney(d.monto_cents)}   ·   Saldo total del nuevo crédito: ${fmtMoney(d.saldo_cents)}   ·   Pagos: ${fmtCuotas(d.cuotas)}   ·   Cuota: ${fmtMoney(d.cuota_cents)}   ·   Fecha de desembolso: ${fmtFechaCorta(d.fecha_desembolso)}`);
+    doc.moveDown(0.3);
+  }
+  if (stats.desembolsos.length) fila(doc, 'Total desembolsado', fmtMoney(stats.desembolsado));
 
   if (stats.cuadre && stats.cuadre.manuales.length) {
     seccion(doc, `Movimientos adicionales (${stats.cuadre.manuales.length})`);

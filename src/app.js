@@ -2563,6 +2563,16 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     <p class="muted">${esc(fmtFechaLarga(day))} (${day}) · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
     <p class="muted">🟢 Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · 🔴 Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
+    <div class="card sec-card">
+      <div class="sec-head"><h2>Resultado del corte</h2></div>
+      <div class="drow"><span>Lo esperado</span><b>${fmtMoney(s.esperadoBruto)}</b></div>
+      <div class="drow"><span>− Pagos reales</span><b>${fmtMoney(s.recaudado)}</b></div>
+      <div class="drow"><span>− Condonaciones</span><b>${fmtMoney(s.ajusteCondonaciones)}</b></div>
+      <div class="drow"><span>− Adelantos</span><b>${fmtMoney(s.ajusteAdelantos)}</b></div>
+      <div class="drow"><span>− No pagos</span><b>${fmtMoney(s.moraCents)}</b></div>
+      <div class="sec-saldo${s.resultadoCorte < 0 ? ' neg' : ''}"><span>Resultado del corte</span><b>${fmtMoney(s.resultadoCorte)}</b></div>
+      <p class="sec-nota">De lo esperado se restan los pagos reales, las condonaciones (la cuota de cada venta condonada por completo hoy), los adelantos (hoy no les tocaba pagar) y los no pagos. Lo que queda es lo que falta por registrar: en $0, todo lo del día quedó atendido.</p>
+    </div>
     ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
       total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',
       pie: `<div class="sec-pie">
@@ -2570,10 +2580,6 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
         <div class="sec-pie-row"><span>🏦 Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
         <div class="sec-pie-row fuerte"><span>Efectivo en mano (efectivo − desembolsos)</span><b>${fmtMoney(s.recaudadoEfectivo - s.desembolsado)}</b></div>
       </div>`
-    })}
-    ${secCard('No dieron pago', s.marcas.length, secLista(s.marcas, secMarcaRow))}
-    ${secCard('Desembolsos', s.desembolsos.length, secLista(s.desembolsos, d => secRow(esc(d.client_name), `Nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}`, fmtMoney(d.monto_cents), 'navy')), {
-      total: fmtMoney(s.desembolsado), totalLabel: 'Total desembolsado'
     })}
     ${s.condonaciones.length ? secCard('Condonaciones', s.condonaciones.length, secLista(s.condonaciones, secCondRow), {
       total: fmtMoney(s.condonadoCents), totalLabel: 'Total condonado',
@@ -2583,6 +2589,10 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       cls: 'adelantos-card', tituloCls: 'adelanto-titulo',
       nota: 'Sin dinero: el pago ya se registró antes; es solo el control de que hoy no le toca pagar.'
     }) : ''}
+    ${secCard('No dieron pago', s.marcas.length, secLista(s.marcas, secMarcaRow))}
+    ${secCard('Desembolsos', s.desembolsos.length, secLista(s.desembolsos, d => secRow(esc(d.client_name), `Nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}`, fmtMoney(d.monto_cents), 'navy')), {
+      total: fmtMoney(s.desembolsado), totalLabel: 'Total desembolsado'
+    })}
     <div class="card sec-card">
       <div class="sec-head"><h2>Cuadre de caja</h2></div>
       <div class="drow ok"><span>Pagos</span><b>${fmtMoney(s.recaudado)}</b></div>

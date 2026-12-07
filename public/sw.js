@@ -9,8 +9,8 @@
 //   servidor hasta que llega la sincronización.
 // - Notificaciones push: muestra los avisos que manda el servidor (cierre
 //   del día y recordatorio de cobranza) y al tocarlos abre la página.
-const CACHE = 'redvalor-estaticos-v34';
-const PAGINAS = 'redvalor-paginas-v34';
+const CACHE = 'redvalor-estaticos-v35';
+const PAGINAS = 'redvalor-paginas-v35';
 const ESTATICOS = [
   '/style.css',
   '/app.js',

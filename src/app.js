@@ -2576,7 +2576,6 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <div class="drow"><span>Cuentas condonadas</span><b>−${fmtMoney(s.ajusteCondonaciones)}</b></div>
       <div class="drow"><span>Adelantos (ya pagados antes)</span><b>−${fmtMoney(s.adelantosCents)}</b></div>
       ${s.sinRegistrarCents ? `<div class="drow"><span>Falta por registrar</span><b>−${fmtMoney(s.sinRegistrarCents)}</b></div>` : ''}
-      ${s.cobroExtra > 0 ? `<div class="drow ok"><span>Cuotas pagadas por adelantado</span><b>+${fmtMoney(s.cobroExtra)}</b></div>` : s.cobroExtra < 0 ? `<div class="drow"><span>Pagos por menos de la cuota</span><b>−${fmtMoney(-s.cobroExtra)}</b></div>` : ''}
       <div class="sec-saldo"><span>Se cobró</span><b>${fmtMoney(s.recaudado)}</b></div>
       <p class="sec-nota">Lo que se esperaba cobrar hoy, lo que no entró y lo que sí se cobró.</p>
     </div>

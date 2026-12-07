@@ -282,12 +282,13 @@ function statsCartera(portfolio, dayKey) {
   // condonó un pago, ese pago sale en lo cobrado y la condonación
   // parcial no toca lo esperado de hoy) y por adelantos (adelantosCents:
   // la cuota de todos los cubiertos hoy), falta lo sin registrar, y el
-  // resultado es exactamente lo cobrado. cobroExtra es la diferencia
-  // entre lo cobrado y lo que esa cuenta explica: si es positiva,
-  // entró dinero por fuera de las cuotas de hoy (cuotas pagadas por
-  // adelantado, o pagos de clientes que además traían marca de
-  // adelanto); si es negativa, alguien pagó menos de su cuota. Con ese
-  // renglón la cuenta cierra exacta siempre.
+  // resultado es exactamente lo cobrado. La tarjeta NO fuerza una suma:
+  // cada renglón es el número real de su sección (Víctor, 2026-12-06:
+  // un primer intento sumaba un renglón calculado de «cuotas pagadas
+  // por adelantado» para forzar el cierre y lo rechazó por inventado;
+  // lo cobrado incluye pagos que no estaban en lo esperado de hoy —
+  // clientes desembolsados ese mismo día y clientes que liquidaron —
+  // así que los renglones no forman una resta directa).
   const esperadoBruto = esperado + ajusteCondonaciones + ajusteAdelantos;
   const cobroExtra = recaudado - (esperadoBruto - ajusteCondonaciones - adelantosCents - moraCents - sinRegistrarCents);
 

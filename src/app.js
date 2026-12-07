@@ -638,6 +638,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
           <button type="button" class="sheet-opt-btn abrir-info">ℹ️ Información de la venta</button>
           ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
           ${puedeCondonar(req.user) && !c.termino_day_key && !soloLectura ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
+          ${req.user.role === 'admin' ? `<form method="post" action="/cliente/${c.id}/eliminar" onsubmit="return confirm('¿Eliminar la venta de ${esc(c.name)}? Se borrará el crédito con su desembolso, pagos y registros. Es solo para corregir una venta capturada por error.')">${csrfField(req)}<input type="hidden" name="origen" value="venta"><button class="sheet-opt-btn danger" type="submit">🗑️ Eliminar venta</button></form>` : ''}
         </div>
         <div class="sheet-view sheet-view-info" hidden>
           <button type="button" class="sheet-opt-btn volver-mas">‹ Atrás</button>
@@ -1708,9 +1709,10 @@ app.post('/cliente/:id/eliminar', auth.requireLogin, (req, res) => {
   // Eliminar un cliente borra su crédito y su historial: solo la cuenta maestra.
   if (req.user.role !== 'admin') return res.status(403).send(auth.forbiddenPage());
   db.prepare('DELETE FROM clients WHERE id = ?').run(c.id);
-  logActividad(req.user, 'Eliminó un cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
+  const esVenta = req.body.origen === 'venta';
+  logActividad(req.user, esVenta ? 'Eliminó una venta' : 'Eliminó un cliente', c.name, { portfolioId: c.portfolio_id, clientId: c.id });
   const destino = req.body.volver === 'directorio' ? `/cartera/${c.portfolio_id}/directorio` : `/cartera/${c.portfolio_id}`;
-  res.redirect(back(destino, { msg: 'Cliente eliminado.' }));
+  res.redirect(back(destino, { msg: esVenta ? 'Venta eliminada.' : 'Cliente eliminado.' }));
 });
 
 // Aplica un pago al saldo del cliente EN EL MOMENTO del registro (Víctor lo
@@ -3100,6 +3102,11 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
     <h1>Resumen del día — ${esc(portfolio.name)}</h1>
     <p class="muted">${esc(fmtFechaLarga(day))}</p>
+    <div class="actions-row">
+      <a class="btn primary" href="/cartera/${portfolio.id}/resumen.pdf?day=${day}">Descargar PDF</a>
+      <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/resumen.pdf?day=${day}" data-share-title="Resumen del día — ${esc(portfolio.name)}">Enviar PDF por WhatsApp</button>
+      <a class="btn" target="_blank" rel="noopener" href="${waLink('', resumenTexto(portfolio, day, s))}">Enviar en texto por WhatsApp</a>
+    </div>
     <div class="grid stats-grid">
       <div class="card stat"><span>Se esperaba cobrar</span><b>${fmtMoney(s.esperado)}</b></div>
       <div class="card stat"><span>Recaudado</span><b>${fmtMoney(s.recaudado)}</b></div>

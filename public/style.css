@@ -995,3 +995,7 @@ a.cartera-switch-item:active { background: var(--bg); }
 .pt-info b { display: block; font-size: 1.02rem; }
 .pt-badge { background: #fdf3e0; color: #7a5410; border: 1px solid #ecd29a; font-weight: 700; border-radius: 999px; padding: 5px 11px; font-size: .85rem; white-space: nowrap; }
 .pt-wa { background: #e7f6ec; color: #177245; border-color: #a9d8ba; }
+
+/* «Eliminar venta» en Más opciones de la hoja (solo cuenta maestra,
+   2026-12-06): botón glass en tono rojo claro, como «Quitar marca». */
+#client-sheet .sheet-opt-btn.danger { color: var(--bad); border-color: rgba(179, 38, 30, .35); background: linear-gradient(180deg, rgba(179, 38, 30, .10), rgba(179, 38, 30, .05)); width: 100%; text-align: left; }

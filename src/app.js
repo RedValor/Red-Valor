@@ -2571,7 +2571,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <div class="drow"><span>− Adelantos</span><b>${fmtMoney(s.ajusteAdelantos)}</b></div>
       <div class="drow"><span>− No pagos</span><b>${fmtMoney(s.moraCents)}</b></div>
       <div class="sec-saldo${s.resultadoCorte < 0 ? ' neg' : ''}"><span>Resultado del corte</span><b>${fmtMoney(s.resultadoCorte)}</b></div>
-      <p class="sec-nota">De lo esperado se restan los pagos reales, las condonaciones (la cuota de cada venta condonada por completo hoy), los adelantos (hoy no les tocaba pagar) y los no pagos. Lo que queda es lo que falta por registrar: en $0, todo lo del día quedó atendido.</p>
+      <p class="sec-nota">De lo esperado se restan los pagos reales, las condonaciones (la cuota de cada venta condonada por completo hoy), los adelantos (hoy no les tocaba pagar) y los no pagos. Lo que queda es lo que falta por registrar: en $0, todo lo del día quedó atendido. Si sale negativo, entró dinero por fuera de lo esperado de hoy (por ejemplo, cuotas pagadas por adelantado).</p>
     </div>
     ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
       total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',

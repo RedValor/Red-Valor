@@ -1013,6 +1013,7 @@
     var form = e.target;
     if (!form.classList || !form.classList.contains('pay-form')) return;
     e.preventDefault();
+    var yAntes = window.scrollY || document.documentElement.scrollTop || 0;
     var card = form.closest('.client-card');
     if (!card && form.getAttribute('data-cliente')) {
       card = document.querySelector('.client-card[data-client-id="' + form.getAttribute('data-cliente') + '"]');
@@ -1056,6 +1057,7 @@
           refrescarListaClientes();
           cerrarHojaCliente();
         }
+        window.scrollTo(0, yAntes);
         if (data.stats) actualizarTotales(data.stats);
         toast('✔ ' + (data.msg || '¡Pago registrado!'));
         mostrarAnimacion('pago');
@@ -1078,6 +1080,7 @@
     var form = e.target;
     if (!form.classList || !form.classList.contains('adelanto-form')) return;
     e.preventDefault();
+    var yAntes = window.scrollY || document.documentElement.scrollTop || 0;
     var card = form.closest('.client-card');
     if (!card && form.getAttribute('data-cliente')) {
       card = document.querySelector('.client-card[data-client-id="' + form.getAttribute('data-cliente') + '"]');
@@ -1107,6 +1110,7 @@
           refrescarListaClientes();
           cerrarHojaCliente();
         }
+        window.scrollTo(0, yAntes);
         if (data.stats) actualizarTotales(data.stats);
         toast('✔ ' + (data.msg || '¡Adelanto registrado!'));
         mostrarAnimacion('pago');
@@ -1337,17 +1341,89 @@
       toast('📴 Sin conexión: quedó guardado en tu celular y se enviará solo al volver el internet.');
     }
     if (!navigator.onLine) { guardar(); return; }
+    // En línea: la marca se guarda por AJAX y la tarjeta se actualiza en
+    // su lugar, SIN recargar la página (Víctor, 2026-12-06: la recarga
+    // devolvía al asesor hasta arriba de la lista y perdía su lugar).
+    var yAntes = window.scrollY || document.documentElement.scrollTop || 0;
+    var datosEnvio = new URLSearchParams(datos);
+    datosEnvio.set('ajax', '1');
     fetch(form.action, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(datos).toString(),
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: datosEnvio.toString(),
     })
-      .then(function (r) {
-        if (!r.ok) throw new Error('http');
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (!data) { guardar(); return; }
+        if (!data.ok) { toast(data.error || 'No se pudo guardar la marca.', true); return; }
+        if (card && data.cardHtml) {
+          var tmp = document.createElement('div');
+          tmp.innerHTML = data.cardHtml;
+          var nueva = tmp.firstElementChild;
+          nueva.classList.add('flash-once');
+          card.replaceWith(nueva);
+        }
+        refrescarListaClientes();
+        cerrarHojaCliente();
+        if (data.stats) actualizarTotales(data.stats);
+        window.scrollTo(0, yAntes);
         mostrarAnimacion(tipo === 'sin_pago' ? 'nopago' : 'pago');
-        setTimeout(function () { window.location.reload(); }, 1000);
+        toast('✔ ' + (data.msg || 'Listo'));
       })
       .catch(guardar);
+  });
+
+  // ---------- Quitar pago / adelanto / condonación y condonar, sin recargar ----------
+  // Estos formularios viven en la hoja del cliente en Ventas y antes
+  // hacían un envío normal: la página se recargaba y el asesor volvía
+  // hasta arriba de la lista (Víctor, 2026-12-06). Ahora se envían por
+  // AJAX y la tarjeta se actualiza en su lugar, igual que el registro
+  // de pago. Fuera de la hoja (por ejemplo, «Cancelar condonación» en
+  // el estado de cuenta) el envío sigue normal, como siempre.
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.action || !form.closest) return;
+    var esCondonar = form.classList && form.classList.contains('condonar-form');
+    var esQuitar = /\/pago\/\d+\/eliminar$|\/adelanto\/\d+\/quitar$|\/condonacion\/\d+\/cancelar$/.test(String(form.action));
+    if (!esCondonar && !esQuitar) return;
+    if (!form.closest('#client-sheet')) return;
+    e.preventDefault();
+    var yAntes = window.scrollY || document.documentElement.scrollTop || 0;
+    var datos = new URLSearchParams(new FormData(form));
+    datos.set('ajax', '1');
+    var botones = form.querySelectorAll('button');
+    botones.forEach(function (b) { b.disabled = true; });
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: datos.toString(),
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (!data) { form.submit(); return; }
+        if (!data.ok) {
+          toast(data.error || 'No se pudo completar la acción.', true);
+          botones.forEach(function (b) { b.disabled = false; });
+          return;
+        }
+        if (data.cardHtml) {
+          var tmp = document.createElement('div');
+          tmp.innerHTML = data.cardHtml;
+          var nueva = tmp.firstElementChild;
+          var card = document.querySelector('.client-card[data-client-id="' + nueva.getAttribute('data-client-id') + '"]');
+          if (card) {
+            nueva.classList.add('flash-once');
+            card.replaceWith(nueva);
+          }
+        }
+        refrescarListaClientes();
+        cerrarHojaCliente();
+        if (data.stats) actualizarTotales(data.stats);
+        window.scrollTo(0, yAntes);
+        mostrarAnimacion('pago');
+        toast('✔ ' + (data.msg || 'Listo'));
+      })
+      .catch(function () { form.submit(); });
   });
 
   // Aviso antes de cerrar el día con registros aún guardados en el celular:

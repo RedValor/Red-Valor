@@ -3249,6 +3249,24 @@ app.get('/cartera/:id/mora', auth.requireLogin, (req, res) => {
       <div class="cli-side">${chip}</div>
     </div>`;
   }).join('');
+  // Comparativo semanal de mora de ESTA cartera (Víctor, 2026-12-07):
+  // el % del último corte semanal cerrado contra el de la semana
+  // anterior, con la diferencia en puntos. Solo porcentajes y conteos,
+  // sin montos; cada quien ve únicamente su cartera y la cuenta maestra
+  // ve la tabla completa en «Mora de la semana». Si aún no hay semana
+  // anterior, la diferencia sale «—».
+  const um = stats.ultimasMoras();
+  const umA = um.actual ? um.actual.datos[portfolio.id] : null;
+  const umP = um.previa ? um.previa.datos[portfolio.id] : null;
+  const compSemanal = umA ? `
+    <div class="card">
+      <h2>📊 Comparativo semanal de mora</h2>
+      <div class="drow"><span>Semana ${fmtFechaCorta(um.actual.weekStart)} – ${fmtFechaCorta(addDaysKey(um.actual.weekStart, 6))}</span><b>${umA.pctMora.toFixed(1)}%</b></div>
+      <div class="drow"><span>Clientes en mora</span><b>${umA.clientesMora}</b></div>
+      <div class="drow"><span>Semana anterior${um.previa ? ` (${fmtFechaCorta(um.previa.weekStart)} – ${fmtFechaCorta(addDaysKey(um.previa.weekStart, 6))})` : ''}</span><b>${umP ? umP.pctMora.toFixed(1) + '%' : '—'}</b></div>
+      <div class="drow"><span>Diferencia</span><b>${umP ? difPuntosHtml(umA.pctMora - umP.pctMora) : '—'}</b></div>
+      <p class="muted">La diferencia es en puntos porcentuales contra la semana anterior.</p>
+    </div>` : '';
   res.send(layout(req, 'Clientes en mora', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
     <h1>Clientes en mora — ${esc(portfolio.name)}</h1>
@@ -3258,6 +3276,7 @@ app.get('/cartera/:id/mora', auth.requireLogin, (req, res) => {
       <div class="card stat"><span>Monto en mora</span><b>${fmtMoney(s.moraSaldoCents)}</b><small>saldo completo de los clientes en mora</small></div>
       <div class="card stat"><span>Clientes en mora</span><b>${s.moraClientes}</b></div>
     </div>
+    ${compSemanal}
     ${s.enMora.length ? `<div class="dir-lista">${filas}</div>` : '<div class="card"><p class="muted">Sin clientes en mora. Ningún cliente de esta cartera trae faltas en los últimos 30 días. 🎉</p></div>'}
   `));
 });
@@ -3663,6 +3682,84 @@ function selectorResumenHtml(req, portfolio) {
     </script>`;
 }
 
+// Etiqueta corta de una semana: «mié 2 dic – mar 8 dic».
+function etiquetaSemana(ws, we) {
+  const f = new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `${f.format(new Date(ws + 'T12:00:00Z'))} – ${f.format(new Date(we + 'T12:00:00Z'))}`;
+}
+
+// Apartado semanal del panel «Resumen de carteras» (Víctor, 2026-12-07):
+// por semana, cuánto se RECIBIÓ (pagos registrados) y cuánto se
+// DESEMBOLSÓ (montos otorgados), por cartera y en total. En Red Valor la
+// semana corre de MIÉRCOLES a MARTES (el miércoles es la primera
+// cobranza, la ruta de Junior Miércoles, y el sábado cobran todas), así
+// cada semana captura completas ambas cobranzas.
+function flujoSemanalHtml(portfolios) {
+  const semanas = stats.flujoSemanal();
+  if (!semanas.length) return '';
+  const tablas = semanas.map(sem => {
+    const filas = portfolios.map(p => {
+      const d = sem.porCartera[p.id] || { recibido: 0, desembolsado: 0 };
+      return `<tr><td>${esc(p.name)}</td><td class="num">${fmtMoney(d.recibido)}</td><td class="num">${fmtMoney(d.desembolsado)}</td></tr>`;
+    }).join('');
+    return `<h3 class="rc-semana-tit">Semana ${etiquetaSemana(sem.weekStart, sem.weekEnd)}${sem.enCurso ? ' <span class="rc-chip abierta">en curso</span>' : ''}</h3>
+    <table class="tabla">
+      <tr><th>Cartera</th><th class="num">Recibido</th><th class="num">Desembolsado</th></tr>
+      ${filas}
+      <tr class="total"><td>Total</td><td class="num">${fmtMoney(sem.totalRecibido)}</td><td class="num">${fmtMoney(sem.totalDesembolsado)}</td></tr>
+    </table>`;
+  }).join('');
+  return `<div class="card" id="rc-semanal">
+    <h2>📅 Recibido y desembolsado por semana</h2>
+    <p class="muted">Semanas de miércoles a martes (el miércoles es la primera cobranza y el sábado cobran todas las carteras). Recibido = pagos registrados en la semana; Desembolsado = montos otorgados de los créditos desembolsados en la semana.</p>
+    ${tablas}
+  </div>`;
+}
+
+// «Mora de la semana» de la cuenta maestra (Víctor, 2026-12-07): la
+// tabla completa del comparativo semanal de mora — el % del último corte
+// semanal cerrado de cada cartera contra el de la semana anterior, con
+// la diferencia en puntos (nunca cambio relativo) y los clientes en
+// mora. Cada asesor ve solo su renglón en la vista de mora de su
+// cartera. Solo porcentajes y conteos, sin montos.
+app.get('/mora-semana', auth.requireAdmin, (req, res) => {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const um = stats.ultimasMoras();
+  let cuerpo;
+  if (!um.actual) {
+    cuerpo = '<div class="card"><p class="muted">Aún no hay cortes semanales de mora guardados. El primer corte se guarda al cerrar la primera semana.</p></div>';
+  } else {
+    const filas = portfolios.map(p => {
+      const a = um.actual.datos[p.id];
+      const pr = um.previa ? um.previa.datos[p.id] : null;
+      if (!a) return '';
+      const dif = pr ? a.pctMora - pr.pctMora : null;
+      return { p, a, pr, dif };
+    }).filter(Boolean).sort((x, y) => (y.dif || 0) - (x.dif || 0)).map(({ p, a, pr, dif }) => `
+      <tr>
+        <td>${esc(p.name)}</td>
+        <td class="num"><b>${a.pctMora.toFixed(1)}%</b></td>
+        <td class="num">${a.clientesMora}</td>
+        <td class="num">${pr ? pr.pctMora.toFixed(1) + '%' : '—'}</td>
+        <td class="num">${dif == null ? '—' : difPuntosHtml(dif)}</td>
+      </tr>`).join('');
+    cuerpo = `
+    <div class="card">
+      <p class="muted">Semana del <b>${fmtFechaCorta(um.actual.weekStart)}</b> al <b>${fmtFechaCorta(addDaysKey(um.actual.weekStart, 6))}</b>${um.previa ? `, comparada con la del <b>${fmtFechaCorta(um.previa.weekStart)}</b> al <b>${fmtFechaCorta(addDaysKey(um.previa.weekStart, 6))}</b>` : ' (aún no hay semana anterior con qué comparar)'}. La diferencia es en <b>puntos porcentuales</b>.</p>
+      <table class="tabla">
+        <tr><th>Cartera</th><th class="num">Mora</th><th class="num">Clientes en mora</th><th class="num">Semana anterior</th><th class="num">Diferencia</th></tr>
+        ${filas}
+      </table>
+      <p class="muted">Aquí solo se ven porcentajes y conteos, sin montos.</p>
+    </div>`;
+  }
+  res.send(layout(req, 'Mora de la semana', `
+    <p><a href="/resumen-carteras">← Resumen de carteras</a></p>
+    <h1>📈 Mora de la semana</h1>
+    ${cuerpo}
+  `));
+});
+
 app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
   const tarjetas = portfolios.map(p => {
@@ -3670,7 +3767,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     const s = stats.statsCartera(p, day);
     const cuadre = cuadreCaja(p.id, day, s);
     const abierta = !!s.caja;
-    return `<div class="card rc-card">
+    return `<div class="card rc-card" data-cartera-id="${p.id}">
       <div class="rc-head"><h2>${esc(p.name)}</h2><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span></div>
       <div class="rc-rows">
         <div class="drow"><span>Asesor</span><b>${esc(asesorDeCartera(p.id))}</b></div>
@@ -3692,7 +3789,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
   // función resumenGeneral ya resuelve el día de trabajo por cartera).
   const { global } = stats.resumenGeneral(todayKey());
   const totalesHtml = `
-    <div class="grid stats-grid">
+    <div class="grid stats-grid" id="rc-totales">
       <div class="card stat"><span>Saldo por recaudar (todas)</span><b>${fmtMoney(global.saldoPorRecaudar)}</b><small>Capital ${fmtMoney(global.capitalPorRecaudar)} · Interés ${fmtMoney(global.interesPorRecaudar)}</small></div>
       <div class="card stat"><span>Esperado (todas)</span><b>${fmtMoney(global.esperado)}</b><small>del día de trabajo de cada cartera</small></div>
       <div class="card stat"><span>Recaudo del día (todas)</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small></div>
@@ -3713,8 +3810,10 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
   res.send(layout(req, 'Resumen de carteras', `
     <h1>🧾 Resumen de carteras</h1>
     <p class="muted">Panel de cajas de la cuenta maestra: desde aquí se abre y se cierra la caja de cada cartera. Toca «Ver resumen» para el detalle completo de una caja.</p>
+    <p><a class="btn" href="/mora-semana">📈 Mora de la semana</a></p>
     ${totalesHtml}
     ${tarjetas}
+    ${flujoSemanalHtml(portfolios)}
     ${comoSeCalcula}
   `));
 });
@@ -3758,7 +3857,6 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       <div class="rc-rows">
         <div class="drow"><span>Capital por recaudar</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div>
         <div class="drow"><span>Interés por recaudar</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div>
-        <div class="drow"><span>Esperado del día</span><b>${fmtMoney(s.esperado)}</b></div>
         <div class="drow"><span>Avance del día</span><b>${s.pctCobrado.toFixed(1)}%</b></div>
       </div>
       <h3>Conciliación del día</h3>
@@ -3780,11 +3878,6 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     </div>
     <h1>Resumen de cartera — ${esc(portfolio.name)}</h1>
     <p class="rc-chips"><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span> <span class="rc-chip info">Día de cobranza: ${diaCobranzaNombre(portfolio)}</span> <span class="rc-chip info">Día de la caja: ${esc(fmtFechaCorta(day))}</span></p>
-    ${abierta
-      ? `<p class="muted">🟢 Apertura: <b>${aperturaTxt}</b></p>`
-      : cierreTxt
-        ? `<p class="muted">🔴 Último cierre: <b>${cierreTxt}</b></p>`
-        : '<p class="muted">Esta cartera aún no tiene caja registrada.</p>'}
     <div class="rc-actions">
       <a class="btn" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">⬇️ Exportar</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte?day=${day}">✂️ Ver corte del día</a>
@@ -3792,21 +3885,13 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     ${abierta
       ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn danger big" type="submit">🔴 Cerrar</button></form>`
       : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn primary big" type="submit">🟢 Abrir caja</button></form>`}
-    <div class="rc-bandas">
-      <div class="rc-banda verde"><span>RECAUDO DEL DÍA</span><b>${fmtMoney(s.recaudado)}</b></div>
-      <div class="rc-banda roja"><span>DESEMBOLSOS</span><b>${fmtMoney(s.desembolsado)}</b></div>
-      <div class="rc-banda total${cuadre.saldo < 0 ? ' neg' : ''}"><span>TOTAL CAJA</span><b>${fmtMoney(cuadre.saldo)}</b></div>
-    </div>
     <div class="card">
       <h2>Resumen de caja</h2>
       <h3>Información</h3>
       <div class="rc-rows">
         <div class="drow"><span>Fecha y hora de apertura</span><b>${aperturaTxt}</b></div>
-        <div class="drow"><span>Abierta por</span><b>${cajaRef ? esc(stats.nombreUsuario(cajaRef.opened_by) || '—') : '—'}</b></div>
         ${cierreTxt ? `<div class="drow"><span>Fecha y hora de cierre</span><b>${cierreTxt}</b></div>` : ''}
         <div class="drow"><span>Asesor</span><b>${esc(asesorDeCartera(portfolio.id))}</b></div>
-        <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(portfolio)}</b></div>
-        <div class="drow"><span>Estado</span><b>${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</b></div>
       </div>
       <h3>Operativo</h3>
       <div class="rc-rows">
@@ -3815,8 +3900,6 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
         <div class="drow"><span>Pagaron</span><b>${s.conteos.pagaron}</b></div>
         <div class="drow"><span>No pagos</span><b>${s.conteos.noDieronPago}</b></div>
         <div class="drow"><span>Sin registrar</span><b>${s.conteos.sinRegistrar}</b></div>
-        <div class="drow"><span>Pagos en efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
-        <div class="drow"><span>Pagos por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
       </div>
       <h3>Totales de caja</h3>
       ${bandasTotales}

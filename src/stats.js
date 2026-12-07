@@ -559,6 +559,109 @@ function resumenAsesor(portfolioId, cierreDay) {
   };
 }
 
+// Las dos últimas semanas CERRADAS del corte de mora semanal (de
+// mora_semanal, lunes a domingo como ya se guardan): la más reciente
+// («actual») y la anterior («previa», null si aún no hay). Alimenta el
+// comparativo semanal de mora que ve la cuenta maestra completo y cada
+// asesor solo con su cartera. No calcula nada nuevo: lee los cortes.
+function ultimasMoras() {
+  const rows = db.prepare(`
+    SELECT ms.portfolio_id, ms.week_start, ms.pct_mora, ms.clientes_mora
+    FROM mora_semanal ms
+    WHERE ms.week_start = (SELECT MAX(week_start) FROM mora_semanal)
+       OR ms.week_start = (SELECT MAX(week_start) FROM mora_semanal
+                            WHERE week_start < (SELECT MAX(week_start) FROM mora_semanal))
+    ORDER BY ms.week_start DESC, ms.portfolio_id
+  `).all();
+  const porSemana = {};
+  for (const r of rows) {
+    if (!porSemana[r.week_start]) porSemana[r.week_start] = {};
+    porSemana[r.week_start][r.portfolio_id] = { pctMora: r.pct_mora, clientesMora: r.clientes_mora };
+  }
+  const semanas = Object.keys(porSemana).sort().reverse();
+  if (!semanas.length) return { actual: null, previa: null };
+  return {
+    actual: { weekStart: semanas[0], datos: porSemana[semanas[0]] },
+    previa: semanas[1] ? { weekStart: semanas[1], datos: porSemana[semanas[1]] } : null,
+  };
+}
+
+// Inicio de semana MIÉRCOLES (la semana de dinero de Red Valor corre de
+// miércoles a martes: el miércoles es la primera cobranza, la de la ruta
+// de Junior Miércoles, y el sábado cobran todas las carteras; así cada
+// semana captura completas ambas cobranzas — Víctor, 2026-12-07). Es
+// SOLO para el apartado semanal de dinero del Resumen de carteras: los
+// cortes de mora siguen su semana lunes–domingo de siempre.
+function weekStartMiercoles(ymd) {
+  const lunes = weekStartKey(ymd);
+  let n = 0;
+  let d = lunes;
+  while (d !== ymd && n < 7) { d = addDaysKey(d, 1); n++; }
+  return n >= 2 ? addDaysKey(lunes, 2) : addDaysKey(lunes, -5);
+}
+
+// Flujo semanal de dinero para el «Resumen de carteras»: por semana
+// (miércoles a martes), lo RECIBIDO (suma de los pagos registrados, por
+// el día con que quedaron guardados) y lo DESEMBOLSADO (montos otorgados
+// de los créditos cuya fecha de desembolso cae en la semana), por cartera
+// y en total. Desembolsado: los créditos importados de Red Valor no
+// tienen renglón en disbursements (su desembolso ES el alta del cliente),
+// así que cuentan por clients.monto_otorgado_cents con su
+// fecha_desembolso — el mismo criterio con el que el respaldo
+// backfill-desembolsos.js reconstruye esos desembolsos — y los que sí
+// tienen renglón cuentan por disbursements, sin duplicar. Devuelve la
+// semana en curso y las semanas anteriores CON datos (al menos las
+// últimas 4 con datos; se revisan hasta 30 semanas hacia atrás), de la
+// más reciente a la más antigua.
+function flujoSemanal() {
+  const hoy = todayKey();
+  const inicioActual = weekStartMiercoles(hoy);
+  const carteras = db.prepare('SELECT id FROM portfolios ORDER BY id').all().map(r => r.id);
+  const recibido = db.prepare(`
+    SELECT day_key AS dia, portfolio_id, SUM(amount_cents) AS total
+    FROM payments WHERE day_key >= ? AND day_key <= ? GROUP BY day_key, portfolio_id
+  `).all(addDaysKey(inicioActual, -7 * 30), hoy);
+  const desembolsado = db.prepare(`
+    SELECT fecha, portfolio_id, SUM(monto) AS total FROM (
+      SELECT d.fecha_desembolso AS fecha, d.portfolio_id, d.monto_cents AS monto FROM disbursements d
+      UNION ALL
+      SELECT c.fecha_desembolso, c.portfolio_id, c.monto_otorgado_cents
+      FROM clients c
+      WHERE c.monto_otorgado_cents IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM disbursements d WHERE d.client_id = c.id)
+    ) WHERE fecha >= ? AND fecha <= ? GROUP BY fecha, portfolio_id
+  `).all(addDaysKey(inicioActual, -7 * 30), hoy);
+  const porSemana = new Map();
+  function cubeta(inicio) {
+    if (!porSemana.has(inicio)) {
+      const vacio = {};
+      for (const id of carteras) vacio[id] = { recibido: 0, desembolsado: 0 };
+      porSemana.set(inicio, { weekStart: inicio, weekEnd: addDaysKey(inicio, 6), enCurso: inicio === inicioActual, porCartera: vacio, hayDatos: false });
+    }
+    return porSemana.get(inicio);
+  }
+  cubeta(inicioActual);
+  for (const r of recibido) {
+    const s = cubeta(weekStartMiercoles(r.dia));
+    if (s.porCartera[r.portfolio_id]) { s.porCartera[r.portfolio_id].recibido += r.total; s.hayDatos = true; }
+  }
+  for (const r of desembolsado) {
+    if (!r.fecha) continue;
+    const s = cubeta(weekStartMiercoles(r.fecha));
+    if (s.porCartera[r.portfolio_id]) { s.porCartera[r.portfolio_id].desembolsado += r.total; s.hayDatos = true; }
+  }
+  const semanas = [...porSemana.values()]
+    .filter(s => s.enCurso || s.hayDatos)
+    .sort((a, b) => (a.weekStart < b.weekStart ? 1 : -1));
+  const conDatosPrevias = semanas.filter(s => !s.enCurso);
+  const mostrar = semanas.filter(s => s.enCurso || conDatosPrevias.indexOf(s) < 4);
+  for (const s of mostrar) {
+    s.totalRecibido = carteras.reduce((t, id) => t + s.porCartera[id].recibido, 0);
+    s.totalDesembolsado = carteras.reduce((t, id) => t + s.porCartera[id].desembolsado, 0);
+  }
+  return mostrar;
+}
+
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia,
@@ -566,5 +669,5 @@ module.exports = {
   cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
-  moraAlDia, moraSemana, resumenAsesor,
+  moraAlDia, moraSemana, resumenAsesor, ultimasMoras, flujoSemanal,
 };

@@ -118,14 +118,14 @@ function creditoDesdeMonto(montoCents) {
   return { saldoCents: saldo, cuotaCents: cuota, cuotas: 8 };
 }
 
-// Los desembolsos son cantidades cerradas (Víctor, 2026-12-04): si un
-// monto otorgado queda a un centavo de un peso entero (p. ej. $2,999.99
-// en vez de $3,000, como le pasó al redesembolso de Cynthia Mendez), se
-// ajusta al peso exacto. Un monto con centavos de verdad (p. ej.
-// $2,500.50) no se toca.
+// Los desembolsos son cantidades cerradas SIEMPRE (Víctor, 2026-12-04
+// y reafirmado 2026-12-06: «aquí no damos centavos»): todo monto
+// otorgado se redondea al peso entero más cercano, traiga los centavos
+// que traiga (antes solo se ajustaba si quedaba a 1 centavo, p. ej.
+// $2,999.99 → $3,000 del redesembolso de Cynthia Mendez, y un total de
+// $33,499.97 en desembolsos del día demostró que no bastaba).
 function ajustarMontoCerrado(cents) {
-  const entero = Math.round(cents / 100) * 100;
-  return Math.abs(cents - entero) <= 1 ? entero : cents;
+  return Math.round(cents / 100) * 100;
 }
 
 // Forma de pago de un cobro: «efectivo» o «transferencia». Los pagos

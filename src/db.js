@@ -463,6 +463,33 @@ CREATE TABLE IF NOT EXISTS personas (
   }
 }
 
+// Corrección única (2026-12-06): el desembolso de Jocelyn Hernandez
+// Gazca (Sury) quedó en $5,999.97 en vez de $6,000 cerrados; de ahí
+// salían los centavos del «Desembolsado hoy $33,499.97» de su corte y
+// del ingreso manual «ds del dia» ($15,499.97, la suma de los primeros
+// cuatro desembolsos de ese día, que la incluía). Víctor: «aquí no
+// damos centavos», todas las cantidades de los desembolsos son
+// cerradas. Se ajusta por diferencia (+$0.03 al monto y al ingreso;
+// +$0.04 al saldo, porque $6,000 × 1.44 = $8,640.00 exactos) para que
+// cuadre aunque ya hubiera dado un pago, y queda en la bitácora.
+{
+  db.exec("CREATE TABLE IF NOT EXISTS import_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
+  if (!db.prepare('SELECT 1 AS ok FROM import_marks WHERE key = ?').get('fix-monto-jocelyn-2026-12-06')) {
+    const cliJ = db.prepare('SELECT id, name FROM clients WHERE portfolio_id = 3 AND monto_otorgado_cents = 599997').get();
+    if (cliJ) {
+      db.prepare('UPDATE clients SET monto_otorgado_cents = 600000, saldo_cents = saldo_cents + 4 WHERE id = ?').run(cliJ.id);
+      db.prepare('UPDATE disbursements SET monto_cents = 600000, saldo_cents = saldo_cents + 4 WHERE client_id = ? AND monto_cents = 599997').run(cliJ.id);
+      db.prepare("INSERT INTO actividad (user_id, username, accion, detalle) VALUES (NULL, 'sistema', 'Corrección de centavos en desembolso', ?)").run(`${cliJ.name}: monto $5,999.97 → $6,000.00 y saldo a $8,640.00 (cantidades cerradas)`);
+    }
+    const movJ = db.prepare("SELECT id FROM movimientos WHERE portfolio_id = 3 AND day_key = '2026-12-03' AND tipo = 'ingreso' AND monto_cents = 1549997").get();
+    if (movJ) {
+      db.prepare('UPDATE movimientos SET monto_cents = 1550000 WHERE id = ?').run(movJ.id);
+      db.prepare("INSERT INTO actividad (user_id, username, accion, detalle) VALUES (NULL, 'sistema', 'Corrección de centavos en movimiento', 'Sury: ingreso «ds del dia» $15,499.97 → $15,500.00 (cantidades cerradas)')").run();
+    }
+    db.prepare('INSERT INTO import_marks (key) VALUES (?)').run('fix-monto-jocelyn-2026-12-06');
+  }
+}
+
 module.exports = db;
 
 // Helper de transacción (node:sqlite no trae .transaction())

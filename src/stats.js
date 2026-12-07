@@ -190,6 +190,16 @@ function statsCartera(portfolio, dayKey) {
   const ajusteAdelantos = activosInicio
     .filter(c => idsCubiertos.has(c.id) && !idsConPagoAjuste.has(c.id) && !idsConDesembolsoAjuste.has(c.id) && !idsCondonadosTotal.has(c.id))
     .reduce((s, c) => s + c.cuota_cents, 0);
+  // Monto total cubierto por adelantos hoy: la cuota de TODOS los
+  // clientes con marca de adelanto, hayan pagado o no. Es el renglón
+  // «Adelantos» del Resumen del corte (Víctor, 2026-12-06): el dinero
+  // de esos clientes ya entró antes y hoy no entra, así que el renglón
+  // debe mostrar cuánto descuenta de lo esperado; con ajusteAdelantos
+  // salía $0 cuando todos los cubiertos además pagaron o fueron
+  // condonados, y se veía mal habiendo adelantos en el corte.
+  const adelantosCents = activosInicio
+    .filter(c => idsCubiertos.has(c.id))
+    .reduce((s, c) => s + c.cuota_cents, 0);
   const esperado = seIbaARecuperar - ajusteDesembolsos - ajusteCondonaciones - ajusteAdelantos;
 
   const recaudado = pagos.reduce((s, p) => s + p.amount_cents, 0);
@@ -270,14 +280,16 @@ function statsCartera(portfolio, dayKey) {
   // cuentas condonadas (solo la CUOTA de cada venta condonada por
   // completo hoy: ajusteCondonaciones; si el cliente pagó y además se le
   // condonó un pago, ese pago sale en lo cobrado y la condonación
-  // parcial no toca lo esperado de hoy) y por adelantos, falta lo sin
-  // registrar, y el resultado es exactamente lo cobrado. cobroExtra es
-  // la diferencia entre lo cobrado y lo que esa cuenta explica: si es
-  // positiva, entraron cuotas pagadas por adelantado (pagos de más de
-  // una cuota); si es negativa, alguien pagó menos de su cuota. Con ese
+  // parcial no toca lo esperado de hoy) y por adelantos (adelantosCents:
+  // la cuota de todos los cubiertos hoy), falta lo sin registrar, y el
+  // resultado es exactamente lo cobrado. cobroExtra es la diferencia
+  // entre lo cobrado y lo que esa cuenta explica: si es positiva,
+  // entró dinero por fuera de las cuotas de hoy (cuotas pagadas por
+  // adelantado, o pagos de clientes que además traían marca de
+  // adelanto); si es negativa, alguien pagó menos de su cuota. Con ese
   // renglón la cuenta cierra exacta siempre.
   const esperadoBruto = esperado + ajusteCondonaciones + ajusteAdelantos;
-  const cobroExtra = recaudado - (esperadoBruto - ajusteCondonaciones - ajusteAdelantos - moraCents - sinRegistrarCents);
+  const cobroExtra = recaudado - (esperadoBruto - ajusteCondonaciones - adelantosCents - moraCents - sinRegistrarCents);
 
   return {
     portfolio,
@@ -296,6 +308,7 @@ function statsCartera(portfolio, dayKey) {
     condonadoCents,
     adelantos,
     ajusteAdelantos,
+    adelantosCents,
     pagadosConAdelanto,
     recuperado,
     condonadosHoy: condonadosTotalHoy,

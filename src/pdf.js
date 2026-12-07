@@ -145,7 +145,7 @@ function cortePDF({ portfolioName, dayKey, stats }) {
   fila(doc, 'Se esperaba cobrar', fmtMoney(stats.esperadoBruto || 0));
   fila(doc, 'No dieron pago', '-' + fmtMoney(stats.moraCents || 0));
   fila(doc, 'Cuentas condonadas', '-' + fmtMoney(stats.ajusteCondonaciones || 0));
-  fila(doc, 'Adelantos (ya pagados antes)', '-' + fmtMoney(stats.ajusteAdelantos || 0));
+  fila(doc, 'Adelantos (ya pagados antes)', '-' + fmtMoney(stats.adelantosCents || 0));
   if (stats.sinRegistrarCents) fila(doc, 'Falta por registrar', '-' + fmtMoney(stats.sinRegistrarCents));
   if (stats.cobroExtra > 0) fila(doc, 'Cuotas pagadas por adelantado', '+' + fmtMoney(stats.cobroExtra));
   else if (stats.cobroExtra < 0) fila(doc, 'Pagos por menos de la cuota', '-' + fmtMoney(-stats.cobroExtra));

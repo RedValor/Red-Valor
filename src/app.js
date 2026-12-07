@@ -2562,16 +2562,23 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     <h1>Corte del día — ${esc(portfolio.name)}</h1>
     <p class="muted">${esc(fmtFechaLarga(day))} (${day}) · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
     <p class="muted">🟢 Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · 🔴 Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
+    <div class="actions-row">
+      <a class="btn primary" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">Descargar PDF de corte</a>
+      <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/corte.pdf?day=${day}" data-share-title="Corte del día — ${esc(portfolio.name)}">Enviar PDF de corte por WhatsApp</button>
+      ${s.desembolsos.length ? `<a class="btn" href="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}">Descargar PDF de desembolsos</a>
+      <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}" data-share-title="Desembolsos — ${esc(portfolio.name)}">Enviar PDF de desembolsos por WhatsApp</button>` : ''}
+    </div>
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
     <div class="card sec-card">
-      <div class="sec-head"><h2>Resultado del corte</h2></div>
-      <div class="drow"><span>Lo esperado</span><b>${fmtMoney(s.esperadoBruto)}</b></div>
-      <div class="drow"><span>− Pagos reales</span><b>${fmtMoney(s.recaudado)}</b></div>
-      <div class="drow"><span>− Condonaciones</span><b>${fmtMoney(s.ajusteCondonaciones)}</b></div>
-      <div class="drow"><span>− Adelantos</span><b>${fmtMoney(s.ajusteAdelantos)}</b></div>
-      <div class="drow"><span>− No pagos</span><b>${fmtMoney(s.moraCents)}</b></div>
-      <div class="sec-saldo${s.resultadoCorte < 0 ? ' neg' : ''}"><span>Resultado del corte</span><b>${fmtMoney(s.resultadoCorte)}</b></div>
-      <p class="sec-nota">De lo esperado se restan los pagos reales, las condonaciones (la cuota de cada venta condonada por completo hoy), los adelantos (hoy no les tocaba pagar) y los no pagos. Lo que queda es lo que falta por registrar: en $0, todo lo del día quedó atendido. Si sale negativo, entró dinero por fuera de lo esperado de hoy (por ejemplo, cuotas pagadas por adelantado).</p>
+      <div class="sec-head"><h2>Resumen del corte</h2></div>
+      <div class="drow"><span>Se esperaba cobrar</span><b>${fmtMoney(s.esperadoBruto)}</b></div>
+      <div class="drow"><span>No dieron pago</span><b>−${fmtMoney(s.moraCents)}</b></div>
+      <div class="drow"><span>Cuentas condonadas</span><b>−${fmtMoney(s.ajusteCondonaciones)}</b></div>
+      <div class="drow"><span>Adelantos (ya pagados antes)</span><b>−${fmtMoney(s.ajusteAdelantos)}</b></div>
+      ${s.sinRegistrarCents ? `<div class="drow"><span>Falta por registrar</span><b>−${fmtMoney(s.sinRegistrarCents)}</b></div>` : ''}
+      ${s.cobroExtra > 0 ? `<div class="drow ok"><span>Cuotas pagadas por adelantado</span><b>+${fmtMoney(s.cobroExtra)}</b></div>` : s.cobroExtra < 0 ? `<div class="drow"><span>Pagos por menos de la cuota</span><b>−${fmtMoney(-s.cobroExtra)}</b></div>` : ''}
+      <div class="sec-saldo"><span>Se cobró</span><b>${fmtMoney(s.recaudado)}</b></div>
+      <p class="sec-nota">Lo que se esperaba cobrar hoy, lo que no entró y lo que sí se cobró.</p>
     </div>
     ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
       total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',
@@ -2593,7 +2600,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     ${secCard('Desembolsos', s.desembolsos.length, secLista(s.desembolsos, d => secRow(esc(d.client_name), `Nuevo saldo ${fmtMoney(d.saldo_cents)} · ${fmtCuotas(d.cuotas)} pagos de ${fmtMoney(d.cuota_cents)} · ${fmtFechaCorta(d.fecha_desembolso)}`, fmtMoney(d.monto_cents), 'navy')), {
       total: fmtMoney(s.desembolsado), totalLabel: 'Total desembolsado'
     })}
-    <div class="card sec-card">
+    ${req.user.role === 'admin' ? `<div class="card sec-card">
       <div class="sec-head"><h2>Cuadre de caja</h2></div>
       <div class="drow ok"><span>Pagos</span><b>${fmtMoney(s.recaudado)}</b></div>
       ${cuadre.ingMan ? `<div class="drow ok"><span>Otros ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>` : ''}
@@ -2603,7 +2610,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <div class="drow subtotal"><span>Total egresos</span><b>${fmtMoney(cuadre.egresos)}</b></div>
       <div class="sec-saldo${cuadre.saldo < 0 ? ' neg' : ''}"><span>Saldo de caja del día</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       <p class="sec-nota">Al cerrar el día, la caja queda en $0 y el siguiente día de corte abre en $0. El detalle, movimiento por movimiento, está en <a href="/cartera/${portfolio.id}/movimientos?day=${day}">Movimientos</a>.</p>
-    </div>
+    </div>` : ''}
     ${secCard('Sin registrar', s.sinRegistrar.length, secLista(s.sinRegistrar, c => secRow(esc(c.name))))}
     ${secCard('Terminaron de pagar hoy', s.terminadosHoy.length, secLista(s.terminadosHoy, c => secRow(esc(c.name), c.termino_motivo === 'condonacion' ? '(deuda condonada)' : '')))}
     <div class="actions-row">
@@ -3499,7 +3506,10 @@ app.get('/cartera/:id/corte.pdf', auth.requireLogin, async (req, res) => {
   if (!portfolio) return;
   const day = diaVista(req, portfolio.id);
   const s = stats.statsCartera(portfolio, day);
-  s.cuadre = cuadreCaja(portfolio.id, day, s);
+  // El cuadre de caja (movimientos manuales y saldo) es información de
+  // la cuenta maestra: en el PDF de un asesor no se incluye (Víctor,
+  // 2026-12-06).
+  s.cuadre = req.user.role === 'admin' ? cuadreCaja(portfolio.id, day, s) : null;
   const buf = await pdfs.cortePDF({ portfolioName: portfolio.name, dayKey: day, stats: s });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="corte-${portfolio.id}-${day}.pdf"`);

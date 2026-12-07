@@ -264,18 +264,20 @@ function statsCartera(portfolio, dayKey) {
   const pctMora = esperado > 0 ? (moraCents / esperado) * 100 : 0;
   const pctMoraSaldo = saldoPorRecaudar > 0 ? (moraSaldoCents / saldoPorRecaudar) * 100 : 0;
 
-  // Resultado del corte (Víctor, 2026-12-06): la cuenta del día tal como
-  // la pide Víctor para el Corte de los asesores — de lo esperado (el
-  // bruto, antes de descontar condonaciones y adelantos) se restan los
-  // pagos reales, las condonaciones (solo la CUOTA de cada venta
-  // condonada por completo hoy: ajusteCondonaciones; si el cliente pagó
-  // y además se le condonó un pago, ese pago sale en Pagos y la
-  // condonación parcial no toca lo esperado de hoy), los adelantos (la
-  // cuota de los cubiertos hoy) y los no pagos. El resultado es lo que
-  // queda de lo esperado sin atender: cuadra con sinRegistrarCents
-  // cuando nadie pagó cuotas de más.
+  // Resumen del corte (Víctor, 2026-12-06): la cuenta del día en palabras
+  // sencillas para el asesor — se esperaba cobrar (el bruto, antes de
+  // descontar condonaciones y adelantos), no entró por no pagos, por
+  // cuentas condonadas (solo la CUOTA de cada venta condonada por
+  // completo hoy: ajusteCondonaciones; si el cliente pagó y además se le
+  // condonó un pago, ese pago sale en lo cobrado y la condonación
+  // parcial no toca lo esperado de hoy) y por adelantos, falta lo sin
+  // registrar, y el resultado es exactamente lo cobrado. cobroExtra es
+  // la diferencia entre lo cobrado y lo que esa cuenta explica: si es
+  // positiva, entraron cuotas pagadas por adelantado (pagos de más de
+  // una cuota); si es negativa, alguien pagó menos de su cuota. Con ese
+  // renglón la cuenta cierra exacta siempre.
   const esperadoBruto = esperado + ajusteCondonaciones + ajusteAdelantos;
-  const resultadoCorte = esperadoBruto - recaudado - ajusteCondonaciones - ajusteAdelantos - moraCents;
+  const cobroExtra = recaudado - (esperadoBruto - ajusteCondonaciones - ajusteAdelantos - moraCents - sinRegistrarCents);
 
   return {
     portfolio,
@@ -308,7 +310,7 @@ function statsCartera(portfolio, dayKey) {
     ajusteDesembolsos,
     esperado,
     esperadoBruto,
-    resultadoCorte,
+    cobroExtra,
     recaudado,
     recaudadoEfectivo,
     recaudadoTransferencia,

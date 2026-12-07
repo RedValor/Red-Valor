@@ -136,17 +136,20 @@ function cortePDF({ portfolioName, dayKey, stats }) {
     .text(`Apertura: ${aperturaTxt}   ·   Cierre: ${cierreTxt}`);
   doc.fillColor('#111');
 
-  // Resultado del corte (Víctor, 2026-12-06): la cuenta del día en el
-  // orden que pidió — esperado, pagos reales, menos condonaciones (la
-  // cuota de cada venta condonada por completo), menos adelantos, menos
-  // no pagos, y el resultado (lo que falta por registrar).
-  seccion(doc, 'Resultado del corte');
-  fila(doc, 'Lo esperado', fmtMoney(stats.esperadoBruto || 0));
-  fila(doc, 'Menos pagos reales', fmtMoney(stats.recaudado));
-  fila(doc, 'Menos condonaciones', fmtMoney(stats.ajusteCondonaciones || 0));
-  fila(doc, 'Menos adelantos', fmtMoney(stats.ajusteAdelantos || 0));
-  fila(doc, 'Menos no pagos', fmtMoney(stats.moraCents || 0));
-  fila(doc, 'Resultado del corte', fmtMoney(stats.resultadoCorte || 0));
+  // Resumen del corte (Víctor, 2026-12-06): la cuenta del día en
+  // palabras sencillas — lo que se esperaba cobrar, lo que no entró
+  // (no pagos, cuentas condonadas por su cuota, adelantos), lo que
+  // falta por registrar, las cuotas cobradas por adelantado si las
+  // hubo, y el resultado: exactamente lo que se cobró.
+  seccion(doc, 'Resumen del corte');
+  fila(doc, 'Se esperaba cobrar', fmtMoney(stats.esperadoBruto || 0));
+  fila(doc, 'No dieron pago', '-' + fmtMoney(stats.moraCents || 0));
+  fila(doc, 'Cuentas condonadas', '-' + fmtMoney(stats.ajusteCondonaciones || 0));
+  fila(doc, 'Adelantos (ya pagados antes)', '-' + fmtMoney(stats.ajusteAdelantos || 0));
+  if (stats.sinRegistrarCents) fila(doc, 'Falta por registrar', '-' + fmtMoney(stats.sinRegistrarCents));
+  if (stats.cobroExtra > 0) fila(doc, 'Cuotas pagadas por adelantado', '+' + fmtMoney(stats.cobroExtra));
+  else if (stats.cobroExtra < 0) fila(doc, 'Pagos por menos de la cuota', '-' + fmtMoney(-stats.cobroExtra));
+  fila(doc, 'Se cobró', fmtMoney(stats.recaudado));
 
   seccion(doc, `Pagos recibidos (${stats.pagos.length})`);
   if (!stats.pagos.length) nota(doc, 'Sin pagos registrados.');

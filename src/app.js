@@ -439,6 +439,20 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   const quitarPagoHtml = (condonadaHoy || soloLectura) ? '' : pagosHoy.map(p =>
     (p.saldo_antes_cents != null || !p.applied) && !s.cerrado ? `<form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago? El saldo del cliente se regresa a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''
   ).join(' ');
+  // «Editar pago» (Víctor, 2026-12-08): corregir el monto y el medio
+  // (efectivo/transferencia) de un pago ya registrado SIN borrarlo ni
+  // volver a capturarlo. Va en el mismo grupo «Pago de hoy:», con un
+  // formulario que se despliega en el lugar. Se ofrece en las mismas
+  // condiciones en que se puede quitar (caja del día abierta) y solo a
+  // quien lo registró o a la cuenta maestra; los pagos capturados antes
+  // de que el registro guardara a su autor solo los edita la maestra.
+  const editarPagoHtml = (condonadaHoy || soloLectura) ? '' : pagosHoy.map(p => {
+    if (!((p.saldo_antes_cents != null || !p.applied) && !s.cerrado)) return '';
+    const puedeEditar = req.user.role === 'admin' || (p.user_id != null && p.user_id === req.user.id);
+    if (!puedeEditar) return '';
+    return `<button type="button" class="btn small abrir-editar-pago" data-editar-pago="${p.id}">✏️ Editar pago</button><form method="post" action="/pago/${p.id}/editar" class="editar-pago-form" data-cliente="${c.id}" data-editar-form="${p.id}" hidden>${csrfField(req)}<div class="ep-grid"><label>Monto<input class="campo-input ep-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(p.amount_cents / 100).toFixed(2)}"></label><label>Medio<select class="campo-input" name="metodo"><option value="efectivo"${p.metodo === 'transferencia' ? '' : ' selected'}>💵 Efectivo</option><option value="transferencia"${p.metodo === 'transferencia' ? ' selected' : ''}>🏦 Transferencia</option></select></label></div><p class="campo-ayuda">El saldo del cliente se ajusta por la diferencia, sin borrar el pago.</p><button class="btn primary" type="submit">Guardar corrección</button></form>`;
+  }).join(' ');
+  const pagoHoyGrupoHtml = (quitarPagoHtml || editarPagoHtml) ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${editarPagoHtml} ${quitarPagoHtml}</div>` : '';
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
   else if (pagadoConAdelanto) statusBar = `<div class="cc-status adelanto">🟠 Pagado con adelanto</div>`;
@@ -626,7 +640,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         ${pagoReciboDia ? `<div class="sheet-btnrow">
           <a class="btn sheet-mid" href="/pago/${pagoReciboDia.id}/recibo">🧾 Recibo del pago del día</a>
         </div>` : ''}
-        ${quitarPagoHtml ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${quitarPagoHtml}</div>` : ''}
+        ${pagoHoyGrupoHtml}
         ${adelantoSheetHtml}
         ${condSheetHtml}
         ${req.user.role === 'admin' ? `<a class="sheet-opt" href="/cliente/${c.id}/editar?modo=venta">✏️ Editar venta</a>` : `<a class="sheet-opt" href="/cliente/${c.id}/editar">✏️ Editar</a>`}
@@ -1179,7 +1193,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta">🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : '<span class="rc-chip cerrada">🔒 Caja cerrada</span>'}</div>
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
-    <div class="formas-strip">💵 En efectivo hoy: <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> 🏦 Por transferencia hoy: <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
+    <div class="formas-strip">💰 Recaudado hoy: <b data-forma="recaudado">${fmtMoney(s.recaudado)}</b> <span class="formas-sep">·</span> Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
     </div>
@@ -1922,8 +1936,8 @@ app.post('/cliente/:id/pago', auth.requireLogin, (req, res) => {
   let info;
   db.tx(() => {
     const antes = aplicarPagoAlCliente(c, amount, day);
-    info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes, descripcion) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)')
-      .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes, descripcion);
+    info = db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, metodo, saldo_antes_cents, cuotas_antes, descripcion, user_id) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)')
+      .run(c.id, c.portfolio_id, day, amount, coords.lat, coords.lng, metodo, antes.saldoAntes, antes.cuotasAntes, descripcion, req.user.id);
   });
   logActividad(req.user, 'Pago registrado', `${c.name}: ${fmtMoney(amount)}${metodo === 'transferencia' ? ' · Transferencia' : ''}`, { portfolioId: c.portfolio_id, clientId: c.id, lat: coords.lat, lng: coords.lng });
   // Aviso push a la cuenta maestra: Víctor sigue en vivo los pagos que
@@ -1999,6 +2013,75 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
   logActividad(req.user, 'Pago eliminado', `${nombreCli}: ${fmtMoney(p.amount_cents)} (saldo revertido)`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
   if (wantsJson) return respuestaTarjeta(req, res, p.client_id, p.portfolio_id, day, 'Pago eliminado y saldo actualizado.');
   res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago eliminado y saldo actualizado.' }));
+});
+
+// Editar un pago ya registrado (Víctor, 2026-12-08): corregir el monto
+// y el medio (efectivo/transferencia) SIN borrar el registro ni
+// volverlo a capturar (quitarlo y re-capturarlo devolvía al asesor
+// hasta arriba de la lista de la cartera). El registro conserva su
+// hora, su GPS y a su autor; el saldo y las cuotas del cliente se
+// recalculan exactos desde el saldo de ANTES del pago
+// (saldo_antes_cents), así la corrección cuadra aunque el pago hubiera
+// liquidado el crédito. Reglas: solo con la caja del día del pago
+// abierta (la misma que para quitarlo); solo si es el último pago del
+// cliente (con uno posterior o una condonación posterior, primero se
+// corrige eso); el monto nuevo es mayor a $0 y no pasa del saldo actual
+// más el monto del pago; y solo lo edita quien lo registró o la cuenta
+// maestra (los pagos sin autor asentado, solo la maestra). Queda en
+// bitácora como «Editó un pago», con el monto anterior y el nuevo. En
+// Red Valor se edita el registro individual del pago.
+app.post('/pago/:id/editar', auth.requireLogin, (req, res) => {
+  const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(Number(req.params.id));
+  if (!p) return res.status(404).send('Pago no encontrado');
+  if (!auth.canAccessPortfolio(req.user, p.portfolio_id)) return res.status(403).send(auth.forbiddenPage());
+  const cli = db.prepare('SELECT * FROM clients WHERE id = ?').get(p.client_id);
+  if (!cli) return res.status(404).send('Cliente no encontrado');
+  const wantsJson = String(req.body.ajax || '') === '1' || String(req.headers.accept || '').includes('application/json');
+  const fail = (msg) => wantsJson
+    ? res.status(400).json({ ok: false, error: msg })
+    : res.redirect(back(`/cartera/${p.portfolio_id}`, { err: msg }));
+  const esAutor = p.user_id != null && p.user_id === req.user.id;
+  if (req.user.role !== 'admin' && !esAutor) return fail('Solo quien registró este pago (o la cuenta maestra) puede editarlo.');
+  const nuevoTotal = parsePesosToCents(req.body.monto);
+  if (!nuevoTotal || nuevoTotal <= 0) return fail('Escribe el monto del pago (debe ser mayor a $0).');
+  const nuevoMetodo = req.body.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+  if (p.saldo_antes_cents == null) {
+    // Pago del historial (su saldo nunca se aplicó desde la app): si ya
+    // se aplicó al cerrar su día no se puede tocar; si sigue pendiente,
+    // se corrige el renglón sin mover el saldo, igual que al quitarlo.
+    if (p.applied) return fail('Ese pago ya se aplicó al cerrar el día; no se puede editar.');
+    db.prepare('UPDATE payments SET amount_cents = ?, metodo = ? WHERE id = ?').run(nuevoTotal, nuevoMetodo, p.id);
+    logActividad(req.user, 'Editó un pago', `${cli.name}: ${fmtMoney(p.amount_cents)} → ${fmtMoney(nuevoTotal)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
+    if (wantsJson) return respuestaTarjeta(req, res, p.client_id, p.portfolio_id, stats.diaDeTrabajo(p.portfolio_id) || p.day_key, `Pago editado: ${cli.name} ahora es de ${fmtMoney(nuevoTotal)}.`);
+    return res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago editado.' }));
+  }
+  // Pago aplicado en el momento del registro: solo con la caja de su
+  // día abierta (el día de trabajo de la cartera), como al quitarlo.
+  const day = stats.diaDeTrabajo(p.portfolio_id);
+  if (!day || p.day_key !== day || stats.diaCerrado(p.portfolio_id, day)) {
+    return fail('Ese pago ya quedó en una caja cerrada; no se puede editar.');
+  }
+  const posterior = db.prepare('SELECT 1 AS ok FROM payments WHERE client_id = ? AND id > ?').get(p.client_id, p.id);
+  if (posterior) return fail('Este cliente tiene un pago más reciente; edita primero ese.');
+  const condPosterior = db.prepare('SELECT 1 AS ok FROM condonaciones WHERE client_id = ? AND day_key = ? AND created_at >= ?').get(p.client_id, p.day_key, p.created_at);
+  if (condPosterior) return fail('Este cliente tiene una condonación registrada después de este pago; primero cancela esa condonación.');
+  const tope = cli.saldo_cents + p.amount_cents;
+  if (nuevoTotal > tope) return fail(`El monto no puede pasar de ${fmtMoney(tope)} (el saldo actual más este pago).`);
+  const nuevoSaldo = Math.max(0, p.saldo_antes_cents - nuevoTotal);
+  const nuevasCuotas = nuevoSaldo === 0 ? 0 : Math.round((nuevoSaldo / cli.cuota_cents) * 100) / 100;
+  db.tx(() => {
+    let terminoDay = cli.termino_day_key;
+    let terminoMotivo = cli.termino_motivo;
+    if (nuevoSaldo === 0) terminoDay = p.day_key;
+    else if (terminoDay === p.day_key && terminoMotivo !== 'condonacion') { terminoDay = null; terminoMotivo = null; }
+    db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ?, termino_motivo = ? WHERE id = ?')
+      .run(nuevoSaldo, nuevasCuotas, terminoDay, terminoMotivo, cli.id);
+    db.prepare('UPDATE payments SET amount_cents = ?, metodo = ? WHERE id = ?')
+      .run(nuevoTotal, nuevoMetodo, p.id);
+  });
+  logActividad(req.user, 'Editó un pago', `${cli.name}: ${fmtMoney(p.amount_cents)} → ${fmtMoney(nuevoTotal)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
+  if (wantsJson) return respuestaTarjeta(req, res, p.client_id, p.portfolio_id, day, `Pago editado: ${cli.name} ahora es de ${fmtMoney(nuevoTotal)} y su saldo quedó en ${fmtMoney(nuevoSaldo)}.`);
+  res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: `Pago editado: ${cli.name} ahora es de ${fmtMoney(nuevoTotal)}.` }));
 });
 
 // Quitar un adelanto (marca de control, sin dinero): como la marca no
@@ -2225,8 +2308,8 @@ app.post('/sync-offline', auth.requireLogin, (req, res) => {
         const descripcionSync = String(op.descripcion || '').trim().slice(0, 200) || null;
         db.tx(() => {
           const antes = aplicarPagoAlCliente(c, amount, dayKey);
-          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo, saldo_antes_cents, cuotas_antes, descripcion) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)')
-            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync, antes.saldoAntes, antes.cuotasAntes, descripcionSync);
+          db.prepare('INSERT INTO payments (client_id, portfolio_id, day_key, amount_cents, applied, lat, lng, created_at, metodo, saldo_antes_cents, cuotas_antes, descripcion, user_id) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(c.id, c.portfolio_id, dayKey, amount, coords.lat, coords.lng, createdAt, metodoSync, antes.saldoAntes, antes.cuotasAntes, descripcionSync, req.user.id);
           db.prepare('DELETE FROM no_payments WHERE client_id = ? AND day_key = ?').run(c.id, dayKey);
           marcarAplicada();
         });
@@ -2455,15 +2538,36 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   const cuadre = cuadreCaja(portfolio.id, day, s);
   // Se captura solo en el día de la caja abierta mientras siga abierta.
   const editable = !!s.caja && day === s.caja.day_key && !s.cerrado;
-  const items = [];
-  for (const p of s.pagos) items.push({ ts: p.created_at || '', tipo: 'ingreso', desc: `Pago de ${p.client_name}`, detalle: metodoPagoLabel(p.metodo), monto: p.amount_cents });
+  // Presentación (Víctor, 2026-12-08): hasta arriba van, uno por uno,
+  // los movimientos que opera la cuenta maestra (los desembolsos y los
+  // movimientos capturados a mano: ingresos, egresos, ajustes y
+  // cuadres); los pagos ya no se listan uno por uno, se agrupan en una
+  // sola línea por quien los registró con su total y su número de
+  // pagos. Es solo la presentación: el cuadre (ingresos, egresos y
+  // saldo de la caja) se calcula igual que siempre desde statsCartera y
+  // los movimientos manuales, y el saldo corrido de cada renglón se
+  // acumula en el orden mostrado hasta cerrar en el mismo balance.
+  const itemsMaestra = [];
   // Los adelantos no aparecen en Movimientos: son marcas de control sin
   // dinero, no movimientos de caja.
-  for (const d of s.desembolsos) items.push({ ts: d.created_at || '', tipo: 'egreso', desc: `Desembolso a ${d.client_name}`, detalle: d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo', monto: d.monto_cents });
-  for (const m of cuadre.manuales) items.push({ ts: m.created_at || '', tipo: m.tipo, desc: m.descripcion, detalle: `Registrado por ${m.username || '—'}`, monto: m.monto_cents, manualId: m.id });
-  items.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+  for (const d of s.desembolsos) itemsMaestra.push({ ts: d.created_at || '', tipo: 'egreso', desc: `Desembolso a ${d.client_name}`, detalle: d.prev_saldo_cents ? 'Desembolsó de nuevo' : 'Cliente nuevo', monto: d.monto_cents });
+  for (const m of cuadre.manuales) itemsMaestra.push({ ts: m.created_at || '', tipo: m.tipo, desc: m.descripcion, detalle: `Registrado por ${m.username || '—'}`, monto: m.monto_cents, manualId: m.id });
+  itemsMaestra.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+  // Pagos agrupados por autor: los registros sin autor asentado (los de
+  // antes de que el pago guardara quién lo capturó) se atribuyen al
+  // asesor de la cartera, que es quien los cobra.
+  const asesorCartera = db.prepare(`SELECT u.display_name FROM user_portfolios up JOIN users u ON u.id = up.user_id WHERE up.portfolio_id = ? AND u.role = 'asesor' ORDER BY u.id ASC LIMIT 1`).get(portfolio.id);
+  const gruposPagos = new Map();
+  for (const p of s.pagos) {
+    const clave = p.user_id || 0;
+    if (!gruposPagos.has(clave)) gruposPagos.set(clave, { nombre: p.autor_nombre || (asesorCartera ? asesorCartera.display_name : 'Asesor'), total: 0, n: 0 });
+    const g = gruposPagos.get(clave);
+    g.total += p.amount_cents; g.n += 1;
+  }
+  const itemsPagos = [...gruposPagos.values()].map(g => ({ ts: '', tipo: 'ingreso', desc: `Pagos de ${g.nombre}`, detalle: `${g.n} pago${g.n === 1 ? '' : 's'}`, monto: g.total }));
+  const totalEventos = s.pagos.length + itemsMaestra.length;
   let acumulado = 0;
-  const filas = items.map(it => {
+  const filaHtml = (it) => {
     acumulado += it.tipo === 'ingreso' ? it.monto : -it.monto;
     return `<div class="mov-card">
       <span class="mov-ico ${it.tipo}">${it.tipo === 'ingreso' ? '↑' : '↓'}</span>
@@ -2476,7 +2580,9 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
         ${it.manualId && editable ? `<form method="post" action="/movimiento/${it.manualId}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este movimiento?')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar</button></form>` : ''}
       </div>
     </div>`;
-  }).join('');
+  };
+  const filasMaestra = itemsMaestra.map(filaHtml).join('');
+  const filasPagos = itemsPagos.map(filaHtml).join('');
   res.send(layout(req, 'Movimientos', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
     <div class="card mov-head">
@@ -2488,7 +2594,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
       <div class="mov-div"></div>
       <div class="mov-balance-label">BALANCE</div>
       <div class="mov-balance${cuadre.saldo < 0 ? ' neg' : ''}">${fmtMoney(cuadre.saldo)}</div>
-      <div class="mov-count">${items.length} movimiento${items.length === 1 ? '' : 's'} · la caja abre en $0 cada día</div>
+      <div class="mov-count">${totalEventos} movimiento${totalEventos === 1 ? '' : 's'} · la caja abre en $0 cada día</div>
       <div class="mov-div"></div>
       <div class="mov-totales">
         <div class="mov-total ing"><span class="mov-arrow ing">↑</span><div><span>Ingresos</span><b>${fmtMoney(cuadre.ingresos)}</b><small>pagos ${fmtMoney(s.recaudado)}${cuadre.ingMan ? ` + otros ${fmtMoney(cuadre.ingMan)}` : ''}</small></div></div>
@@ -2496,7 +2602,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
       </div>
     </div>
     <div class="mov-lista">
-      ${items.length ? filas : '<div class="card"><p class="muted">Sin movimientos todavía. La caja de hoy empieza en $0.</p></div>'}
+      ${totalEventos ? `${filasMaestra ? `<div class="mov-seccion">Movimientos de la cuenta maestra</div>${filasMaestra}` : ''}${filasPagos ? `<div class="mov-seccion">Pagos de los asesores</div>${filasPagos}` : ''}` : '<div class="card"><p class="muted">Sin movimientos todavía. La caja de hoy empieza en $0.</p></div>'}
     </div>
     ${editable ? `<button type="button" class="fab" id="mov-add" aria-label="Agregar movimiento">+</button>
     <div class="mov-overlay" id="mov-overlay" hidden>

@@ -965,6 +965,13 @@
     if (e.target.closest('.abrir-mas')) { entrarVistaMas(); return; }
     if (e.target.closest('.abrir-info')) { entrarVistaInfo(); return; }
     if (e.target.closest('.abrir-condonar')) { entrarVistaCondonar(); return; }
+    var edBtn = e.target.closest('.abrir-editar-pago');
+    if (edBtn) {
+      var bodyEd = document.getElementById('sheet-body');
+      var formEd = bodyEd ? bodyEd.querySelector('.editar-pago-form[data-editar-form="' + edBtn.getAttribute('data-editar-pago') + '"]') : null;
+      if (formEd) formEd.hidden = !formEd.hidden;
+      return;
+    }
     if (e.target.closest('.volver-opciones')) { salirVistaPago(); return; }
     if (e.target.closest('.volver-mas')) { entrarVistaMas(); return; }
     var atajo = e.target.closest('.cond-atajo');
@@ -1087,6 +1094,10 @@
         : 'Sin mora';
       moraCard.classList.toggle('mora-on', hayMora);
     }
+    // Total recaudado del encabezado de Ventas, con su desglose
+    // (Víctor, 2026-12-08).
+    var fRec = document.querySelector('[data-forma="recaudado"]');
+    if (fRec && typeof st.recaudado === 'number') fRec.textContent = fmtCents(st.recaudado);
     // Desglose por forma de pago (efectivo / transferencia) del día.
     var fE = document.querySelector('[data-forma="efectivo"]');
     if (fE && typeof st.recaudadoEfectivo === 'number') fE.textContent = fmtCents(st.recaudadoEfectivo);
@@ -1498,7 +1509,8 @@
     if (!form.action || !form.closest) return;
     var esCondonar = form.classList && form.classList.contains('condonar-form');
     var esQuitar = /\/pago\/\d+\/eliminar$|\/adelanto\/\d+\/quitar$|\/condonacion\/\d+\/cancelar$/.test(String(form.action));
-    if (!esCondonar && !esQuitar) return;
+    var esEditarPago = form.classList && form.classList.contains('editar-pago-form');
+    if (!esCondonar && !esQuitar && !esEditarPago) return;
     if (!form.closest('#client-sheet')) return;
     e.preventDefault();
     var yAntes = window.scrollY || document.documentElement.scrollTop || 0;

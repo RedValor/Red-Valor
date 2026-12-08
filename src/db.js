@@ -236,6 +236,11 @@ CREATE TABLE IF NOT EXISTS sync_ops (
   // día (o están pendientes de su cierre, como antes).
   if (!pcols.includes('saldo_antes_cents')) db.exec('ALTER TABLE payments ADD COLUMN saldo_antes_cents INTEGER');
   if (!pcols.includes('cuotas_antes')) db.exec('ALTER TABLE payments ADD COLUMN cuotas_antes REAL');
+  // Quién registró el pago (Víctor, 2026-12-08): lo usa la vista de
+  // Movimientos para agrupar los pagos por asesor y «Editar pago» para
+  // saber quién puede corregir cada registro. Los pagos anteriores a
+  // esta columna quedan con NULL y se atribuyen al asesor de la cartera.
+  if (!pcols.includes('user_id')) db.exec('ALTER TABLE payments ADD COLUMN user_id INTEGER');
 }
 
 // Notificaciones push: las claves VAPID del servidor (se generan una sola

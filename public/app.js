@@ -914,6 +914,55 @@
     mostrarVistaHoja('condonar');
     encabezadoHojaPantalla('Condonar deuda');
   }
+  function hojaEditarVentaForm() {
+    var body = document.getElementById('sheet-body');
+    return body ? body.querySelector('.venta-editar-form') : null;
+  }
+  function entrarVistaEditarVenta() {
+    var form = hojaEditarVentaForm();
+    if (!form || !sheetEl) return;
+    mostrarVistaHoja('editarventa');
+    encabezadoHojaPantalla('Editar venta');
+    actualizarResumenEditarVenta(form);
+  }
+  // Resumen en vivo del formulario «Editar venta»: la misma cuenta de
+  // la Nueva Venta (total = monto × 1.44, cuota = total ÷ 8, primera
+  // cuota a los 7 días de la fecha de desembolso) y el saldo que
+  // resultaría tras la edición (total nuevo menos lo ya pagado y
+  // condonado, que se conserva).
+  function evSumarDias(ymd, n) {
+    var p = String(ymd || '').split('-').map(Number);
+    if (p.length !== 3 || !p[0]) return null;
+    var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2], 12, 0, 0));
+    dt.setUTCDate(dt.getUTCDate() + n);
+    return dt;
+  }
+  function evFmtCorta(dt) {
+    if (!dt) return '—';
+    var d = String(dt.getUTCDate()).padStart(2, '0');
+    var m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    return d + '/' + m + '/' + dt.getUTCFullYear();
+  }
+  function actualizarResumenEditarVenta(form) {
+    if (!form) return;
+    var montoInp = form.querySelector('.ev-monto');
+    var monto = montoInp ? parseFloat(montoInp.value) : 0;
+    // El servidor guarda el monto cerrado al peso entero: el resumen
+    // muestra esa misma cifra para que lo visto sea lo que se guarda.
+    var netoCents = (monto && monto > 0) ? Math.round(monto) * 100 : 0;
+    var totalCents = Math.round(netoCents * 1.44);
+    var cuotaCents = Math.round(totalCents / 8);
+    var pagado = Number(form.getAttribute('data-pagado-cents')) || 0;
+    var condonado = Number(form.getAttribute('data-condonado-cents')) || 0;
+    function poner(cls, txt) { var el = form.querySelector(cls); if (el) el.textContent = txt; }
+    poner('.ev-neto', fmtCents(netoCents));
+    poner('.ev-interes', fmtCents(totalCents - netoCents));
+    poner('.ev-total', fmtCents(totalCents));
+    poner('.ev-cuotas', '8 cuotas de ' + fmtCents(cuotaCents));
+    poner('.ev-saldo', fmtCents(totalCents - pagado - condonado));
+    var fechaInp = form.querySelector('.ev-fecha');
+    poner('.ev-primera', evFmtCorta(fechaInp && fechaInp.value ? evSumarDias(fechaInp.value, 7) : null));
+  }
   // Atajos de la condonación: 1 pago, 2 pagos o todo el saldo cargan el
   // monto; escribir el valor a mano quita la marca de los atajos.
   function pintarAtajoCondonar(form, cual) {
@@ -932,9 +981,9 @@
   }
   var btnBackHoja = document.getElementById('sheet-back');
   if (btnBackHoja) btnBackHoja.addEventListener('click', function () {
-    // Desde «Condonar deuda» se vuelve a «Más opciones»; desde «Nuevo
-    // pago», a las opciones del cliente.
-    if (vistaHoja === 'condonar') entrarVistaMas();
+    // Desde «Condonar deuda» y «Editar venta» se vuelve a «Más
+    // opciones»; desde «Nuevo pago», a las opciones del cliente.
+    if (vistaHoja === 'condonar' || vistaHoja === 'editarventa') entrarVistaMas();
     else salirVistaPago();
   });
   var btnSaveHoja = document.getElementById('sheet-save');
@@ -944,6 +993,13 @@
       if (!formC) return;
       var btnC = formC.querySelector('.condonar-guardar');
       if (btnC) btnC.click();
+      return;
+    }
+    if (vistaHoja === 'editarventa') {
+      var formV = hojaEditarVentaForm();
+      if (!formV) return;
+      var btnV = formV.querySelector('.venta-editar-guardar');
+      if (btnV) btnV.click();
       return;
     }
     if (vistaHoja === 'adelanto') {
@@ -965,6 +1021,13 @@
     if (e.target.closest('.abrir-mas')) { entrarVistaMas(); return; }
     if (e.target.closest('.abrir-info')) { entrarVistaInfo(); return; }
     if (e.target.closest('.abrir-condonar')) { entrarVistaCondonar(); return; }
+    if (e.target.closest('.abrir-editar-venta')) { entrarVistaEditarVenta(); return; }
+    var emBtn = e.target.closest('.abrir-editar-mov');
+    if (emBtn) {
+      var formEm = document.querySelector('.editar-mov-form[data-editar-mov="' + emBtn.getAttribute('data-editar-mov') + '"]');
+      if (formEm) formEm.hidden = !formEm.hidden;
+      return;
+    }
     var edBtn = e.target.closest('.abrir-editar-pago');
     if (edBtn) {
       var bodyEd = document.getElementById('sheet-body');
@@ -991,6 +1054,22 @@
     if (!inp.classList || !inp.classList.contains('condonar-monto')) return;
     var form = inp.closest('.condonar-form');
     if (form) pintarAtajoCondonar(form, '');
+  });
+  // Resumen en vivo de «Editar venta»: se recalcula al escribir el
+  // monto o cambiar la fecha de desembolso del formulario.
+  document.addEventListener('input', function (e) {
+    var inp = e.target;
+    if (!inp.classList || !inp.closest) return;
+    if (!(inp.classList.contains('ev-monto') || inp.classList.contains('ev-fecha'))) return;
+    var formV = inp.closest('.venta-editar-form');
+    if (formV) actualizarResumenEditarVenta(formV);
+  });
+  document.addEventListener('change', function (e) {
+    var inp = e.target;
+    if (!inp.classList || !inp.closest) return;
+    if (!inp.classList.contains('ev-fecha')) return;
+    var formV = inp.closest('.venta-editar-form');
+    if (formV) actualizarResumenEditarVenta(formV);
   });
   document.addEventListener('change', function (e) {
     var tg = e.target;
@@ -1510,7 +1589,8 @@
     var esCondonar = form.classList && form.classList.contains('condonar-form');
     var esQuitar = /\/pago\/\d+\/eliminar$|\/adelanto\/\d+\/quitar$|\/condonacion\/\d+\/cancelar$/.test(String(form.action));
     var esEditarPago = form.classList && form.classList.contains('editar-pago-form');
-    if (!esCondonar && !esQuitar && !esEditarPago) return;
+    var esEditarVenta = form.classList && form.classList.contains('venta-editar-form');
+    if (!esCondonar && !esQuitar && !esEditarPago && !esEditarVenta) return;
     if (!form.closest('#client-sheet')) return;
     e.preventDefault();
     var yAntes = window.scrollY || document.documentElement.scrollTop || 0;

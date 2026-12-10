@@ -330,16 +330,12 @@
       setTxt('vp-interes', fmtCents(totalCents - netoCents));
       setTxt('vp-total', fmtCents(totalCents));
       setTxt('vp-cuotas', '8 cuotas de ' + fmtCents(cuotaCents));
-      var primera = fmtCorta(sumarDias(fechaInp.value, 7));
+      var primera = fmtCorta(sumarDias(fechaInp ? fechaInp.value : '', 7));
       setTxt('vp-primera', primera);
       if (primerCobro) primerCobro.textContent = primera;
     }
     if (montoInp) montoInp.addEventListener('input', actualizarResumen);
     if (fechaInp) fechaInp.addEventListener('change', actualizarResumen);
-    // La fecha de desembolso nunca puede pasar a la fecha de registro:
-    // al cambiar el registro, el tope de la fecha se mueve con él.
-    var registroSel = document.getElementById('venta-fecha-registro');
-    if (registroSel && fechaInp) registroSel.addEventListener('change', function () { fechaInp.max = registroSel.value; });
     actualizarResumen();
 
     // ----- Guardar la venta: sin cliente seleccionado no se envía -----
@@ -1060,7 +1056,7 @@
     if (form) pintarAtajoCondonar(form, '');
   });
   // Resumen en vivo de «Editar venta»: se recalcula al escribir el
-  // monto o cambiar la fecha de desembolso del formulario.
+  // monto o cambiar la fecha de registro del formulario.
   document.addEventListener('input', function (e) {
     var inp = e.target;
     if (!inp.classList || !inp.closest) return;
@@ -1071,14 +1067,6 @@
   document.addEventListener('change', function (e) {
     var inp = e.target;
     if (!inp.classList || !inp.closest) return;
-    // Al cambiar la fecha de registro, la de desembolso no puede
-    // quedar después: su tope se mueve al día escogido.
-    if (inp.classList.contains('ev-registro')) {
-      var formR = inp.closest('.venta-editar-form');
-      var fechaR = formR ? formR.querySelector('.ev-fecha') : null;
-      if (fechaR) fechaR.max = inp.value;
-      return;
-    }
     if (!inp.classList.contains('ev-fecha')) return;
     var formV = inp.closest('.venta-editar-form');
     if (formV) actualizarResumenEditarVenta(formV);

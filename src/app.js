@@ -505,9 +505,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
     const montoActual = c.monto_otorgado_cents != null ? c.monto_otorgado_cents : Math.round(totalReal / 1.44);
     const totalCalc = Math.round(montoActual * 1.44);
     const cuotaCalc = Math.round(totalCalc / 8);
-    const fechaTopeEv = disbVenta ? disbVenta.day_key : day;
-    const diasCajaEv = db.prepare('SELECT DISTINCT day_key FROM cajas WHERE portfolio_id = ? ORDER BY day_key DESC').all(c.portfolio_id).map(r => r.day_key);
-    const opcionesRegistroEv = disbVenta ? diasCajaEv.map(dk => `<option value="${dk}"${dk === disbVenta.day_key ? ' selected' : ''}>${esc(fmtFechaCorta(dk))}</option>`).join('') : '';
+    const fechaTopeEv = todayKey();
     editarVentaHtml = `<div class="sheet-view sheet-view-editarventa" hidden>
         <form method="post" action="/cliente/${c.id}/editar-venta" class="venta-editar-form sheet-pay" data-cliente="${c.id}" data-pagado-cents="${pagadoReal}" data-condonado-cents="${condonadoReal}">
           ${csrfField(req)}
@@ -519,8 +517,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
             <div><span>Pagado</span><b>${fmtMoney(pagadoReal)}</b></div>
           </div>
           <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main"><div class="campo-label">Monto otorgado $ *</div><input class="campo-input ev-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(montoActual / 100).toFixed(2)}"></div></div>
-          <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de desembolso</div><input class="campo-input ev-fecha" type="date" name="fecha" value="${esc(c.fecha_desembolso)}" max="${esc(fechaTopeEv)}"></div></div>
-          ${disbVenta ? `<div class="campo-card"><div class="campo-ico">🧾</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><select class="campo-input ev-registro" name="fecha_registro">${opcionesRegistroEv}</select><div class="campo-ayuda">El día en que la venta quedó registrada: en ese corte aparece el desembolso.</div></div></div>` : ''}
+          <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><input class="campo-input ev-fecha" type="date" name="fecha" value="${esc(c.fecha_desembolso)}" max="${esc(fechaTopeEv)}"></div></div>
           <div class="campo-card"><div class="campo-ico">📅</div><div class="campo-main"><div class="campo-label">Cobro</div><div class="campo-fijo">Semanal — 8 pagos · interés 44%</div></div></div>
           <div class="venta-pie ev-pie">
             <div class="venta-pie-row"><span>Valor neto</span><b class="ev-neto">${fmtMoney(montoActual)}</b></div>
@@ -1127,25 +1124,18 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   // total y 8 cuotas). Guardar usa el MISMO endpoint y las mismas
   // reglas de siempre (POST /cartera/:id/clientes): solo cambia la
   // interfaz y el flujo (ver public/app.js).
-  // Fecha de desembolso elegible (Víctor, 2026-12-08): el campo viene
-  // preseleccionado con el día de la caja abierta, pero la maestra puede
-  // escoger un día ANTERIOR (una venta hecha la semana pasada que se
-  // registra hoy): el crédito nace con esa fecha y su calendario (la
-  // primera cuota a +7 días y las 8 cuotas semanales) se calcula desde
-  // ahí. El egreso del desembolso se queda en la caja abierta actual
-  // (el renglón de disbursements lleva el day_key de la caja, no el de
-  // la fecha elegida) y la fecha nunca puede ser posterior al día de
-  // la caja (el servidor lo valida; el input trae max = día de la
-  // caja). El resumen en vivo ya recalcula la primera cuota desde la
-  // fecha elegida (ver public/app.js).
-  // Fecha de registro elegible (Víctor, 2026-12-10): además de la fecha
-  // de desembolso, la maestra escoge el día en que la venta QUEDA
-  // REGISTRADA: el day_key de su desembolso, o sea en qué corte y en
-  // qué movimientos aparece. El selector ofrece los días que tienen
-  // caja en esta cartera y viene puesto en el de la caja abierta.
-  const diasCajaVenta = db.prepare('SELECT DISTINCT day_key FROM cajas WHERE portfolio_id = ? ORDER BY day_key DESC').all(portfolio.id).map(r => r.day_key);
-  const diaRegistroDef = stats.diaDeTrabajo(portfolio.id) || day;
-  const opcionesRegistroVenta = diasCajaVenta.map(dk => `<option value="${dk}"${dk === diaRegistroDef ? ' selected' : ''}>${esc(fmtFechaCorta(dk))}${dk === diaRegistroDef ? ' · caja abierta' : ''}</option>`).join('');
+  // Fecha única de la venta (Víctor, 2026-12-10): un solo campo,
+  // «Fecha de registro», que la maestra edita libremente: es la fecha
+  // de la venta (el crédito nace ese día y su calendario —primera
+  // cuota a +7 días— se calcula desde ahí). Viene preseleccionado con
+  // el día de la caja abierta y su único tope es hoy: NO se topa con
+  // el día de la caja, porque una venta puede ser de un día posterior
+  // al de la caja abierta en que se captura (caso Gladys, 2026-12-10:
+  // caja del 07/12 y venta del 08/12, la app la rechazaba). El egreso
+  // del desembolso se queda en la caja abierta actual (el day_key de
+  // disbursements es el de la caja, no el de la fecha elegida): en ese
+  // corte aparece. El resumen en vivo recalcula la primera cuota
+  // desde la fecha elegida (ver public/app.js).
   const agregarClienteHtml = (req.user.role !== 'admin' || soloLectura) ? '' : `
     <button type="button" class="fab" id="venta-add" aria-label="Nueva venta">+</button>
     <div class="mov-overlay" id="venta-overlay" hidden>
@@ -1172,8 +1162,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <p class="venta-aviso" id="venta-aviso" hidden></p>
         <div class="venta-sec">Condiciones</div>
         <div class="campo-card"><div class="campo-ico">📅</div><div class="campo-main"><div class="campo-label">Tipo de cobro</div><div class="campo-fijo">Semanal</div></div></div>
-        <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de desembolso</div><input class="campo-input" type="date" name="fecha" id="venta-fecha" value="${day}" max="${day}"></div></div>
-        <div class="campo-card"><div class="campo-ico">🧾</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><select class="campo-input" name="fecha_registro" id="venta-fecha-registro">${opcionesRegistroVenta}</select><div class="campo-ayuda">El día en que la venta queda registrada: en ese corte y en esos movimientos aparece el desembolso.</div></div></div>
+        <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><input class="campo-input" type="date" name="fecha" id="venta-fecha" value="${day}" max="${todayKey()}"></div></div>
         <div class="campo-card"><div class="campo-ico">🔔</div><div class="campo-main"><div class="campo-label">Primer cobro</div><div class="campo-fijo" id="venta-primer-cobro">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</div></div></div>
         <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main"><div class="campo-label">Monto otorgado $</div><input class="campo-input" type="number" name="monto" id="venta-monto" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div></div>
         <div class="venta-pie" id="venta-pie">
@@ -1490,7 +1479,6 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   const { name, phone, modo } = req.body;
   if (!name || !String(name).trim()) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'El nombre es obligatorio.' }));
   let data;
-  let fechaRegistro = diaCaja;
   if (modo === 'lista') {
     const saldo = parsePesosToCents(req.body.saldo);
     const cuota = parsePesosToCents(req.body.cuota);
@@ -1502,28 +1490,18 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
   } else {
     const montoCrudo = parsePesosToCents(req.body.monto);
     if (!montoCrudo) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'Escribe el monto otorgado.' }));
-    // Fecha de registro elegida (Víctor, 2026-12-10): el día de caja en
-    // el que queda asentado el desembolso (su day_key: en ese corte y
-    // en esos movimientos aparece). Debe ser un día que tenga caja en
-    // esta cartera (abierta o ya cerrada); si no se escoge, es el de la
-    // caja abierta. La fecha de desembolso no puede ser posterior a la
-    // fecha de registro.
-    const fechaRegElegida = String(req.body.fecha_registro || '').trim();
-    if (fechaRegElegida) {
-      const cajaEseDia = db.prepare('SELECT 1 AS ok FROM cajas WHERE portfolio_id = ? AND day_key = ? LIMIT 1').get(portfolio.id, fechaRegElegida);
-      if (!cajaEseDia) return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'La fecha de registro no corresponde a un día con caja en esta cartera.' }));
-      fechaRegistro = fechaRegElegida;
-    }
-    // Fecha de desembolso elegida (Víctor, 2026-12-08): puede ser un día
-    // anterior a la fecha de registro (venta hecha antes que se
-    // registra hoy), pero NUNCA posterior a ella ni una fecha
-    // inexistente. El crédito nace con esa fecha.
+    // Fecha única de la venta (Víctor, 2026-12-10): un solo campo,
+    // «Fecha de registro», editable sin tope de caja: es la fecha de
+    // la venta (el crédito nace ese día y su primera cuota es a +7
+    // días). Puede ser anterior o posterior al día de la caja abierta
+    // en que se captura; su único tope es hoy. El egreso del
+    // desembolso se asienta en la caja abierta (day_key = diaCaja).
     const fechaElegida = String(req.body.fecha || '').trim();
     if (fechaElegida && (!/^\d{4}-\d{2}-\d{2}$/.test(fechaElegida) || addDaysKey(fechaElegida, 0) !== fechaElegida)) {
-      return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'La fecha de desembolso no es válida.' }));
+      return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'La fecha de registro no es válida.' }));
     }
-    if (fechaElegida && fechaElegida > fechaRegistro) {
-      return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'La fecha de desembolso no puede ser posterior a la fecha de registro.' }));
+    if (fechaElegida && fechaElegida > todayKey()) {
+      return res.redirect(back(`/cartera/${portfolio.id}`, { err: 'La fecha de registro no puede ser posterior a hoy.' }));
     }
     const monto = ajustarMontoCerrado(montoCrudo);
     const c = creditoDesdeMonto(monto);
@@ -1566,7 +1544,7 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     }
     const infoAlta = db.prepare(`INSERT INTO clients (portfolio_id, name, phone, direccion, referencia_nombre, referencia_telefono, foto, persona_id, fecha_desembolso, cuotas_restantes, saldo_cents, cuota_cents, monto_otorgado_cents, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(portfolio.id, nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, fotoAlta, personaId, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, fechaRegistro);
+      .run(portfolio.id, nombreAlta, telAlta, dirAlta, refNomAlta, refTelAlta, fotoAlta, personaId, data.fecha, data.cuotas, data.saldo, data.cuota, data.monto, diaCaja);
     nuevoClienteId = Number(infoAlta.lastInsertRowid);
     // Un crédito nuevo otorgado también es un desembolso: se registra en
     // disbursements para que cuente en «Desembolsado hoy», en el filtro
@@ -1577,11 +1555,11 @@ app.post('/cartera/:id/clientes', auth.requireLogin, (req, res) => {
     if (data.monto) {
       db.prepare(`INSERT INTO disbursements (client_id, portfolio_id, day_key, monto_cents, saldo_cents, cuota_cents, cuotas, fecha_desembolso, prev_cuota_cents, prev_saldo_cents, created_at)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, datetime('now'))`)
-        .run(nuevoClienteId, portfolio.id, fechaRegistro, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
+        .run(nuevoClienteId, portfolio.id, diaCaja, data.monto, data.saldo, data.cuota, data.cuotas, data.fecha);
     }
   });
   logActividad(req.user, esRenovacion ? 'Agregó un cliente (renovación)' : 'Agregó un cliente',
-    `${nombreAlta} (${portfolio.name})${esRenovacion ? ' — enlazado a su registro anterior' : ''}${data.monto && fechaRegistro !== diaCaja ? ` — registrada en la caja del ${fmtFechaCorta(fechaRegistro)}` : ''}${data.monto && data.fecha !== fechaRegistro ? ` — fecha de desembolso: ${fmtFechaCorta(data.fecha)}` : ''}`, { portfolioId: portfolio.id });
+    `${nombreAlta} (${portfolio.name})${esRenovacion ? ' — enlazado a su registro anterior' : ''}${data.monto && data.fecha !== diaCaja ? ` — fecha de registro: ${fmtFechaCorta(data.fecha)} (asentada en la caja del ${fmtFechaCorta(diaCaja)})` : ''}`, { portfolioId: portfolio.id });
   res.redirect(back(`/cartera/${portfolio.id}`, { msg: esRenovacion ? `Cliente agregado (renovación): ${nombreAlta}` : `Cliente agregado: ${nombreAlta}` }));
 });
 
@@ -1847,21 +1825,14 @@ app.post('/cliente/:id/editar-venta', auth.requireLogin, (req, res) => {
   const monto = ajustarMontoCerrado(parsePesosToCents(req.body.monto));
   if (!monto) return fail('Escribe el monto otorgado de la venta.');
   const disb = db.prepare('SELECT * FROM disbursements WHERE client_id = ? ORDER BY id DESC LIMIT 1').get(c.id);
-  // Fecha de registro (Víctor, 2026-12-10): el day_key del desembolso
-  // se puede mover a otro día que tenga caja en la cartera (en ese
-  // corte y en esos movimientos queda el desembolso); la fecha de
-  // desembolso no puede quedar después de la nueva fecha de registro.
-  let nuevaFechaRegistro = disb ? disb.day_key : null;
-  const fechaRegEv = String(req.body.fecha_registro || '').trim();
-  if (disb && fechaRegEv && fechaRegEv !== disb.day_key) {
-    const cajaEseDiaEv = db.prepare('SELECT 1 AS ok FROM cajas WHERE portfolio_id = ? AND day_key = ? LIMIT 1').get(c.portfolio_id, fechaRegEv);
-    if (!cajaEseDiaEv) return fail('La fecha de registro no corresponde a un día con caja en esta cartera.');
-    nuevaFechaRegistro = fechaRegEv;
-  }
+  // Fecha única de la venta (Víctor, 2026-12-10): un solo campo,
+  // «Fecha de registro», editable sin tope de caja (su único tope es
+  // hoy): es la fecha de la venta y mueve el nacimiento del crédito.
+  // El desembolso se queda asentado en la caja en que se registró
+  // (su day_key no se toca).
   const fecha = String(req.body.fecha || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || addDaysKey(fecha, 0) !== fecha) return fail('La fecha de desembolso no es válida.');
-  const fechaTope = disb ? nuevaFechaRegistro : todayKey();
-  if (fecha > fechaTope) return fail(`La fecha de desembolso no puede ser posterior a la fecha de registro de la venta (${fmtFechaCorta(fechaTope)}).`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || addDaysKey(fecha, 0) !== fecha) return fail('La fecha de registro no es válida.');
+  if (fecha > todayKey()) return fail('La fecha de registro no puede ser posterior a hoy.');
   const nc = creditoDesdeMonto(monto);
   const pagado = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM payments WHERE client_id = ?').get(c.id).t;
   const condonado = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM condonaciones WHERE client_id = ?').get(c.id).t;
@@ -1883,11 +1854,11 @@ app.post('/cliente/:id/editar-venta', auth.requireLogin, (req, res) => {
     db.prepare('UPDATE clients SET monto_otorgado_cents = ?, fecha_desembolso = ?, saldo_cents = ?, cuota_cents = ?, cuotas_restantes = ?, termino_day_key = ?, termino_motivo = ? WHERE id = ?')
       .run(monto, fecha, nuevoSaldo, nc.cuotaCents, nuevasCuotas, terminoDay, terminoMotivo, c.id);
     if (disb) {
-      db.prepare('UPDATE disbursements SET monto_cents = ?, saldo_cents = ?, cuota_cents = ?, cuotas = ?, fecha_desembolso = ?, day_key = ? WHERE id = ?')
-        .run(monto, nc.saldoCents, nc.cuotaCents, nc.cuotas, fecha, nuevaFechaRegistro, disb.id);
+      db.prepare('UPDATE disbursements SET monto_cents = ?, saldo_cents = ?, cuota_cents = ?, cuotas = ?, fecha_desembolso = ? WHERE id = ?')
+        .run(monto, nc.saldoCents, nc.cuotaCents, nc.cuotas, fecha, disb.id);
     }
   });
-  logActividad(req.user, 'Editó una venta', `${c.name}: monto ${fmtMoney(montoAnterior)} → ${fmtMoney(monto)} (total ${fmtMoney(totalAnterior)} → ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}${disb && nuevaFechaRegistro !== disb.day_key ? ` · registro: ${fmtFechaCorta(disb.day_key)} → ${fmtFechaCorta(nuevaFechaRegistro)}` : ''})`, { portfolioId: c.portfolio_id, clientId: c.id });
+  logActividad(req.user, 'Editó una venta', `${c.name}: monto ${fmtMoney(montoAnterior)} → ${fmtMoney(monto)} (total ${fmtMoney(totalAnterior)} → ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)})`, { portfolioId: c.portfolio_id, clientId: c.id });
   const msg = `Venta actualizada: ${c.name} — monto ${fmtMoney(monto)}, total ${fmtMoney(nc.saldoCents)}, cuota ${fmtMoney(nc.cuotaCents)}, saldo ${fmtMoney(nuevoSaldo)}.`;
   if (wantsJson) return respuestaTarjeta(req, res, c.id, c.portfolio_id, stats.diaDeTrabajo(c.portfolio_id) || todayKey(), msg);
   res.redirect(back(`/cartera/${c.portfolio_id}`, { msg }));

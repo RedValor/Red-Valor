@@ -336,6 +336,10 @@
     }
     if (montoInp) montoInp.addEventListener('input', actualizarResumen);
     if (fechaInp) fechaInp.addEventListener('change', actualizarResumen);
+    // La fecha de desembolso nunca puede pasar a la fecha de registro:
+    // al cambiar el registro, el tope de la fecha se mueve con él.
+    var registroSel = document.getElementById('venta-fecha-registro');
+    if (registroSel && fechaInp) registroSel.addEventListener('change', function () { fechaInp.max = registroSel.value; });
     actualizarResumen();
 
     // ----- Guardar la venta: sin cliente seleccionado no se envía -----
@@ -1067,6 +1071,14 @@
   document.addEventListener('change', function (e) {
     var inp = e.target;
     if (!inp.classList || !inp.closest) return;
+    // Al cambiar la fecha de registro, la de desembolso no puede
+    // quedar después: su tope se mueve al día escogido.
+    if (inp.classList.contains('ev-registro')) {
+      var formR = inp.closest('.venta-editar-form');
+      var fechaR = formR ? formR.querySelector('.ev-fecha') : null;
+      if (fechaR) fechaR.max = inp.value;
+      return;
+    }
     if (!inp.classList.contains('ev-fecha')) return;
     var formV = inp.closest('.venta-editar-form');
     if (formV) actualizarResumenEditarVenta(formV);

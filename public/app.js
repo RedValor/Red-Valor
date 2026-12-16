@@ -925,6 +925,55 @@
     encabezadoHojaPantalla('Editar venta');
     actualizarResumenEditarVenta(form);
   }
+  // «Editar pago» (Víctor, 2026-12-16, igual que en Crecimiento
+  // Futuro): UN SOLO menú — el mismo de «Registrar pago» — precargado
+  // con el pago a corregir; lo capturado ahí REEMPLAZA el pago (la
+  // ruta /pago/:id/editar ajusta el saldo por la diferencia), nunca
+  // se suma un segundo monto. Cada pago editable trae su propia
+  // vista, así que se muestra por su data-editar-vista en vez de por
+  // la clase genérica de mostrarVistaHoja.
+  var hojaEditarPagoActual = null;
+  function hojaEditarPagoForm(id) {
+    var body = document.getElementById('sheet-body');
+    return body ? body.querySelector('.editarpago-form[data-editar-form="' + id + '"]') : null;
+  }
+  function pintarStepperEditarPago(form) {
+    // El monto del pago puede no ser un número exacto de cuotas (un
+    // pago parcial): el stepper se pinta SIN tocar el valor; solo si
+    // el monto ya es cuotas exactas se sincroniza como en el menú de
+    // pago normal. Si el asesor mueve el stepper o escribe a mano, los
+    // manejadores de siempre toman el control.
+    var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
+    var saldo = Number(form.getAttribute('data-saldo-cents')) || 0;
+    var inp = form.querySelector('.pago-monto');
+    var monto = inp ? Math.round((parseFloat(inp.value || '0') || 0) * 100) : 0;
+    if (!cuota) return;
+    var maxN = Math.max(1, Math.ceil(saldo / cuota));
+    var n = Math.min(maxN, Math.max(1, Math.round(monto / cuota)));
+    if (monto === Math.min(n * cuota, saldo)) { sincronizarStepper(form, n); return; }
+    form.setAttribute('data-n-cuotas', n);
+    var nEl = form.querySelector('[data-step-n]');
+    if (nEl) nEl.textContent = n;
+    var uEl = form.querySelector('.step-u');
+    if (uEl) uEl.textContent = n === 1 ? 'CUOTA' : 'CUOTAS';
+    var tEl = form.querySelector('[data-step-total]');
+    if (tEl) tEl.textContent = 'Valor escrito a mano: ' + fmtCents(monto);
+    var tg = form.querySelector('.pago-total-toggle');
+    if (tg) tg.checked = monto >= saldo;
+  }
+  function entrarVistaEditarPago(id) {
+    var form = hojaEditarPagoForm(id);
+    if (!form || !sheetEl) return;
+    var body = document.getElementById('sheet-body');
+    var vistas = body.querySelectorAll('.sheet-view');
+    for (var i = 0; i < vistas.length; i++) vistas[i].hidden = true;
+    var vista = form.closest('.sheet-view');
+    if (vista) vista.hidden = false;
+    vistaHoja = 'editarpago';
+    hojaEditarPagoActual = form;
+    encabezadoHojaPantalla('Editar pago');
+    pintarStepperEditarPago(form);
+  }
   // Resumen en vivo del formulario «Editar venta»: la misma cuenta de
   // la Nueva Venta (total = monto × 1.44, cuota = total ÷ 8, primera
   // cuota a los 7 días de la fecha de desembolso) y el saldo que
@@ -1002,6 +1051,13 @@
       if (btnV) btnV.click();
       return;
     }
+    if (vistaHoja === 'editarpago') {
+      var formEP = hojaEditarPagoActual;
+      if (!formEP) return;
+      var btnEP = formEP.querySelector('.pago-guardar');
+      if (btnEP) btnEP.click();
+      return;
+    }
     if (vistaHoja === 'adelanto') {
       var formA2 = hojaAdelantoForm();
       if (!formA2) return;
@@ -1029,12 +1085,7 @@
       return;
     }
     var edBtn = e.target.closest('.abrir-editar-pago');
-    if (edBtn) {
-      var bodyEd = document.getElementById('sheet-body');
-      var formEd = bodyEd ? bodyEd.querySelector('.editar-pago-form[data-editar-form="' + edBtn.getAttribute('data-editar-pago') + '"]') : null;
-      if (formEd) formEd.hidden = !formEd.hidden;
-      return;
-    }
+    if (edBtn) { entrarVistaEditarPago(edBtn.getAttribute('data-editar-pago')); return; }
     if (e.target.closest('.volver-opciones')) { salirVistaPago(); return; }
     if (e.target.closest('.volver-mas')) { entrarVistaMas(); return; }
     var atajo = e.target.closest('.cond-atajo');
@@ -1045,7 +1096,7 @@
     }
     var step = e.target.closest('.step-btn');
     if (step) {
-      var form = step.closest('.pay-form');
+      var form = step.closest('.pay-form, .editarpago-form');
       if (form) sincronizarStepper(form, (Number(form.getAttribute('data-n-cuotas')) || 1) + Number(step.getAttribute('data-step')));
     }
   });
@@ -1074,7 +1125,7 @@
   document.addEventListener('change', function (e) {
     var tg = e.target;
     if (!tg.classList || !tg.classList.contains('pago-total-toggle')) return;
-    var form = tg.closest('.pay-form');
+    var form = tg.closest('.pay-form, .editarpago-form');
     if (!form) return;
     if (tg.checked) {
       var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
@@ -1087,7 +1138,7 @@
   document.addEventListener('input', function (e) {
     var inp = e.target;
     if (!inp.classList || !inp.classList.contains('pago-monto')) return;
-    var form = inp.closest('.pay-form');
+    var form = inp.closest('.pay-form, .editarpago-form');
     if (!form) return;
     var cuota = Number(form.getAttribute('data-cuota-cents')) || 0;
     var saldo = Number(form.getAttribute('data-saldo-cents')) || 0;
@@ -1588,7 +1639,7 @@
     if (!form.action || !form.closest) return;
     var esCondonar = form.classList && form.classList.contains('condonar-form');
     var esQuitar = /\/pago\/\d+\/eliminar$|\/adelanto\/\d+\/quitar$|\/condonacion\/\d+\/cancelar$/.test(String(form.action));
-    var esEditarPago = form.classList && form.classList.contains('editar-pago-form');
+    var esEditarPago = form.classList && (form.classList.contains('editar-pago-form') || form.classList.contains('editarpago-form'));
     var esEditarVenta = form.classList && form.classList.contains('venta-editar-form');
     if (!esCondonar && !esQuitar && !esEditarPago && !esEditarVenta) return;
     if (!form.closest('#client-sheet')) return;

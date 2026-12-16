@@ -439,19 +439,115 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   const quitarPagoHtml = (condonadaHoy || soloLectura) ? '' : pagosHoy.map(p =>
     (p.saldo_antes_cents != null || !p.applied) && !s.cerrado ? `<form method="post" action="/pago/${p.id}/eliminar" class="inline" onsubmit="return confirm('¿Quitar este pago? El saldo del cliente se regresa a como estaba.')">${csrfField(req)}<button class="btn small danger" type="submit">Quitar pago</button></form>` : ''
   ).join(' ');
-  // «Editar pago» (Víctor, 2026-12-08): corregir el monto y el medio
-  // (efectivo/transferencia) de un pago ya registrado SIN borrarlo ni
-  // volver a capturarlo. Va en el mismo grupo «Pago de hoy:», con un
-  // formulario que se despliega en el lugar. Se ofrece en las mismas
-  // condiciones en que se puede quitar (caja del día abierta) y solo a
-  // quien lo registró o a la cuenta maestra; los pagos capturados antes
-  // de que el registro guardara a su autor solo los edita la maestra.
-  const editarPagoHtml = (condonadaHoy || soloLectura) ? '' : pagosHoy.map(p => {
-    if (!((p.saldo_antes_cents != null || !p.applied) && !s.cerrado)) return '';
-    const puedeEditar = req.user.role === 'admin' || (p.user_id != null && p.user_id === req.user.id);
-    if (!puedeEditar) return '';
-    return `<button type="button" class="btn small abrir-editar-pago" data-editar-pago="${p.id}">✏️ Editar pago</button><form method="post" action="/pago/${p.id}/editar" class="editar-pago-form" data-cliente="${c.id}" data-editar-form="${p.id}" hidden>${csrfField(req)}<div class="ep-grid"><label>Monto<input class="campo-input ep-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(p.amount_cents / 100).toFixed(2)}"></label><label>Medio<select class="campo-input" name="metodo"><option value="efectivo"${p.metodo === 'transferencia' ? '' : ' selected'}>💵 Efectivo</option><option value="transferencia"${p.metodo === 'transferencia' ? ' selected' : ''}>🏦 Transferencia</option></select></label></div><p class="campo-ayuda">El saldo del cliente se ajusta por la diferencia, sin borrar el pago.</p><button class="btn primary" type="submit">Guardar corrección</button></form>`;
-  }).join(' ');
+  // «Editar pago»: corregir un pago ya registrado SIN borrarlo ni
+  // volver a capturarlo. Desde el 2026-12-16 (Víctor, igual que en
+  // Crecimiento Futuro) ya no existe el formulario aparte (monto +
+  // medio) que se desplegaba en el lugar: el botón abre UNA SOLA
+  // pantalla con el MISMO menú de «Registrar pago» (la vista
+  // sheet-view-editarpago de abajo, precargada con ese pago) y lo que
+  // se capture ahí REEMPLAZA el pago — el servidor ajusta el saldo por
+  // la diferencia (POST /pago/:id/editar) — en vez de sumarse como
+  // pasaba cuando, tras corregir en el formulario, se capturaba otro
+  // monto en el menú normal de pago (eso creaba un pago nuevo). El
+  // botón va en el mismo grupo «Pago de hoy:» y se ofrece en las
+  // mismas condiciones en que se puede quitar (caja del día abierta)
+  // y solo a quien lo registró o a la cuenta maestra; los pagos
+  // capturados antes de que el registro guardara a su autor solo los
+  // edita la maestra.
+  const pagosEditables = (condonadaHoy || soloLectura) ? [] : pagosHoy.filter(p => {
+    if (!((p.saldo_antes_cents != null || !p.applied) && !s.cerrado)) return false;
+    return req.user.role === 'admin' || (p.user_id != null && p.user_id === req.user.id);
+  });
+  const editarPagoHtml = pagosEditables.map(p =>
+    `<button type="button" class="btn small abrir-editar-pago" data-editar-pago="${p.id}">✏️ Editar pago</button>`
+  ).join(' ');
+  // La pantalla de edición de cada pago editable: el mismo menú de
+  // «Registrar pago» (resumen, tipo de pago, pago total, adelantar
+  // cuotas, valor, fecha, descripción) con los datos de ese pago. El
+  // formulario NO lleva la clase pay-form a propósito: su envío va a
+  // la ruta de edición (reemplaza) y jamás a la cola sin conexión de
+  // pagos nuevos (que sumaría el monto como un pago más). Su «saldo»
+  // para el stepper es el saldo de ANTES del pago (el actual más este
+  // pago): es el tope que la ruta acepta, así «Pago total» y las
+  // cuotas calculan sobre la deuda completa que este pago corrige.
+  const editarPagoViewsHtml = pagosEditables.map(p => {
+    const saldoBase = p.saldo_antes_cents != null ? p.saldo_antes_cents : c.saldo_cents + p.amount_cents;
+    const nCuotasIni = c.cuota_cents ? Math.max(1, Math.round(p.amount_cents / c.cuota_cents)) : 1;
+    return `<div class="sheet-view sheet-view-editarpago" data-editar-vista="${p.id}" hidden>
+        <form method="post" action="/pago/${p.id}/editar" class="editarpago-form sheet-pay" data-cliente="${c.id}" data-editar-form="${p.id}" data-cuota-cents="${c.cuota_cents}" data-saldo-cents="${saldoBase}" data-n-cuotas="${nCuotasIni}">
+          ${csrfField(req)}
+          <div class="pago-resumen">
+            <div><span>Cuotas</span><b>${progresoTxt}/8</b></div>
+            <div><span>Cuota</span><b>${fmtMoney(c.cuota_cents)}</b></div>
+            <div><span>Saldo</span><b>${fmtMoney(c.saldo_cents)}</b></div>
+            <div><span>Progreso</span><b>${pctProgreso}%</b></div>
+            <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">💳</div>
+            <div class="campo-main">
+              <div class="campo-label">Tipo de pago *</div>
+              <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
+                <label><input type="radio" name="metodo" value="efectivo"${p.metodo === 'transferencia' ? '' : ' checked'}> 💵 Efectivo</label>
+                <label><input type="radio" name="metodo" value="transferencia"${p.metodo === 'transferencia' ? ' checked' : ''}> 🏦 Transferencia</label>
+              </div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">✔️</div>
+            <div class="campo-main campo-row">
+              <div><div class="campo-titulo">Pago total de la deuda</div>
+              <div class="campo-ayuda">Carga el saldo completo en el valor. Al guardar, la deuda queda en 0.</div></div>
+              <label class="switch"><input type="checkbox" class="pago-total-toggle"><span></span></label>
+            </div>
+          </div>
+          <div class="campo-card adelantar">
+            <div class="campo-ico">🧾</div>
+            <div class="campo-main">
+              <div class="campo-titulo">Adelantar cuotas</div>
+              <div class="campo-ayuda">Sube o baja cuántas cuotas cargar en el valor. También puedes escribir el monto a mano.</div>
+              <div class="stepper">
+                <button type="button" class="step-btn" data-step="-1" aria-label="Quitar una cuota">−</button>
+                <div class="step-centro"><div class="step-n" data-step-n>${nCuotasIni}</div><div class="step-u">${nCuotasIni === 1 ? 'CUOTA' : 'CUOTAS'}</div></div>
+                <button type="button" class="step-btn mas" data-step="1" aria-label="Agregar una cuota">+</button>
+              </div>
+              <div class="step-total" data-step-total></div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">💵</div>
+            <div class="campo-main">
+              <div class="campo-label">Valor *</div>
+              <input class="campo-input pago-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(p.amount_cents / 100).toFixed(2)}">
+              <div class="campo-ayuda">Este valor <b>reemplaza</b> este pago (${fmtMoney(p.amount_cents)}): el saldo se ajusta por la diferencia, sin borrar el pago y sin sumar otro.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📅</div>
+            <div class="campo-main">
+              <div class="campo-label">Fecha del pago</div>
+              <div class="campo-valor">${fmtFechaLarga(day)}</div>
+              <div class="campo-ayuda">La corrección se aplica a este pago; conserva su hora y su autor.</div>
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📝</div>
+            <div class="campo-main">
+              <div class="campo-label">Descripción</div>
+              <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Descripción del pago (opcional)" autocomplete="off" value="${esc(p.descripcion || '')}">
+            </div>
+          </div>
+          <div class="campo-card">
+            <div class="campo-ico">📍</div>
+            <div class="campo-main">
+              <div class="campo-label">Ubicación GPS</div>
+              <div class="campo-valor">Se conserva la ubicación con la que se registró el pago.</div>
+            </div>
+          </div>
+          <button class="btn primary big pago-guardar" type="submit">Guardar pago</button>
+        </form>
+        </div>`;
+  }).join('');
   const pagoHoyGrupoHtml = (quitarPagoHtml || editarPagoHtml) ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${editarPagoHtml} ${quitarPagoHtml}</div>` : '';
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
@@ -688,7 +784,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         ${pagoHoyGrupoHtml}
         ${adelantoSheetHtml}
         ${condSheetHtml}
-        ${req.user.role === 'admin' ? `<button type="button" class="sheet-opt-btn abrir-editar-venta">✏️ Editar venta</button>` : `<a class="sheet-opt" href="/cliente/${c.id}/editar">✏️ Editar</a>`}
+        ${req.user.role === 'admin' ? `<button type="button" class="sheet-opt-btn abrir-editar-venta">✏️ Editar venta</button>` : ''}
         ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
         <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
@@ -744,6 +840,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
         </form>
         </div>` : ''}
         ${editarVentaHtml}
+        ${editarPagoViewsHtml}
       </div>
     </div>`;
 }
@@ -2164,7 +2261,11 @@ app.post('/pago/:id/eliminar', auth.requireLogin, (req, res) => {
 // más el monto del pago; y solo lo edita quien lo registró o la cuenta
 // maestra (los pagos sin autor asentado, solo la maestra). Queda en
 // bitácora como «Editó un pago», con el monto anterior y el nuevo. En
-// Red Valor se edita el registro individual del pago.
+// Red Valor se edita el registro individual del pago. Desde el
+// 2026-12-16 la pantalla que llega aquí es el MISMO menú de
+// «Registrar pago» (sin la clase pay-form, para que jamás entre a la
+// cola sin conexión de pagos nuevos): trae monto, metodo y
+// descripcion, y lo capturado REEMPLAZA este pago.
 app.post('/pago/:id/editar', auth.requireLogin, (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(Number(req.params.id));
   if (!p) return res.status(404).send('Pago no encontrado');
@@ -2180,12 +2281,27 @@ app.post('/pago/:id/editar', auth.requireLogin, (req, res) => {
   const nuevoTotal = parsePesosToCents(req.body.monto);
   if (!nuevoTotal || nuevoTotal <= 0) return fail('Escribe el monto del pago (debe ser mayor a $0).');
   const nuevoMetodo = req.body.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
+  // La descripción también se puede corregir desde el mismo menú
+  // (desde el 2026-12-16 la pantalla de edición es el menú normal de
+  // pago); si el campo no llega (formulario anterior), se conserva la
+  // del pago. Vacía a propósito la deja en NULL, como al registrar.
+  const traeDesc = typeof req.body.descripcion === 'string';
+  const nuevaDesc = traeDesc ? (req.body.descripcion.trim().slice(0, 200) || null) : null;
+  const actualizarPago = () => {
+    if (traeDesc) {
+      db.prepare('UPDATE payments SET amount_cents = ?, metodo = ?, descripcion = ? WHERE id = ?')
+        .run(nuevoTotal, nuevoMetodo, nuevaDesc, p.id);
+    } else {
+      db.prepare('UPDATE payments SET amount_cents = ?, metodo = ? WHERE id = ?')
+        .run(nuevoTotal, nuevoMetodo, p.id);
+    }
+  };
   if (p.saldo_antes_cents == null) {
     // Pago del historial (su saldo nunca se aplicó desde la app): si ya
     // se aplicó al cerrar su día no se puede tocar; si sigue pendiente,
     // se corrige el renglón sin mover el saldo, igual que al quitarlo.
     if (p.applied) return fail('Ese pago ya se aplicó al cerrar el día; no se puede editar.');
-    db.prepare('UPDATE payments SET amount_cents = ?, metodo = ? WHERE id = ?').run(nuevoTotal, nuevoMetodo, p.id);
+    actualizarPago();
     logActividad(req.user, 'Editó un pago', `${cli.name}: ${fmtMoney(p.amount_cents)} → ${fmtMoney(nuevoTotal)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
     if (wantsJson) return respuestaTarjeta(req, res, p.client_id, p.portfolio_id, stats.diaDeTrabajo(p.portfolio_id) || p.day_key, `Pago editado: ${cli.name} ahora es de ${fmtMoney(nuevoTotal)}.`);
     return res.redirect(back(`/cartera/${p.portfolio_id}`, { msg: 'Pago editado.' }));
@@ -2211,8 +2327,7 @@ app.post('/pago/:id/editar', auth.requireLogin, (req, res) => {
     else if (terminoDay === p.day_key && terminoMotivo !== 'condonacion') { terminoDay = null; terminoMotivo = null; }
     db.prepare('UPDATE clients SET saldo_cents = ?, cuotas_restantes = ?, termino_day_key = ?, termino_motivo = ? WHERE id = ?')
       .run(nuevoSaldo, nuevasCuotas, terminoDay, terminoMotivo, cli.id);
-    db.prepare('UPDATE payments SET amount_cents = ?, metodo = ? WHERE id = ?')
-      .run(nuevoTotal, nuevoMetodo, p.id);
+    actualizarPago();
   });
   logActividad(req.user, 'Editó un pago', `${cli.name}: ${fmtMoney(p.amount_cents)} → ${fmtMoney(nuevoTotal)}`, { portfolioId: p.portfolio_id, clientId: p.client_id, lat: p.lat, lng: p.lng });
   if (wantsJson) return respuestaTarjeta(req, res, p.client_id, p.portfolio_id, day, `Pago editado: ${cli.name} ahora es de ${fmtMoney(nuevoTotal)} y su saldo quedó en ${fmtMoney(nuevoSaldo)}.`);

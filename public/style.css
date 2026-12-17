@@ -1039,3 +1039,10 @@ body.con-lista-viva { overscroll-behavior-y: none; }
 .rc-semana-tit .rc-chip { vertical-align: 2px; }
 #rc-semanal .tabla { margin-bottom: 6px; }
 #rc-semanal .tabla tr.total td { font-weight: 700; }
+
+/* Apartado «Terminados»: créditos cerrados de cada persona (2026-12-17) */
+.term-creditos { margin-top: 4px; }
+.term-cred { display: block; padding: 6px 0 2px; text-decoration: none; }
+.term-cred + .term-cred { border-top: 1px solid rgba(13,43,82,.08); }
+.term-cred-main { display: block; font-weight: 600; color: var(--navy, #0d2b52); font-size: .92rem; }
+.term-cred-det { display: block; color: #6b7280; font-size: .82rem; margin-top: 1px; }

@@ -1114,3 +1114,6 @@ input, select, textarea { border-radius: 12px; border-color: #d7e1ee; }
 .topnav .tdato { background: #eef2f8; border: 1px solid #dfe8f2; color: #5b6b82; border-radius: 12px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .topnav .tdato b { color: #0d2b52; font-size: 15px; }
 .topnav .td-nom { font-weight: 800; color: #0d2b52; margin-right: 2px; }
+
+a.tdato { text-decoration: none; cursor: pointer; }
+a.tdato:active { transform: scale(.97); }

@@ -175,12 +175,12 @@ function layout(req, title, body, extra = '') {
         moraSaldo += st.moraSaldoCents; saldoTotal += st.saldoPorRecaudar; clientes += st.conteos.activos;
       }
       const pct = saldoTotal > 0 ? (moraSaldo / saldoTotal * 100) : 0;
-      topnavHtml = `<span class="tdato">Mora <b>${pct.toFixed(1)}%</b></span><span class="tdato">Clientes <b>${clientes}</b></span>`;
+      topnavHtml = `<a class="tdato" href="/resumen-carteras">Mora <b>${pct.toFixed(1)}%</b></a><a class="tdato" href="/resumen-carteras">Clientes <b>${clientes}</b></a>`;
     } else {
       topnavHtml = ps.map(x => {
         const st = stats.statsCartera(x, hoy);
-        if (ps.length > 1) return `<span class="tdato"><span class="td-nom">${esc(x.name)}</span> Mora <b>${st.pctMora.toFixed(1)}%</b> · Clientes <b>${st.conteos.activos}</b></span>`;
-        return `<span class="tdato">Mora <b>${st.pctMora.toFixed(1)}%</b></span><span class="tdato">Clientes <b>${st.conteos.activos}</b></span>`;
+        const nom = ps.length > 1 ? `<span class="td-nom">${esc(x.name)}</span> ` : '';
+        return `<a class="tdato" href="/cartera/${x.id}/mora">${nom}Mora <b>${st.pctMora.toFixed(1)}%</b></a><a class="tdato" href="/cartera/${x.id}/semana">${nom}Clientes <b>${st.conteos.activos}</b></a>`;
       }).join('');
     }
   }

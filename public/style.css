@@ -1101,3 +1101,11 @@ input, select, textarea { border-radius: 12px; border-color: #d7e1ee; }
 .rc-banda { border-radius: 14px; }
 .sec-pie { background: #f7fafd; border-color: #e3eaf3; }
 .mov-form-head { border-radius: 0; }
+
+/* Ícono de WhatsApp en la tarjeta del cliente (Víctor, 2026-12-21):
+   círculo verde claro con el ícono en verde WhatsApp, arriba a la
+   derecha junto al avatar; solo aparece si el cliente tiene número
+   registrado y abre el chat con el mensaje de su cuota ya escrito. */
+.cc-wa { width: 34px; height: 34px; border-radius: 50%; background: #e2f5e9; color: #1da851; display: flex; align-items: center; justify-content: center; flex-shrink: 0; text-decoration: none; box-shadow: 0 1px 3px rgba(13, 43, 82, .08); }
+.cc-wa svg { width: 19px; height: 19px; fill: currentColor; display: block; }
+.cc-wa:active { transform: scale(.93); background: #cdeed9; }

@@ -2784,6 +2784,54 @@ function diaCerradoDb(portfolioId, dayKey) {
   return !!db.prepare('SELECT 1 AS ok FROM day_closes WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, dayKey);
 }
 
+// Selector «Cambiar de cartera» del apartado de Movimientos (Víctor,
+// 2026-12-20): quien puede ver más de una cartera (la maestra, o un
+// asesor con dos rutas como Junior) salta a los Movimientos de otra
+// cartera sin salirse a buscarla. Es el mismo selector de Ventas, con
+// los enlaces apuntando a Movimientos; con una sola cartera accesible
+// no se muestra. En Crecimiento Futuro ya existía desde el 2026-12-17.
+function selectorMovimientosHtml(req, portfolio) {
+  const accesibles = auth.accessiblePortfolios(req.user);
+  if (accesibles.length < 2) return '';
+  const items = accesibles.map(p => p.id === portfolio.id
+    ? `<span class=\"cartera-switch-item actual\"><span class=\"cs-check\">✓</span>${esc(p.name)}</span>`
+    : `<a class=\"cartera-switch-item\" href=\"/cartera/${p.id}/movimientos\"><span class=\"cs-check\"></span>${esc(p.name)}</a>`).join('');
+  return `
+    <div class="cartera-switch der" id="cartera-switch">
+      <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
+      <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
+        ${items}
+      </div>
+    </div>
+    <script>
+    // Igual que en Ventas: el enlace vive en la propia página y no en
+    // app.js (las páginas se sirven red-primero, siempre frescas, pero
+    // app.js viaja en la caché del service worker y puede llegar viejo
+    // junto con el HTML nuevo). Se enlaza ANTES que app.js y usa
+    // stopImmediatePropagation para que el estado cambie una sola vez
+    // por toque aunque otra versión también enlace el botón.
+    (function () {
+      var btn = document.getElementById('cartera-switch-btn');
+      var lista = document.getElementById('cartera-switch-lista');
+      var wrap = document.getElementById('cartera-switch');
+      if (!btn || !lista) return;
+      function poner(abrir) {
+        lista.hidden = !abrir;
+        btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        if (wrap) wrap.classList.toggle('abierto', abrir);
+      }
+      btn.addEventListener('click', function (e) {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+        poner(lista.hidden);
+      });
+      lista.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.addEventListener('click', function () { poner(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') poner(false); });
+    })();
+    </script>`;
+}
+
 app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
@@ -2851,6 +2899,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
   const filasPagos = itemsPagos.map(filaHtml).join('');
   res.send(layout(req, 'Movimientos', `
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
+    ${selectorMovimientosHtml(req, portfolio)}
     <div class="card mov-head">
       <div class="mov-head-top">
         <span class="mov-wallet">💼</span>

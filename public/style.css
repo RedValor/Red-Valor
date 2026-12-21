@@ -1109,3 +1109,8 @@ input, select, textarea { border-radius: 12px; border-color: #d7e1ee; }
 .cc-wa { width: 34px; height: 34px; border-radius: 50%; background: #e2f5e9; color: #1da851; display: flex; align-items: center; justify-content: center; flex-shrink: 0; text-decoration: none; box-shadow: 0 1px 3px rgba(13, 43, 82, .08); }
 .cc-wa svg { width: 19px; height: 19px; fill: currentColor; display: block; }
 .cc-wa:active { transform: scale(.93); background: #cdeed9; }
+
+/* Barra de datos del asesor (2026-12-21): mora y clientes en la barra */
+.topnav .tdato { background: #eef2f8; border: 1px solid #dfe8f2; color: #5b6b82; border-radius: 12px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.topnav .tdato b { color: #0d2b52; font-size: 15px; }
+.topnav .td-nom { font-weight: 800; color: #0d2b52; margin-right: 2px; }

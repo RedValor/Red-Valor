@@ -158,14 +158,36 @@ function drawerHtml(req) {
 
 function layout(req, title, body, extra = '') {
   const user = req.user;
+  // Barra de datos del asesor (Víctor, 2026-12-21): en el lugar de las
+  // opciones de arriba, el asesor ve su mora y su número de clientes.
+  // La cuenta maestra conserva sus píldoras. Carteras y Mi contraseña
+  // siguen en el menú lateral.
+  let topnavHtml = '';
+  if (user) {
+    const ps = db.prepare('SELECT * FROM portfolios ORDER BY id').all().filter(x => auth.canAccessPortfolio(user, x.id));
+    const hoy = todayKey();
+    if (user.role === 'admin') {
+      // La maestra ve la barra igual que los asesores, con el total de
+      // todas las carteras (Víctor, 2026-12-21).
+      let moraSaldo = 0, saldoTotal = 0, clientes = 0;
+      for (const x of ps) {
+        const st = stats.statsCartera(x, hoy);
+        moraSaldo += st.moraSaldoCents; saldoTotal += st.saldoPorRecaudar; clientes += st.conteos.activos;
+      }
+      const pct = saldoTotal > 0 ? (moraSaldo / saldoTotal * 100) : 0;
+      topnavHtml = `<span class="tdato">Mora <b>${pct.toFixed(1)}%</b></span><span class="tdato">Clientes <b>${clientes}</b></span>`;
+    } else {
+      topnavHtml = ps.map(x => {
+        const st = stats.statsCartera(x, hoy);
+        if (ps.length > 1) return `<span class="tdato"><span class="td-nom">${esc(x.name)}</span> Mora <b>${st.pctMora.toFixed(1)}%</b> · Clientes <b>${st.conteos.activos}</b></span>`;
+        return `<span class="tdato">Mora <b>${st.pctMora.toFixed(1)}%</b></span><span class="tdato">Clientes <b>${st.conteos.activos}</b></span>`;
+      }).join('');
+    }
+  }
   const nav = user ? `
     <header class="topbar">
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-horizontal-sin-fondo.png" alt="Red Valor" class="brand-logo-h"></button>
-      <nav class="topnav">
-        <a class="nav-pill" href="/carteras">🗂️ Carteras</a>
-        ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
-        <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
-      </nav>
+      <nav class="topnav">${topnavHtml}</nav>
     </header>
     ${drawerHtml(req)}` : '';
   const msg = req.query.msg ? `<div class="flash ok">${esc(req.query.msg)}</div>` : '';

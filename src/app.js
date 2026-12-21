@@ -167,15 +167,23 @@ function layout(req, title, body, extra = '') {
     const ps = db.prepare('SELECT * FROM portfolios ORDER BY id').all().filter(x => auth.canAccessPortfolio(user, x.id));
     const hoy = todayKey();
     if (user.role === 'admin') {
-      // La maestra ve la barra igual que los asesores, con el total de
-      // todas las carteras (Víctor, 2026-12-21).
-      let moraSaldo = 0, saldoTotal = 0, clientes = 0;
-      for (const x of ps) {
-        const st = stats.statsCartera(x, hoy);
-        moraSaldo += st.moraSaldoCents; saldoTotal += st.saldoPorRecaudar; clientes += st.conteos.activos;
+      // La maestra ve la barra igual que los asesores: dentro de una
+      // cartera, los datos de ESA cartera; fuera, el total global
+      // (Víctor, 2026-12-21).
+      const mCartera = /^\/cartera\/(\d+)(\/|$)/.exec(req.path || '');
+      const pVista = mCartera ? ps.find(x => x.id === Number(mCartera[1])) : null;
+      if (pVista) {
+        const st = stats.statsCartera(pVista, stats.diaDeTrabajo(pVista.id) || hoy);
+        topnavHtml = `<a class="tdato mora" href="/cartera/${pVista.id}/mora">Mora <b>${st.pctMora.toFixed(1)}%</b></a><a class="tdato" href="/cartera/${pVista.id}/semana">Clientes <b>${st.conteos.activos}</b></a>`;
+      } else {
+        let moraSaldo = 0, saldoTotal = 0, clientes = 0;
+        for (const x of ps) {
+          const st = stats.statsCartera(x, hoy);
+          moraSaldo += st.moraSaldoCents; saldoTotal += st.saldoPorRecaudar; clientes += st.conteos.activos;
+        }
+        const pct = saldoTotal > 0 ? (moraSaldo / saldoTotal * 100) : 0;
+        topnavHtml = `<a class="tdato mora" href="/resumen-carteras">Mora <b>${pct.toFixed(1)}%</b></a><a class="tdato" href="/resumen-carteras">Clientes <b>${clientes}</b></a>`;
       }
-      const pct = saldoTotal > 0 ? (moraSaldo / saldoTotal * 100) : 0;
-      topnavHtml = `<a class="tdato mora" href="/resumen-carteras">Mora <b>${pct.toFixed(1)}%</b></a><a class="tdato" href="/resumen-carteras">Clientes <b>${clientes}</b></a>`;
     } else {
       topnavHtml = ps.map(x => {
         const st = stats.statsCartera(x, hoy);

@@ -174,7 +174,7 @@ function layout(req, title, body, extra = '') {
       const pVista = mCartera ? ps.find(x => x.id === Number(mCartera[1])) : null;
       if (pVista) {
         const st = stats.statsCartera(pVista, stats.diaDeTrabajo(pVista.id) || hoy);
-        topnavHtml = `<a class="tdato mora" href="/cartera/${pVista.id}/mora">Mora <b>${st.pctMora.toFixed(1)}%</b></a><a class="tdato" href="/cartera/${pVista.id}/semana">Clientes <b>${st.conteos.activos}</b></a>`;
+        topnavHtml = `<a class="tdato mora" href="/cartera/${pVista.id}/mora">Mora <b>${st.pctMoraSaldo.toFixed(1)}%</b></a><a class="tdato" href="/cartera/${pVista.id}/semana">Clientes <b>${st.conteos.activos}</b></a>`;
       } else {
         let moraSaldo = 0, saldoTotal = 0, clientes = 0;
         for (const x of ps) {
@@ -188,7 +188,7 @@ function layout(req, title, body, extra = '') {
       topnavHtml = ps.map(x => {
         const st = stats.statsCartera(x, hoy);
         const nom = ps.length > 1 ? `<span class="td-nom">${esc(x.name)}</span> ` : '';
-        return `<a class="tdato mora" href="/cartera/${x.id}/mora">${nom}Mora <b>${st.pctMora.toFixed(1)}%</b></a><a class="tdato" href="/cartera/${x.id}/semana">${nom}Clientes <b>${st.conteos.activos}</b></a>`;
+        return `<a class="tdato mora" href="/cartera/${x.id}/mora">${nom}Mora <b>${st.pctMoraSaldo.toFixed(1)}%</b></a><a class="tdato" href="/cartera/${x.id}/semana">${nom}Clientes <b>${st.conteos.activos}</b></a>`;
       }).join('');
     }
   }

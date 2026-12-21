@@ -136,6 +136,7 @@ function drawerHtml(req) {
     ${seccion}
     <nav class="drawer-nav">
       <a href="/carteras">Carteras</a>
+      <a href="/buscar">🔍 Buscar cliente</a>
       ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
       <a href="/cartera/${d.portfolio.id}">🛒 Ventas</a>
       <a href="/cartera/${d.portfolio.id}/directorio">👤 Clientes</a>
@@ -163,6 +164,7 @@ function layout(req, title, body, extra = '') {
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo.jpg" alt="RV" class="brand-logo"><span>Red Valor</span></button>
       <nav class="topnav">
         <a class="nav-pill" href="/carteras">🗂️ Carteras</a>
+        <a class="nav-pill" href="/buscar">🔍 Buscar cliente</a>
         ${user.role === 'admin' ? '<a class="nav-pill" href="/resumen-carteras">🧾 Resumen de carteras</a><a class="nav-pill" href="/admin">⚙️ Administración</a><a class="nav-pill" href="/bitacora">📋 Bitácora</a>' : ''}
         <a class="nav-pill" href="/cambiar-clave">🔑 Mi contraseña</a>
       </nav>
@@ -1044,6 +1046,35 @@ app.get('/', auth.requireLogin, (req, res) => {
   res.redirect(`/cartera/${(ultima || portfolios[0]).id}`);
 });
 
+// Buscador global de clientes (Víctor, 2026-12-20): busca por nombre en
+// TODAS las carteras a las que el usuario tiene acceso, sin tener que
+// entrar apartado por apartado a encontrarlo. Cada resultado lleva al
+// estado de cuenta del cliente.
+app.get('/buscar', auth.requireLogin, (req, res) => {
+  const q = String(req.query.q || '').trim().replace(/[%_]/g, '');
+  const ids = new Set(auth.accessiblePortfolios(req.user).map(p => p.id));
+  let resultados = [];
+  if (q.length >= 2) {
+    resultados = db.prepare(`SELECT c.*, p.name AS cartera_nombre FROM clients c JOIN portfolios p ON p.id = c.portfolio_id
+      WHERE c.name LIKE ? ORDER BY c.name LIMIT 80`).all(`%${q}%`)
+      .filter(c => ids.has(c.portfolio_id));
+  }
+  const filas = resultados.map(c => {
+    const terminado = !!c.termino_day_key || c.saldo_cents <= 0;
+    return `<div class="card"><div class="drow"><span><b>${esc(c.name)}</b><br><small class="muted">${esc(c.cartera_nombre)} · ${terminado ? '✅ Crédito terminado' : `Saldo ${fmtMoney(c.saldo_cents)} · Cuota ${fmtMoney(c.cuota_cents)}`}</small></span><a class="btn small" href="/cliente/${c.id}/estado">Ver estado</a></div></div>`;
+  }).join('');
+  res.send(layout(req, 'Buscar cliente', `
+    <h1>🔍 Buscar cliente</h1>
+    <form method="get" action="/buscar" class="card">
+      <label>Nombre del cliente<input name="q" value="${esc(q)}" placeholder="Escribe el nombre…" autofocus></label>
+      <button class="btn primary" type="submit">Buscar en todas las carteras</button>
+    </form>
+    ${q.length >= 2
+      ? (resultados.length ? `<p class="muted">${resultados.length} resultado(s):</p>${filas}` : '<p class="muted">Ningún cliente coincide con ese nombre en tus carteras.</p>')
+      : '<p class="muted">Escribe al menos 2 letras del nombre. La búsqueda revisa todas las carteras, no solo la que tengas abierta.</p>'}
+  `));
+});
+
 app.get('/carteras', auth.requireLogin, (req, res) => {
   stats.ensureWeeklySnapshots();
   const day = todayKey();
@@ -1074,6 +1105,7 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
   res.send(layout(req, 'Carteras', `
     <h1>Carteras</h1>
     <p class="muted">${esc(fmtFechaLarga(day))}</p>
+    <form method="get" action="/buscar" class="card"><label>🔍 Buscar un cliente en cualquier cartera<input name="q" placeholder="Nombre del cliente…"></label><button class="btn" type="submit">Buscar</button></form>
     <div class="grid">${cards || '<p>No tienes carteras asignadas.</p>'}</div>
     ${req.user.role === 'admin' ? '<p><a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
   `));
@@ -1300,9 +1332,11 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <button class="btn primary big" type="button" id="crear-guardar-2">Guardar y seleccionar</button>
       </form>
     </div>`;
-  // Los terminados de hoy que van en la lista principal (condonados y
-  // liquidados, mientras la caja está abierta) no se repiten aquí.
-  const terminadosHtml = terminadosHtmlDe(s, idsTerminadosVisibles);
+  // Los clientes que ya terminaron ya NO se listan al final de Ventas
+  // (Víctor, 2026-12-20, igual que en Crecimiento Futuro): viven en el
+  // apartado «✅ Terminados» de las opciones de la cartera. Los que
+  // terminan hoy siguen en la lista principal mientras la caja está
+  // abierta, como siempre.
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/carteras">← Carteras</a></p>
@@ -1378,7 +1412,6 @@ ${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <
     ${listaClientes.map(c => clienteCardHtml(req, c, s, soloLectura)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
-    <div id="terminados-wrap">${terminadosHtml}</div>
     <div class="sheet-overlay" id="sheet-overlay" hidden></div>
     <div class="sheet" id="client-sheet" hidden>
       <div class="sheet-head">
@@ -1425,7 +1458,9 @@ app.get('/cartera/:id/estado', auth.requireLogin, (req, res) => {
     cajaAbierta: !!v.caja,
     totalClientes: v.listaClientes.length,
     cardsHtml: v.listaClientes.map(c => clienteCardHtml(req, c, s, v.soloLectura)).join('') || '<p class="muted">Sin clientes.</p>',
-    terminadosHtml: terminadosHtmlDe(s, v.idsTerminadosVisibles),
+    // Ventas ya no trae el bloque de terminados al final (Víctor,
+    // 2026-12-20): el campo viaja vacío para las versiones en caché.
+    terminadosHtml: '',
     // Mismos totales que la respuesta en vivo del registro de pago: la
     // tira de efectivo/transferencia, las bandas «DINERO DEL DÍA» del
     // menú lateral y la barra de avance se repintan con actualizarTotales.
@@ -3037,7 +3072,9 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <div class="drow"><span>Adelantos (ya pagados antes)</span><b>−${fmtMoney(s.adelantosCents)}</b></div>
       ${s.sinRegistrarCents ? `<div class="drow"><span>Falta por registrar</span><b>−${fmtMoney(s.sinRegistrarCents)}</b></div>` : ''}
       <div class="sec-saldo"><span>Se cobró</span><b>${fmtMoney(s.recaudado)}</b></div>
-      <p class="sec-nota">Lo que se esperaba cobrar hoy, lo que no entró y lo que sí se cobró.</p>
+      <div class="drow"><span>— de capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div>
+      <div class="drow"><span>— de interés</span><b>${fmtMoney(s.interesCobrado)}</b></div>
+      <p class="sec-nota">Lo que se esperaba cobrar hoy, lo que no entró y lo que sí se cobró, con su reparto en capital e interés.</p>
     </div>
     ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
       total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',
@@ -4218,6 +4255,38 @@ app.get('/mora-semana', auth.requireAdmin, (req, res) => {
   `));
 });
 
+// Apartado «Cortes de días anteriores» del panel (Víctor, 2026-12-20):
+// por cartera, los días que tuvieron caja con lo cobrado y su reparto
+// en capital e interés, pagos, no pagos y desembolsado. El día enlaza a
+// su página de corte, donde va el detalle completo (cada pago con su
+// cuota, los no pagos, las condonaciones, etc.).
+function cortesAnterioresHtml(portfolios) {
+  const bloques = portfolios.map(p => {
+    const cortes = stats.cortesAnteriores(p.id);
+    if (!cortes.length) return '';
+    const filas = cortes.map(c => `<tr>
+      <td><a href="/cartera/${p.id}/corte?day=${c.day}">${esc(fmtFechaCorta(c.day))}</a>${c.abierta ? ' <span class="rc-chip abierta">abierta</span>' : ''}</td>
+      <td class="num">${fmtMoney(c.cobrado)}</td>
+      <td class="num">${fmtMoney(c.capital)}</td>
+      <td class="num">${fmtMoney(c.interes)}</td>
+      <td class="num">${c.nPagos}</td>
+      <td class="num">${c.nNoPagos}</td>
+      <td class="num">${fmtMoney(c.desembolsado)}</td>
+    </tr>`).join('');
+    return `<h3 class="rc-semana-tit">${esc(p.name)}</h3>
+    <table class="tabla">
+      <tr><th>Día</th><th class="num">Se cobró</th><th class="num">Capital</th><th class="num">Interés</th><th class="num">Pagos</th><th class="num">No pagos</th><th class="num">Desembolsado</th></tr>
+      ${filas}
+    </table>`;
+  }).join('');
+  if (!bloques) return '';
+  return `<div class="card" id="rc-cortes">
+    <h2>🗂️ Cortes de días anteriores</h2>
+    <p class="muted">Los días que tuvieron caja en cada cartera, con lo cobrado y su reparto en capital e interés. Toca un día para ver su corte completo: los pagos, los no pagos y todo el detalle.</p>
+    ${bloques}
+  </div>`;
+}
+
 app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
   const tarjetas = portfolios.map(p => {
@@ -4250,7 +4319,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     <div class="grid stats-grid" id="rc-totales">
       <div class="card stat"><span>Saldo por recaudar (todas)</span><b>${fmtMoney(global.saldoPorRecaudar)}</b><small>Capital ${fmtMoney(global.capitalPorRecaudar)} · Interés ${fmtMoney(global.interesPorRecaudar)}</small></div>
       <div class="card stat"><span>Esperado (todas)</span><b>${fmtMoney(global.esperado)}</b><small>del día de trabajo de cada cartera</small></div>
-      <div class="card stat"><span>Recaudo del día (todas)</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small></div>
+      <div class="card stat"><span>Recaudo del día (todas)</span><b>${fmtMoney(global.recaudado)}</b><small>${global.pctCobrado.toFixed(1)}% de lo esperado</small><small>Capital ${fmtMoney(global.capitalCobrado)} · Interés ${fmtMoney(global.interesCobrado)}</small></div>
       <div class="card stat"><span>Mora del día (todas)</span><b>${fmtMoney(global.moraCents)}</b><small>${global.pctMora.toFixed(1)}% · ${global.conteos.noDieronPago} no dieron pago</small></div>
     </div>`;
   const comoSeCalcula = `
@@ -4271,6 +4340,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     <p><a class="btn" href="/mora-semana">📈 Mora de la semana</a></p>
     ${totalesHtml}
     ${tarjetas}
+    ${cortesAnterioresHtml(portfolios)}
     ${flujoSemanalHtml(portfolios)}
     ${comoSeCalcula}
   `));
@@ -4294,6 +4364,8 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
   const bandasTotales = `
       <div class="rc-dinero">
         <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudo del día</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband det"><span class="dband-ico">🏛️</span><span class="dband-txt">Del recaudo: capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div>
+        <div class="dband det"><span class="dband-ico">📈</span><span class="dband-txt">Del recaudo: interés</span><b>${fmtMoney(s.interesCobrado)}</b></div>
         <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
         <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
         <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado</span><b>${fmtMoney(s.desembolsado)}</b></div>

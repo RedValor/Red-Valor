@@ -208,6 +208,12 @@ function statsCartera(portfolio, dayKey) {
   // por transferencia (los pagos sin dato se cuentan como efectivo).
   const recaudadoTransferencia = pagos.filter(p => p.metodo === 'transferencia').reduce((s, p) => s + p.amount_cents, 0);
   const recaudadoEfectivo = recaudado - recaudadoTransferencia;
+  // Reparto de lo cobrado en capital e interés (Víctor, 2026-12-20): cada
+  // pago se reparte con el factor fijo del crédito (44% → 1.44), igual
+  // que el saldo por recaudar: capital = pago ÷ 1.44; el interés es el
+  // resto, para que capital + interés cierre exacto con lo recaudado.
+  const capitalCobrado = Math.round(pagos.reduce((s, p) => s + p.amount_cents / 1.44, 0));
+  const interesCobrado = recaudado - capitalCobrado;
   const desembolsado = desembolsos.reduce((s, d) => s + d.monto_cents, 0);
 
   // Adelantos (continuación): un cliente queda «Pagado con adelanto»
@@ -327,6 +333,8 @@ function statsCartera(portfolio, dayKey) {
     esperadoBruto,
     cobroExtra,
     recaudado,
+    capitalCobrado,
+    interesCobrado,
     recaudadoEfectivo,
     recaudadoTransferencia,
     desembolsado,
@@ -368,13 +376,13 @@ function resumenGeneral(dayKey) {
   const g = {
     name: 'Todas las carteras',
     saldoPorRecaudar: 0, capitalPorRecaudar: 0, interesPorRecaudar: 0,
-    seIbaARecuperar: 0, ajusteDesembolsos: 0, ajusteCondonaciones: 0, ajusteAdelantos: 0, esperado: 0, recaudado: 0,
+    seIbaARecuperar: 0, ajusteDesembolsos: 0, ajusteCondonaciones: 0, ajusteAdelantos: 0, esperado: 0, recaudado: 0, capitalCobrado: 0, interesCobrado: 0,
     desembolsado: 0, moraCents: 0, sinRegistrarCents: 0,
     recuperado: 0,
     conteos: { total: 0, activos: 0, aVisitar: 0, visitados: 0, terminados: 0, terminadosHoy: 0, pagaron: 0, noDieronPago: 0, sinRegistrar: 0, desembolsaron: 0, condonadosHoy: 0, conAdelanto: 0 },
   };
   for (const s of porCartera) {
-    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'ajusteCondonaciones', 'ajusteAdelantos', 'esperado', 'recaudado', 'desembolsado', 'moraCents', 'sinRegistrarCents', 'recuperado']) {
+    for (const k of ['saldoPorRecaudar', 'capitalPorRecaudar', 'interesPorRecaudar', 'seIbaARecuperar', 'ajusteDesembolsos', 'ajusteCondonaciones', 'ajusteAdelantos', 'esperado', 'recaudado', 'capitalCobrado', 'interesCobrado', 'desembolsado', 'moraCents', 'sinRegistrarCents', 'recuperado']) {
       g[k] += s[k];
     }
     for (const k of Object.keys(g.conteos)) g.conteos[k] += s.conteos[k];
@@ -663,12 +671,30 @@ function flujoSemanal() {
   return mostrar;
 }
 
+// Cortes de días anteriores de una cartera (Víctor, 2026-12-20): los
+// días que tuvieron caja, del más reciente al más viejo, con lo cobrado
+// y su reparto en capital e interés, cuántos pagos y no pagos hubo y lo
+// desembolsado. Alimenta el apartado «Cortes de días anteriores» del
+// Resumen de carteras; el detalle completo de cada día es su página de
+// corte (/cartera/:id/corte?day=...).
+function cortesAnteriores(portfolioId, limite = 8) {
+  const cajas = db.prepare('SELECT day_key, closed_at FROM cajas WHERE portfolio_id = ? ORDER BY day_key DESC LIMIT ?').all(portfolioId, limite);
+  return cajas.map(cj => {
+    const pagos = db.prepare('SELECT amount_cents FROM payments WHERE portfolio_id = ? AND day_key = ?').all(portfolioId, cj.day_key);
+    const cobrado = pagos.reduce((s, p) => s + p.amount_cents, 0);
+    const capital = Math.round(pagos.reduce((s, p) => s + p.amount_cents / 1.44, 0));
+    const nNoPagos = db.prepare("SELECT COUNT(*) AS n FROM no_payments WHERE portfolio_id = ? AND day_key = ? AND reason = 'sin_pago'").get(portfolioId, cj.day_key).n;
+    const desemb = db.prepare('SELECT COALESCE(SUM(monto_cents), 0) AS t FROM disbursements WHERE portfolio_id = ? AND day_key = ?').get(portfolioId, cj.day_key).t;
+    return { day: cj.day_key, abierta: !cj.closed_at, cobrado, capital, interes: cobrado - capital, nPagos: pagos.length, nNoPagos, desembolsado: desemb };
+  });
+}
+
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia,
   adelantosDelDia, diaCerrado,
   cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
-  statsCartera, resumenGeneral,
+  statsCartera, resumenGeneral, cortesAnteriores,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
   moraAlDia, moraSemana, resumenAsesor, ultimasMoras, flujoSemanal,
 };

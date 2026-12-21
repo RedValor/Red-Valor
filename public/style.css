@@ -1117,3 +1117,5 @@ input, select, textarea { border-radius: 12px; border-color: #d7e1ee; }
 
 a.tdato { text-decoration: none; cursor: pointer; }
 a.tdato:active { transform: scale(.97); }
+
+.topnav .tdato.mora b { color: #d33f2e; }

@@ -1058,3 +1058,46 @@ body.con-lista-viva { overscroll-behavior-y: none; }
 .rc-cortes-n { color: var(--muted); font-weight: 400; font-size: .85rem; }
 .rc-cortes-flecha { color: var(--muted); transition: transform .15s ease; }
 .rc-cortes-det[open ] .rc-cortes-flecha { transform: rotate(180deg); }
+
+/* ============ Tema limpio (Víctor, 2026-12-21) ============
+   Estilo tipo iOS como la solicitud nueva: fondo claro, tarjetas
+   blancas con borde suave y esquinas más redondeadas, barra superior
+   blanca con el logo horizontal sin fondo, chico, arriba a la
+   izquierda. SOLO presentación: los colores de pagos y estados NO
+   cambian (verde el pago, rojo el no pago, naranja el adelanto,
+   celeste el condonado) y las luces glow-* de las tarjetas quedan
+   exactamente como estaban (tienen más especificidad que estas
+   reglas y siguen ganando cuando un filtro está activo). */
+:root { --bg: #f4f6fa; --border: #e3eaf3; }
+body { background: var(--bg); }
+.topbar { background: #fff; color: var(--navy); box-shadow: 0 1px 0 #e3eaf3, 0 4px 14px rgba(13, 43, 82, .05); }
+.brand { color: var(--navy); }
+.brand-logo-h { height: 30px; width: auto; display: block; }
+.topnav .nav-pill { background: #eef2f8; border-color: #dfe8f2; color: var(--navy); }
+.topnav .nav-pill:active { background: #e2eaf5; }
+.topnav .nav-pill.activa { background: var(--navy); border-color: var(--navy); color: #fff; }
+.topnav .nav-pill.salir { background: #fbe9e7; border-color: #efc3c0; color: var(--bad); }
+.drawer-head { background: #fff; color: var(--navy); border-bottom: 1px solid #e3eaf3; }
+.drawer-logo-h { height: 32px; width: auto; }
+.drawer-title b { color: var(--navy); }
+.drawer-title span { color: var(--muted); opacity: 1; }
+.drawer-close { background: #eef2f8; color: var(--navy); }
+.card { border-radius: 18px; border-color: #e3eaf3; box-shadow: 0 2px 10px rgba(13, 43, 82, .05); }
+.global-card { border: 1.5px solid var(--navy); }
+.btn { border-radius: 12px; border-color: #dfe8f2; }
+input, select, textarea { border-radius: 12px; border-color: #d7e1ee; }
+.cc-search input { background: #eef2f8; border-color: transparent; box-shadow: none; }
+.fchip { border-color: #d7e1ee; color: var(--navy); }
+.client-card.cc { border-left: 1px solid #e3eaf3; border-radius: 18px; }
+.cc-avatar { border-radius: 14px; }
+.tabla th, .tabla td { border-bottom-color: #edf1f7; padding: 10px 8px; }
+.sheet { border-radius: 22px 22px 0 0; }
+.login-wrap { background: linear-gradient(180deg, #edf2f9, #f8fafc); }
+.login-logo-h { width: 205px; max-width: 72%; height: auto; margin-bottom: 6px; }
+.day-progress { border: 1px solid #dbe6f4; }
+.progress { background: #e8eef6; }
+.subform { background: #f7fafd; border-color: #e3eaf3; border-radius: 14px; }
+.venta-box { background: #f2f6fb; }
+.rc-banda { border-radius: 14px; }
+.sec-pie { background: #f7fafd; border-color: #e3eaf3; }
+.mov-form-head { border-radius: 0; }

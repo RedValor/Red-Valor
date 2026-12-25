@@ -362,8 +362,11 @@ function statsCartera(portfolio, dayKey) {
       // conciliación (para el «Pagos: X de Y» del Resumen de carteras,
       // Víctor 2026-12-25): el denominador descuenta a quienes hoy
       // desembolsaron, quedaron condonados por completo o cubiertos
-      // por adelanto, igual que el esperado en dinero.
-      pagaronClientes: conPago.size,
+      // por adelanto, igual que el esperado en dinero; el numerador
+      // cuenta solo pagos de esa misma base (en CF un pago adelantado
+      // de un día que no tocaba entra en el recaudo, no en este conteo,
+      // para que nunca salga más de cuántos).
+      pagaronClientes: [...conPago].filter(id => idsActivosInicio.has(id)).length,
       esperados: activosInicio.length
         - activosInicio.filter(c => conDesembolso.has(c.id)).length
         - condonadosTotalHoy.filter(c => idsActivosInicio.has(c.id) && !idsConPagoAjuste.has(c.id) && !idsConDesembolsoAjuste.has(c.id)).length

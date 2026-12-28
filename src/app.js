@@ -289,7 +289,7 @@ function layout(req, title, body, extra = '') {
   const nav = user ? `
     <input type="hidden" id="csrf-global" value="${csrfToken(req)}">
     <header class="topbar">
-      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-rv-nuevo-azul.png" alt="Red Valor" class="brand-logo-h"></button>
+      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-rv-nuevo-blanco.png" alt="Red Valor" class="brand-logo-h"></button>
       <nav class="topnav">${topnavHtml}</nav>
     </header>
     ${drawerHtml(req)}${bottomNav}` : '';
@@ -1569,12 +1569,10 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') poner(false); });
     })();
     </script>
-      <div class="drow"><span>Día</span><b>${esc(fmtFechaLarga(day))}</b></div>
-      <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(portfolio)}</b></div>
-      <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta"><span class="dot dot-v"></span>Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : `<span class="rc-chip cerrada">${ico('candado')} Caja cerrada</span>`}</div>
+      <div class="hero-sub">${esc(fmtFechaLarga(day))} · Cobranza ${diaCobranzaNombre(portfolio)}</div>
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
-    <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="hc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span>${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%</span></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hc-cols"><div><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div></div>
+    <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="fila3"><div class="pill"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div><div class="pill"><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div class="pill"><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hero-pie">${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}% del día · ${caja ? `Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}` : s.cerrado ? 'Día cerrado' : 'Caja cerrada'}</div></div>
 
 ${agregarClienteHtml}
 
@@ -4982,6 +4980,7 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
         <div class="gm-sem">${fmtFechaCorta(w.ws)}</div>
       </div>`).join('')}</div>`;
   }
+  if (grafMora) grafMora = `<a class="graf-link" href="/resumen-carteras">${grafMora}<div class="graf-hint">Toca la gráfica para ver la mora por cartera</div></a>`;
   res.send(layout(req, 'Inicio · Cartera general', `
     ${pageHero('Cartera general', 'Todas las carteras juntas · ' + esc(fmtFechaLarga(todayKey())))}
     ${(grafMora || grafClientes) ? `<div class="card"><h2>${ico('grafica-subida')} Gráficas</h2>${grafMora}${grafClientes}</div>` : ''}
@@ -5041,6 +5040,7 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
         <div class="gm-sem">${fmtFechaCorta(w.weekStart)}</div>
       </div>`).join('')}</div>`;
   }
+  if (grafMora) grafMora = `<a class="graf-link" href="/cartera/${portfolio.id}/mora">${grafMora}<div class="graf-hint">Toca la gráfica para ver los clientes en mora</div></a>`;
   res.send(layout(req, `Inicio · ${portfolio.name}`, `
     ${pageHero(esc(portfolio.name), 'Asesor: ' + esc(asesorDeCartera(portfolio.id)) + ' · ' + esc(fmtFechaLarga(day)))}
     ${(grafMora || grafClientes) ? `<div class="card"><h2>${ico('grafica-subida')} Gráficas</h2>${grafMora}${grafClientes}</div>` : ''}

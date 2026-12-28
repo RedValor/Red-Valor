@@ -383,7 +383,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   const hC = 148;
   doc.save();
   doc.roundedRect(X0, yC, ancho, hC, 14).fill('#f4f7fc');
-  doc.fillColor('#7c8aa0').font('Helvetica-Bold').fontSize(10.5)
+  doc.fillColor('#7c8aa0').font('Helvetica').fontSize(10.5)
     .text('TOTAL PAGADO', X0 + 18, yC + 15, { lineBreak: false });
   doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(29)
     .text(fmtMoney(totalPagado), X0 + 18, yC + 31, { lineBreak: false });
@@ -546,9 +546,10 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   }
   if (eventos.length) {
     const yT = doc.y + 6;
-    doc.font('Helvetica-Bold').fontSize(13).fillColor(NAVY)
-      .text('TOTAL PAGADO', X0, yT, { lineBreak: false });
-    doc.text(fmtMoney(totalPagado), cols.monto - 40, yT - 1, { width: 102, align: 'right', lineBreak: false });
+    doc.font('Helvetica').fontSize(11.5).fillColor('#111')
+      .text('Total pagado', X0, yT, { lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(12)
+      .text(fmtMoney(totalPagado), cols.monto - 40, yT, { width: 102, align: 'right', lineBreak: false });
     doc.y = yT + 22;
     doc.fillColor('#111');
   }

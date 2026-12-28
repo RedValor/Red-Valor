@@ -1210,6 +1210,7 @@ app.get('/inicio', auth.requireLogin, (req, res) => {
         <a href="/cartera/${p.id}/resumen">${ico('bitacora')} Resumen del día</a>
         <a href="/cartera/${p.id}/semana">${ico('cobros')} Clientes por semana</a>
         <a href="/cartera/${p.id}/lista">${ico('impresora')} Lista imprimible</a>
+        <a href="/cartera/${p.id}/corte">${ico('caja')} Corte del día</a>
       </div>
     </div>`;
   }).join('');

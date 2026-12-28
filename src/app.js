@@ -1571,19 +1571,6 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="hc-top"><span class="hc-label">${ico('alerta')} Mora de la cartera</span><span class="hc-chip">${s.caja ? 'Abierta' : (s.cerrado ? 'Cerrada' : 'Caja cerrada')}</span></div><div class="hc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</div><div class="hc-sub">${fmtMoney(s.moraSaldoCents)} en ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'}</div><div class="hc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span>${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%</span></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hc-cols"><div><span>Recaudado hoy</span><b data-forma="recaudado">${fmtMoney(s.recaudado)}</b></div><div><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div></div>
-    ${req.user.role === 'admin' ? `
-    <div class="card info-cartera">
-      <h2 class="ic-titulo">${ico('carteras')} Información de la cartera</h2>
-      <div class="rc-rows">
-        <div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>
-        <div class="drow"><span>Capital por recuperar</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div>
-        <div class="drow"><span>Interés por recuperar</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div>
-        <div class="drow"><span>Mora</span><b class="rc-neg">${fmtMoney(s.moraSaldoCents)} · ${s.pctMoraSaldo.toFixed(1)}% · ${s.moraClientes} clientes</b></div>
-        <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
-        <div class="drow"><span>Esta semana</span><b>${sem.nuevos} nuevos · ${sem.terminados} terminados</b></div>
-      </div>
-      <p class="info-links"><a href="/cartera/${portfolio.id}/semana">Clientes por semana</a> · <a href="/resumen-carteras/${portfolio.id}">Resumen y cortes</a></p>
-    </div>` : ''}
 
 ${agregarClienteHtml}
 
@@ -1614,7 +1601,6 @@ ${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <
     ${listaClientes.map(c => clienteCardHtml(req, c, s, soloLectura)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
-    ${cortesDeCarteraHtml(portfolio)}
     <div class="sheet-overlay" id="sheet-overlay" hidden></div>
     <div class="sheet" id="client-sheet" hidden>
       <div class="sheet-head">

@@ -2138,3 +2138,44 @@
   });
   aplicar();
 })();
+
+  // ---------- Actualización en vivo de la Cartera general ----------
+  // En /cartera-general (solo maestra): cada ~20 s se consulta el sello
+  // combinado de todas las carteras; si un asesor registró algo, la
+  // lista se repinta sin recargar (conservando filtro, orden y scroll).
+  // Si cambió el modo de alguna cartera (caja abierta/cerrada o día),
+  // se recarga la página. Con la hoja de un cliente abierta no se toca
+  // nada en ese ciclo.
+  (function () {
+    var lista = document.getElementById('lista-clientes');
+    if (!lista || lista.getAttribute('data-general') !== '1') return;
+    var sello = lista.getAttribute('data-sello') || '';
+    var modo = lista.getAttribute('data-modo') || '';
+    var consultando = false;
+    function consultar() {
+      if (consultando || document.hidden) return;
+      var sheet = document.getElementById('client-sheet');
+      if (sheet && !sheet.hidden) return;
+      consultando = true;
+      fetch('/cartera-general/estado?sello=' + encodeURIComponent(sello) + '&modo=' + encodeURIComponent(modo), { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          consultando = false;
+          if (!data || !data.ok) return;
+          if (!data.cambiado) { sello = data.sello; return; }
+          if (data.recargar) { window.location.reload(); return; }
+          var y = window.scrollY || document.documentElement.scrollTop || 0;
+          lista.innerHTML = data.cardsHtml;
+          sello = data.sello; modo = data.modo;
+          lista.setAttribute('data-sello', sello);
+          lista.setAttribute('data-modo', modo);
+          var tit = document.getElementById('clientes-titulo');
+          if (tit) tit.textContent = 'Clientes (' + data.totalClientes + ')';
+          refrescarListaClientes();
+          window.scrollTo(0, y);
+        })
+        .catch(function () { consultando = false; });
+    }
+    setInterval(consultar, 20000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) consultar(); });
+  })();

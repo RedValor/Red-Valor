@@ -1126,3 +1126,6 @@ a.tdato:active { transform: scale(.97); }
 .orden-label { font-size: .88rem; font-weight: 700; color: var(--muted); }
 .ochip { flex: 0 0 auto; border: 1.5px solid var(--border); background: #eef3fa; color: var(--navy2); border-radius: 999px; padding: 6px 12px; font-size: .88rem; font-weight: 600; cursor: pointer; transition: background .2s ease, color .2s ease; }
 .ochip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+/* Etiqueta de cartera dentro de la tarjeta, solo en Cartera general. */
+.cg-tag { display: inline-block; font-size: .78rem; font-weight: 800; letter-spacing: .02em; color: var(--navy); background: #eef3fa; border: 1px solid #d5e0ef; border-radius: 8px; padding: 3px 9px; margin-bottom: 8px; }

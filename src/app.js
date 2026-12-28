@@ -147,7 +147,7 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
-      ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
+      ${user.role === 'admin' ? '<a href="/cartera-general">🗂️ Cartera general</a><a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
       <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
@@ -405,7 +405,7 @@ const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" width="13" height="13" fil
 // Ícono de WhatsApp para la tarjeta del cliente (Víctor, 2026-12-21):
 // mismo dibujo y comportamiento que en Crecimiento Futuro.
 const WA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>';
-function clienteCardHtml(req, c, s, soloLectura = false) {
+function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
   // El «hoy» de la tarjeta es el día de las cifras (s.dayKey): con la caja
   // abierta desde un día anterior, la tarjeta sigue hablando del día de
   // la caja aunque el calendario ya haya cambiado. En soloLectura (sin
@@ -667,6 +667,7 @@ function clienteCardHtml(req, c, s, soloLectura = false) {
   // es de hoy, pero su desembolso sí, y ahí se consulta ahora que la tarjeta
   // de «Desembolsos de hoy» salió de la página).
   return `<div class="card client-card cc" data-client-id="${c.id}" data-name="${esc(c.name.toLowerCase())}" data-status="${status}" data-faltas="${faltas}" data-nuevo="${c.created_at === day || desembolsoHoy ? '1' : '0'}" data-cond="${condonadoHoyCents > 0 ? '1' : '0'}" data-adelanto="${pagadoConAdelanto ? '1' : '0'}" data-restan="${Number(c.cuotas_restantes) || 0}" data-pagohora="${pagosHoy.length ? (pagosHoy[0].created_at || '') : ''}" data-resumen="Cuota ${fmtMoney(c.cuota_cents)} · Saldo ${fmtMoney(c.saldo_cents)}">
+      ${etiquetaCartera ? `<div class="cg-tag">${etiquetaCartera}</div>` : ''}
       <div class="cc-head">
         <div class="cc-main">
           <div class="cc-name">${esc(c.name)}</div>
@@ -1111,7 +1112,7 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
     <h1>Carteras</h1>
     <p class="muted">${esc(fmtFechaLarga(day))}</p>
     <div class="grid">${cards || '<p>No tienes carteras asignadas.</p>'}</div>
-    ${req.user.role === 'admin' ? '<p><a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
+    ${req.user.role === 'admin' ? '<p><a class="btn" href="/cartera-general">🗂️ Cartera general</a> <a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
   `));
 });
 
@@ -1495,6 +1496,87 @@ app.get('/cartera/:id/estado', auth.requireLogin, (req, res) => {
     },
   });
 });
+
+// ================= Cartera general (solo cuenta maestra) =================
+// TODAS las carteras juntas en una sola lista de Ventas (Víctor,
+// 2026-12-28): los mismos datos de cada tarjeta, con su etiqueta de
+// cartera y asesor, los mismos chips de estado, el buscador y el
+// «Ordenar por». Se actualiza sola cada ~20 s con lo que los asesores
+// van registrando (endpoint /cartera-general/estado), igual que la
+// vista en vivo de cada cartera.
+function datosGenerales(req) {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  let cardsHtml = '';
+  let total = 0;
+  const conteos = { nPagaron: 0, nNoPagaron: 0, nSinRegistrar: 0, nCriticos: 0, nNuevos: 0, nCondonaciones: 0, nAdelantos: 0, nPendientes: 0 };
+  const selloParts = [];
+  const modoParts = [];
+  for (const p of portfolios) {
+    const v = vistaCartera(p);
+    const etiqueta = `${esc(p.name)} · ${esc(asesorDeCartera(p.id))}`;
+    cardsHtml += v.listaClientes.map(c => clienteCardHtml(req, c, v.s, v.soloLectura, etiqueta)).join('');
+    total += v.listaClientes.length;
+    for (const k of Object.keys(conteos)) conteos[k] += v.conteos[k];
+    selloParts.push([p.id, v.day, v.s.pagos.map(x => x.id).join(','), v.s.marcas.map(x => x.id).join(','), v.s.desembolsos.length, v.s.condonaciones.length, v.listaClientes.reduce((a, c) => a + c.saldo_cents, 0)].join('|'));
+    modoParts.push([p.id, v.day, v.caja ? v.caja.id : 0, v.s.cerrado ? 1 : 0].join('|'));
+  }
+  const hash = (str) => { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); };
+  return { cardsHtml, total, conteos, sello: hash(selloParts.join('~')), modo: hash(modoParts.join('~')) };
+}
+
+app.get('/cartera-general', auth.requireAdmin, (req, res) => {
+  const g = datosGenerales(req);
+  const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes } = g.conteos;
+  res.send(layout(req, 'Cartera general', `
+    <h1>Cartera general</h1>
+    <p class="muted">${esc(fmtFechaLarga(todayKey()))} · Todas las carteras juntas, con los pagos y no pagos conforme los asesores los van registrando. La lista se actualiza sola.</p>
+    <h2 id="clientes-titulo">Clientes (${g.total})</h2>
+    <div class="sticky-tools">
+      <div class="cc-search">
+        <input type="search" id="buscar-cliente" placeholder="Buscar cliente..." value="" autocomplete="off">
+      </div>
+      <div class="chips-row" id="chips-filtro">
+        <button type="button" class="fchip active" data-filter="todos">Todos <b data-count="todos">${nPendientes}</b></button>
+        <button type="button" class="fchip" data-filter="pagado">Pagaron <b data-count="pagado">${nPagaron}</b></button>
+        <button type="button" class="fchip" data-filter="nopago">No pagaron <b data-count="nopago">${nNoPagaron}</b></button>
+        <button type="button" class="fchip" data-filter="sin-registrar">Sin registrar <b data-count="sin-registrar">${nSinRegistrar}</b></button>
+        <button type="button" class="fchip nuevo" data-filter="nuevos">Nuevos <b data-count="nuevos">${nNuevos}</b></button>
+        <button type="button" class="fchip cond" data-filter="condonaciones">Condonaciones <b data-count="condonaciones">${nCondonaciones}</b></button>
+        <button type="button" class="fchip adelanto" data-filter="adelantos">Adelantos <b data-count="adelantos">${nAdelantos}</b></button>
+        <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
+      </div>
+      <div class="orden-row" id="orden-row">
+        <span class="orden-label">Ordenar por:</span>
+        <button type="button" class="ochip" data-orden="mas-restan">Más pagos restantes</button>
+        <button type="button" class="ochip" data-orden="menos-restan">Menos pagos restantes</button>
+        <button type="button" class="ochip" data-orden="hora-pago">Hora de pago</button>
+      </div>
+    </div>
+    <div id="lista-clientes" data-general="1" data-sello="${g.sello}" data-modo="${g.modo}">
+    ${g.cardsHtml || '<p class="muted">Sin clientes.</p>'}
+    </div>
+    <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
+    <div class="sheet-overlay" id="sheet-overlay" hidden></div>
+    <div class="sheet" id="client-sheet" hidden>
+      <div class="sheet-head">
+        <button type="button" class="sheet-head-btn" id="sheet-back" hidden>‹ Volver</button>
+        <div class="sheet-titles"><div class="sheet-title" id="sheet-title"></div><div class="sheet-sub" id="sheet-sub"></div></div>
+        <button type="button" class="sheet-x" id="sheet-close" aria-label="Cerrar">✕</button>
+        <button type="button" class="sheet-save" id="sheet-save" hidden>Guardar</button>
+      </div>
+      <div class="sheet-body" id="sheet-body"></div>
+      <button type="button" class="sheet-cancel" id="sheet-cancel">Cancelar</button>
+    </div>
+  `));
+});
+
+app.get('/cartera-general/estado', auth.requireAdmin, (req, res) => {
+  const g = datosGenerales(req);
+  const cambiado = g.sello !== String(req.query.sello || '');
+  if (!cambiado) return res.json({ ok: true, cambiado: false, sello: g.sello, modo: g.modo });
+  res.json({ ok: true, cambiado: true, sello: g.sello, modo: g.modo, recargar: g.modo !== String(req.query.modo || ''), cardsHtml: g.cardsHtml, totalClientes: g.total });
+});
+
 
 // ================= Acciones de cliente =================
 // Foto de una persona: la suya si la trae, o la de su crédito más

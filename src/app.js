@@ -9,7 +9,7 @@ const pdfs = require('./pdf');
 const push = require('./push');
 const {
   fmtMoney, parsePesosToCents, fmtCuotas, todayKey,
-  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, ajustarMontoCerrado, metodoPagoLabel, normalizarTexto,
+  fmtFechaCorta, fmtFechaLarga, fmtHora, fmtFechaHora, addDaysKey, esc, waLink, creditoDesdeMonto, ajustarMontoCerrado, metodoPagoLabel, normalizarTexto, weekStartKey,
 } = require('./util');
 
 const app = express();
@@ -4966,7 +4966,7 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
       </div>`).join('')}</div>`;
   }
   const semMora = db.prepare('SELECT week_start AS ws, SUM(clientes_mora) AS n FROM mora_semanal GROUP BY week_start ORDER BY week_start DESC LIMIT 5').all().reverse();
-  const wsActual = stats.weekStartKey ? stats.weekStartKey(todayKey()) : null;
+  const wsActual = weekStartKey(todayKey());
   const puntosMora = semMora.map(w => ({ ws: w.ws, n: w.n }));
   if (wsActual && (!puntosMora.length || puntosMora[puntosMora.length - 1].ws !== wsActual)) {
     puntosMora.push({ ws: wsActual, n: T.moraClientes });

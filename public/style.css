@@ -1313,3 +1313,22 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .recaudo-hero .rh-cols b { color: #fff; }
 .corte-hero { position: relative; overflow: hidden; }
 .corte-hero .ch-label, .corte-hero .ch-monto, .corte-hero .ch-grid { position: relative; }
+
+/* Tarjeta fuerte de la cartera en Ventas (Víctor, 2026-12-28, como
+   la maqueta de la mora): azul marino, la RV difuminada y la mora
+   en grande con pagos del día y el recaudo en columnas. */
+.hero-cartera { position: relative; overflow: hidden; background: linear-gradient(135deg, #0d2b52, #17457e); color: #fff; border-radius: 22px; padding: 16px 18px 14px; margin-bottom: 12px; box-shadow: 0 10px 24px rgba(13, 43, 82, .22); }
+.hc-top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hc-label { display: inline-flex; align-items: center; gap: 7px; font-size: .74rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #a9c3e6; }
+.hc-chip { background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); color: #fff; border-radius: 999px; padding: 4px 11px; font-size: .78rem; font-weight: 700; }
+.hc-mora { position: relative; font-size: 2.35rem; font-weight: 800; letter-spacing: -.01em; margin-top: 8px; }
+.hc-sub { position: relative; color: #bcd2ee; font-size: .95rem; }
+.hc-pagos { position: relative; display: flex; justify-content: space-between; margin-top: 12px; font-size: .92rem; color: #d7e5f6; }
+.hc-bar { position: relative; height: 7px; background: rgba(255, 255, 255, .22); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.hc-bar > div { height: 100%; background: #fff; border-radius: 99px; }
+.hc-cols { position: relative; display: flex; border-top: 1px solid rgba(255, 255, 255, .22); margin-top: 12px; padding-top: 10px; }
+.hc-cols > div { flex: 1; padding: 0 10px; }
+.hc-cols > div:first-child { padding-left: 0; }
+.hc-cols > div + div { border-left: 1px solid rgba(255, 255, 255, .22); }
+.hc-cols span { display: block; font-size: .78rem; color: #a9c3e6; }
+.hc-cols b { font-size: 1.02rem; color: #fff; }

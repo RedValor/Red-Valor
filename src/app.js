@@ -1570,7 +1570,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta"><span class="dot dot-v"></span>Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : `<span class="rc-chip cerrada">${ico('candado')} Caja cerrada</span>`}</div>
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
-    <div class="formas-strip recaudo-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="rh-cols"><span>Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></span><span>Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></span></div></div>
+    <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="hc-top"><span class="hc-label">${ico('alerta')} Mora de la cartera</span><span class="hc-chip">${s.caja ? 'Abierta' : (s.cerrado ? 'Cerrada' : 'Caja cerrada')}</span></div><div class="hc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</div><div class="hc-sub">${fmtMoney(s.moraSaldoCents)} en ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'}</div><div class="hc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span>${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%</span></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hc-cols"><div><span>Recaudado hoy</span><b data-forma="recaudado">${fmtMoney(s.recaudado)}</b></div><div><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div></div>
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
@@ -3299,8 +3299,8 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
       <div class="rc-fila"><span>Se recolectó en esta caja</span><b>${fmtMoney(s.recaudado)}</b></div>
       <div class="rc-fila"><span>Se desembolsó en esta caja</span><b>${fmtMoney(s.desembolsado)}</b></div>
       <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <button type="button" class="btn mov-rapido" data-tipo="egreso" data-monto="${s.recaudado / 100}" data-desc="Entrega de lo recolectado" ${s.recaudado ? '' : 'disabled'}>⬇ Egreso por lo recolectado</button>
-        <button type="button" class="btn mov-rapido" data-tipo="ingreso" data-monto="${s.desembolsado / 100}" data-desc="Fondeo de lo desembolsado" ${s.desembolsado ? '' : 'disabled'}>⬆ Ingreso por lo desembolsado</button>
+        <button type="button" class="btn mov-rapido" data-tipo="egreso" data-monto="${s.recaudado / 100}" data-desc="Entrega de lo recolectado" ${s.recaudado ? '' : 'disabled'}>${ico('flecha-abajo')} Egreso por lo recolectado</button>
+        <button type="button" class="btn mov-rapido" data-tipo="ingreso" data-monto="${s.desembolsado / 100}" data-desc="Fondeo de lo desembolsado" ${s.desembolsado ? '' : 'disabled'}>${ico('grafica-subida')} Ingreso por lo desembolsado</button>
       </p>
       <p class="muted" style="margin:6px 0 0">El botón llena el formulario con esa cantidad ya puesta; revisas y tocas «Guardar movimiento».</p>
     </div>
@@ -3343,7 +3343,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
           <div class="campo-label">Tipo *</div>
           <div class="sheet-metodo" role="radiogroup" aria-label="Tipo de movimiento">
             <label><input type="radio" name="tipo" value="ingreso" checked> ⬆ Ingreso</label>
-            <label><input type="radio" name="tipo" value="egreso"> ⬇ Egreso</label>
+            <label><input type="radio" name="tipo" value="egreso"> Egreso</label>
           </div>
           <div class="campo-ayuda">Ingreso: entra dinero a la caja. Egreso: sale dinero.</div>
         </div></div>
@@ -4908,8 +4908,8 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     <h1>Resumen de cartera — ${esc(portfolio.name)}</h1>
     <p class="rc-chips"><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '<span class="dot dot-v"></span>Abierta' : '<span class="dot dot-g"></span>Cerrada'}</span> <span class="rc-chip info">Día de cobranza: ${diaCobranzaNombre(portfolio)}</span> <span class="rc-chip info">Día de la caja: ${esc(fmtFechaCorta(day))}</span></p>
     <div class="rc-actions">
-      <a class="btn" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">⬇️ Exportar</a>
-      <a class="btn" href="/cartera/${portfolio.id}/corte?day=${day}">✂️ Ver corte del día</a>
+      <a class="btn" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">${ico('flecha-abajo')} Exportar</a>
+      <a class="btn" href="/cartera/${portfolio.id}/corte?day=${day}">${ico('caja')} Ver corte del día</a>
     </div>
     ${abierta
       ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn danger big" type="submit"><span class="dot dot-r"></span>Cerrar</button></form>`

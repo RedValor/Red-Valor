@@ -1305,7 +1305,7 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 
 /* Tarjetas fuertes con el logo difuminado (Víctor, 2026-12-28, como
    la maqueta del corte): la RV en marca de agua sobre el azul. */
-.marca-agua { position: absolute; right: -34px; top: 50%; transform: translateY(-50%); height: 165%; width: auto; opacity: .13; pointer-events: none; }
+.marca-agua { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); height: 86%; width: auto; opacity: .17; pointer-events: none; }
 .recaudo-hero { position: relative; overflow: hidden; border-radius: 20px; padding: 16px 18px 14px; }
 .recaudo-hero .rh-label { position: relative; display: flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #a9c3e6; }
 .recaudo-hero .rh-monto { position: relative; font-size: 2.15rem; font-weight: 800; color: #fff; letter-spacing: -.01em; margin: 3px 0 9px; }

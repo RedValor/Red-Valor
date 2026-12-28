@@ -263,10 +263,10 @@ function layout(req, title, body, extra = '') {
     const actCob = pathAdm.startsWith('/cartera-general') ? ' activo' : '';
     if (mCarAdm) {
       const idC = mCarAdm[1];
-      const actI2 = pathAdm.startsWith('/resumen-carteras/' + idC) ? ' activo' : '';
+      const actI2 = pathAdm === '/cartera/' + idC + '/inicio' ? ' activo' : '';
       const actC2 = pathAdm.includes('/directorio') ? ' activo' : '';
       const actV2 = !actI2 && !actC2 ? ' activo' : '';
-      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI2}" href="/resumen-carteras/${idC}">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actV2}" href="/cartera/${idC}">${ICO_NAV.ventas}Ventas</a><a class="bn-item${actC2}" href="/cartera/${idC}/directorio">${ICO_NAV.clientes}Clientes</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
+      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI2}" href="/cartera/${idC}/inicio">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actV2}" href="/cartera/${idC}">${ICO_NAV.ventas}Ventas</a><a class="bn-item${actC2}" href="/cartera/${idC}/directorio">${ICO_NAV.clientes}Clientes</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
     } else {
       bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
     }
@@ -4937,6 +4937,31 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     ${resumenGeneralCartera}
     ${cortesDeCarteraHtml(portfolio)}
     </div>
+  `));
+});
+
+// ================= Inicio de la cartera (solo maestra) =================
+app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
+  const portfolio = db.prepare('SELECT * FROM portfolios WHERE id = ?').get(req.params.id);
+  if (!portfolio) return res.redirect('/carteras');
+  const day = stats.diaDeTrabajo(portfolio.id) || todayKey();
+  const s = stats.statsCartera(portfolio, day);
+  const sem = stats.semanaActual(portfolio.id);
+  res.send(layout(req, `Inicio · ${portfolio.name}`, `
+    ${pageHero(esc(portfolio.name), 'Asesor: ' + esc(asesorDeCartera(portfolio.id)) + ' · ' + esc(fmtFechaLarga(day)))}
+    <div class="card">
+      <h2>${ico('info')} Información de la cartera</h2>
+      <div class="rc-rows">
+        <div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>
+        <div class="drow"><span>Capital por recuperar</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div>
+        <div class="drow"><span>Interés por recuperar</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div>
+        <div class="drow"><span>Mora</span><b class="mora-txt">${fmtMoney(s.moraSaldoCents)} · ${s.pctMoraSaldo.toFixed(1)}% · ${s.moraClientes} clientes</b></div>
+        <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
+        <div class="drow"><span>Esta semana</span><b>${sem.nuevos || 0} nuevos · ${sem.terminados || 0} terminados</b></div>
+      </div>
+      <p class="fila-botones"><a class="btn" href="/cartera/${portfolio.id}/semana">${ico('cobros')} Clientes por semana</a> <a class="btn" href="/resumen-carteras/${portfolio.id}">${ico('resumen')} Resumen y cortes</a></p>
+    </div>
+    ${cortesDeCarteraHtml(portfolio)}
   `));
 });
 

@@ -1571,12 +1571,6 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="hc-top"><span class="hc-label">${ico('alerta')} Mora de la cartera</span><span class="hc-chip">${s.caja ? 'Abierta' : (s.cerrado ? 'Cerrada' : 'Caja cerrada')}</span></div><div class="hc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</div><div class="hc-sub">${fmtMoney(s.moraSaldoCents)} en ${s.moraClientes} cliente${s.moraClientes === 1 ? '' : 's'}</div><div class="hc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span>${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%</span></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hc-cols"><div><span>Recaudado hoy</span><b data-forma="recaudado">${fmtMoney(s.recaudado)}</b></div><div><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div></div>
-    <div class="actions-row">
-      <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
-      <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
-      <a class="btn" href="/cartera/${portfolio.id}/semana">Clientes por semana</a>
-      <a class="btn" href="/cartera/${portfolio.id}/lista">Lista imprimible</a>
-    </div>
     ${req.user.role === 'admin' ? `
     <div class="card info-cartera">
       <h2 class="ic-titulo">${ico('carteras')} Información de la cartera</h2>
@@ -4958,7 +4952,7 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
         <div class="drow"><span>Esta semana</span><b>${sem.nuevos || 0} nuevos · ${sem.terminados || 0} terminados</b></div>
         <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
       </div>
-      <p class="fila-botones"><a class="btn" href="/cartera/${portfolio.id}/semana">${ico('cobros')} Clientes por semana</a> <a class="btn" href="/resumen-carteras/${portfolio.id}">${ico('resumen')} Resumen y cortes</a></p>
+      <p class="fila-botones"><a class="btn" href="/cartera/${portfolio.id}/semana">${ico('cobros')} Clientes por semana</a> <a class="btn" href="/resumen-carteras/${portfolio.id}">${ico('resumen')} Resumen y cortes</a> <a class="btn" href="/cartera/${portfolio.id}/corte">${ico('caja')} Corte del día</a> <a class="btn" href="/cartera/${portfolio.id}/resumen">${ico('bitacora')} Resumen del día</a> <a class="btn" href="/cartera/${portfolio.id}/lista">${ico('impresora')} Lista imprimible</a></p>
     </div>
     ${cortesDeCarteraHtml(portfolio)}
   `));

@@ -885,6 +885,7 @@ a.cartera-switch-item:active { background: var(--bg); }
   .sheet { left: 320px; }
   .mov-overlay { left: 320px; }
   .offline-pill { left: calc(320px + (100vw - 320px) / 2); }
+  .bottom-nav { left: 320px; }
   .anim-overlay { left: 320px; }
 }
 

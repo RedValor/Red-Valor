@@ -4834,6 +4834,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     ${tarjetas}
     ${flujoSemanalHtml(portfolios)}
     ${comoSeCalcula}
+    </div>
   `));
 });
 

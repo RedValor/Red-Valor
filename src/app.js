@@ -267,6 +267,10 @@ function layout(req, title, body, extra = '') {
       const actC2 = pathAdm.includes('/directorio') ? ' activo' : '';
       const actV2 = !actI2 && !actC2 ? ' activo' : '';
       bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI2}" href="/cartera/${idC}/inicio">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actV2}" href="/cartera/${idC}">${ICO_NAV.ventas}Ventas</a><a class="bn-item${actC2}" href="/cartera/${idC}/directorio">${ICO_NAV.clientes}Clientes</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
+    } else if (pathAdm.startsWith('/cartera-general')) {
+      const actIG = pathAdm === '/cartera-general/inicio' ? ' activo' : '';
+      const actVG = pathAdm === '/cartera-general' ? ' activo' : '';
+      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIG}" href="/cartera-general/inicio">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actVG}" href="/cartera-general">${ICO_NAV.ventas}Ventas</a><a class="bn-item" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
     } else {
       bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
     }
@@ -4928,6 +4932,75 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     </div>
     ${resumenGeneralCartera}
     ${cortesDeCarteraHtml(portfolio)}
+    </div>
+  `));
+});
+
+// ================= Inicio de la Cartera General (solo maestra) =================
+app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const T = { recaudado: 0, capitalCobrado: 0, interesCobrado: 0, saldo: 0, capital: 0, interes: 0, moraSaldo: 0, moraClientes: 0, activos: 0, pagaron: 0, esperados: 0, nuevos: 0, terminados: 0 };
+  for (const p of portfolios) {
+    const d = stats.diaDeTrabajo(p.id) || todayKey();
+    const s = stats.statsCartera(p, d);
+    const sem = stats.semanaActual(p.id);
+    T.recaudado += s.recaudado; T.capitalCobrado += s.capitalCobrado; T.interesCobrado += s.interesCobrado;
+    T.saldo += s.saldoPorRecaudar; T.capital += s.capitalPorRecaudar; T.interes += s.interesPorRecaudar;
+    T.moraSaldo += s.moraSaldoCents; T.moraClientes += s.moraClientes;
+    T.activos += s.conteos.activos; T.pagaron += s.conteos.pagaronClientes; T.esperados += s.conteos.esperados;
+    T.nuevos += sem.nuevos || 0; T.terminados += sem.terminados || 0;
+  }
+  const pctMoraG = T.saldo > 0 ? (T.moraSaldo / T.saldo) * 100 : 0;
+  // Graficas globales: clientes por semana (snapshots sumados) y
+  // clientes en mora por semana (mora_semanal sumada + punto en vivo)
+  const semCli = db.prepare('SELECT week_start AS ws, SUM(activos) AS n FROM weekly_snapshots GROUP BY week_start ORDER BY week_start DESC LIMIT 6').all().reverse();
+  let grafClientes = '';
+  if (semCli.length) {
+    const maxA = Math.max(...semCli.map(w => w.n), 1);
+    grafClientes = `<h3 class="graf-tit">${ico('clientes')} Clientes por semana</h3>
+    <div class="grafica-mora">${semCli.map(w => `
+      <div class="gm-col">
+        <div class="gm-val">${w.n}</div>
+        <div class="gm-track"><div class="gm-barra azul" style="height:${Math.max(6, (w.n / maxA) * 100).toFixed(0)}%"></div></div>
+        <div class="gm-sem">${fmtFechaCorta(w.ws)}</div>
+      </div>`).join('')}</div>`;
+  }
+  const semMora = db.prepare('SELECT week_start AS ws, SUM(clientes_mora) AS n FROM mora_semanal GROUP BY week_start ORDER BY week_start DESC LIMIT 5').all().reverse();
+  const wsActual = stats.weekStartKey ? stats.weekStartKey(todayKey()) : null;
+  const puntosMora = semMora.map(w => ({ ws: w.ws, n: w.n }));
+  if (wsActual && (!puntosMora.length || puntosMora[puntosMora.length - 1].ws !== wsActual)) {
+    puntosMora.push({ ws: wsActual, n: T.moraClientes });
+  }
+  let grafMora = '';
+  if (puntosMora.length) {
+    const maxM = Math.max(...puntosMora.map(w => w.n), 1);
+    grafMora = `<h3 class="graf-tit">${ico('alerta')} Clientes en mora por semana</h3>
+    <div class="grafica-mora">${puntosMora.map(w => `
+      <div class="gm-col">
+        <div class="gm-val">${w.n}</div>
+        <div class="gm-track"><div class="gm-barra" style="height:${Math.max(w.n > 0 ? 6 : 0, (w.n / maxM) * 100).toFixed(0)}%"></div></div>
+        <div class="gm-sem">${fmtFechaCorta(w.ws)}</div>
+      </div>`).join('')}</div>`;
+  }
+  res.send(layout(req, 'Inicio · Cartera general', `
+    ${pageHero('Cartera general', 'Todas las carteras juntas · ' + esc(fmtFechaLarga(todayKey())))}
+    ${(grafMora || grafClientes) ? `<div class="card"><h2>${ico('grafica-subida')} Gráficas</h2>${grafMora}${grafClientes}</div>` : ''}
+    <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SE COBRÓ HOY</div><div class="ch-monto">${fmtMoney(T.recaudado)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(T.capitalCobrado)}</b></div><div><span>Interés</span><b>${fmtMoney(T.interesCobrado)}</b></div></div></div>
+    <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SALDO POR RECAUDAR</div><div class="ch-monto">${fmtMoney(T.saldo)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(T.capital)}</b></div><div><span>Interés</span><b>${fmtMoney(T.interes)}</b></div></div></div>
+    <div class="card">
+      <h2>${ico('info')} Información general</h2>
+      <div class="rc-rows">
+        <div class="drow"><span>Mora total</span><b class="mora-txt">${fmtMoney(T.moraSaldo)} · ${pctMoraG.toFixed(1)}% · ${T.moraClientes} clientes</b></div>
+        <div class="drow"><span>Clientes activos</span><b>${T.activos}</b></div>
+        <div class="drow"><span>Esta semana</span><b>${T.nuevos} nuevos · ${T.terminados} terminados</b></div>
+        <div class="drow"><span>Pagos hoy</span><b>${T.pagaron} de ${T.esperados}</b></div>
+      </div>
+    </div>
+    <div class="card apartados-card">
+      <h2>${ico('carteras')} Apartados</h2>
+      <a class="apartado-row" href="/cartera-general"><span class="ap-ico">${ico('ventas')}</span><span>Ventas de todas las carteras</span><b>›</b></a>
+      <a class="apartado-row" href="/resumen-carteras"><span class="ap-ico">${ico('resumen')}</span><span>Resumen de carteras</span><b>›</b></a>
+      <a class="apartado-row" href="/cartera-general"><span class="ap-ico">${ico('campana')}</span><span>Clientes por terminar</span><b>›</b></a>
     </div>
   `));
 });

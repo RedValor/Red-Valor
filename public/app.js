@@ -424,11 +424,11 @@
   // ---------- Barra de avance del día + mensajes motivadores ----------
   function mensajeMotivador(pct, cerrado) {
     if (cerrado) return 'Día cerrado ✔ ¡Buen trabajo!';
-    if (pct >= 100) return '🎉 ¡Meta del día cumplida! ¡Excelente trabajo!';
-    if (pct >= 75) return '🔥 ¡Ya casi! Falta poco para llegar a la meta';
+    if (pct >= 100) return '¡Meta del día cumplida! ¡Excelente trabajo!';
+    if (pct >= 75) return '¡Ya casi! Falta poco para llegar a la meta';
     if (pct >= 50) return '🚀 ¡Ya vas a la mitad! Vas muy bien, sigue así';
     if (pct > 0) return '👏 ¡Buen arranque! A seguir cobrando';
-    return '💪 ¡A darle! A empezar la cobranza de hoy';
+    return '¡A darle! A empezar la cobranza de hoy';
   }
   function pintarAvance(cont, animar) {
     var recaudado = Number(cont.getAttribute('data-recaudado-cents')) || 0;
@@ -596,7 +596,7 @@
           // Con «Todos» vacío porque ya se registró a todos, el mensaje
           // es de cierre del día, no de «sin coincidencias».
           sinResultados.textContent = (filtroActivo === 'todos' && !q && lista.querySelector('.client-card'))
-            ? 'Ya no quedan clientes por registrar hoy 🎉'
+            ? 'Ya no quedan clientes por registrar hoy'
             : 'Ningún cliente coincide con el filtro.';
         }
       }

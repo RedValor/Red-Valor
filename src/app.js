@@ -1233,19 +1233,14 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
     const pct = s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100) : 0;
     const estadoCard = s.caja ? 'Día abierto' : (s.cerrado ? 'Día cerrado ✔' : 'Caja cerrada');
     return `<a class="card portfolio-card" href="/cartera/${p.id}">
-      <h2>${esc(p.name)}</h2>
+      <div class="rc-head"><span class="rc-avatar">${esc(inicialesNombre(p.name))}</span><h2>${esc(p.name)}</h2><span class="rc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</span><span class="rc-chip ${s.caja ? 'abierta' : s.cerrado ? 'info' : 'cerrada'}">${s.caja ? '<span class="dot dot-v"></span>Abierta' : estadoCard}</span></div>
       <div class="big-num" data-count-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</div>
       <div class="muted">recaudado hoy · ${s.conteos.activos} clientes${req.user.role === 'admin' ? ` · saldo por recaudar ${fmtMoney(s.saldoPorRecaudar)}` : ''}</div>
+      <div class="rc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span class="muted">Desembolsado hoy: ${fmtMoney(s.desembolsado)}</span></div>
       <div data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini"><div class="fill" data-fill style="width:0%"></div></div>
         <div class="muted"><b data-pct>${pct.toFixed(0)}%</b> del esperado de hoy · <span data-motivador></span></div>
       </div>
-      <div class="card-rings">
-        ${anillo(s.conteos.aVisitar > 0 ? (s.conteos.visitados / s.conteos.aVisitar) * 100 : 0, '#1d9e4b', 'Visitas hoy', `${s.conteos.visitados} de ${s.conteos.aVisitar} clientes`)}
-        ${anillo(s.pctCobrado, '#0d2b52', 'Recaudo hoy', `${fmtMoney(s.recaudado)} de ${fmtMoney(s.esperado)}`)}
-      </div>
-      ${moraLineaHtml(s)}
-      <div class="cartera-card-pie"><span class="rc-chip ${s.caja ? 'abierta' : s.cerrado ? 'info' : 'cerrada'}">${estadoCard}</span><span class="muted">Desembolsado hoy: ${fmtMoney(s.desembolsado)}</span></div>
     </a>`;
   }).join('');
   // La Cartera general va EN la selección de carteras, como una tarjeta
@@ -1253,29 +1248,24 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
   // de todas las carteras (cada una en su día de trabajo).
   let generalCard = '';
   if (req.user.role === 'admin' && portfolios.length) {
-    const tot = { recaudado: 0, esperado: 0, activos: 0, saldo: 0, desembolsado: 0, moraSaldo: 0, moraClientes: 0, aVisitar: 0, visitados: 0 };
+    const tot = { recaudado: 0, esperado: 0, activos: 0, saldo: 0, desembolsado: 0, moraSaldo: 0, moraClientes: 0, aVisitar: 0, visitados: 0, pagaron: 0, esperados: 0 };
     for (const p of portfolios) {
       const s = statsPor[p.id];
       tot.recaudado += s.recaudado; tot.esperado += s.esperado; tot.activos += s.conteos.activos;
       tot.saldo += s.saldoPorRecaudar; tot.desembolsado += s.desembolsado; tot.moraSaldo += s.moraSaldoCents; tot.moraClientes += s.moraClientes;
-      tot.aVisitar += s.conteos.aVisitar; tot.visitados += s.conteos.visitados;
+      tot.aVisitar += s.conteos.aVisitar; tot.visitados += s.conteos.visitados; tot.pagaron += s.conteos.pagaronClientes || 0; tot.esperados += s.conteos.esperados || 0;
     }
     const pctT = tot.esperado > 0 ? Math.min(100, (tot.recaudado / tot.esperado) * 100) : 0;
     const sGen = { moraSaldoCents: tot.moraSaldo, moraClientes: tot.moraClientes, pctMoraSaldo: tot.saldo > 0 ? (tot.moraSaldo / tot.saldo) * 100 : 0 };
     generalCard = `<a class="card portfolio-card" href="/cartera-general">
-      <h2>${ico('carteras')} Cartera general</h2>
+      <div class="rc-head"><span class="rc-avatar">${esc(inicialesNombre('Cartera general'))}</span><h2>Cartera general</h2><span class="rc-mora">Mora ${sGen.pctMoraSaldo.toFixed(1)}%</span><span class="rc-chip info">Todas</span></div>
       <div class="big-num">${fmtMoney(tot.recaudado)}</div>
       <div class="muted">recaudado hoy · ${tot.activos} clientes · saldo por recaudar ${fmtMoney(tot.saldo)}</div>
+      <div class="rc-pagos"><span>Pagos hoy: <b>${tot.pagaron} de ${tot.esperados}</b></span><span class="muted">Desembolsado hoy: ${fmtMoney(tot.desembolsado)}</span></div>
       <div>
         <div class="progress mini"><div class="fill" style="width:${pctT.toFixed(0)}%"></div></div>
         <div class="muted"><b>${pctT.toFixed(0)}%</b> del esperado de hoy</div>
       </div>
-      <div class="card-rings">
-        ${anillo(tot.aVisitar > 0 ? (tot.visitados / tot.aVisitar) * 100 : 0, '#1d9e4b', 'Visitas hoy', `${tot.visitados} de ${tot.aVisitar} clientes`)}
-        ${anillo(pctT, '#0d2b52', 'Recaudo hoy', `${fmtMoney(tot.recaudado)} de ${fmtMoney(tot.esperado)}`)}
-      </div>
-      ${moraLineaHtml(sGen)}
-      <div class="cartera-card-pie"><span class="rc-chip info">Todas las carteras</span><span class="muted">Desembolsado hoy: ${fmtMoney(tot.desembolsado)}</span></div>
     </a>`;
   }
   res.send(layout(req, 'Carteras', `

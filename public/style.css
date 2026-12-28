@@ -1360,3 +1360,8 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .cortes-det summary.cortes-sum { cursor: pointer; font-weight: 800; color: var(--navy); font-size: 1.05rem; display: flex; align-items: center; gap: 8px; list-style: none; }
 .cortes-det summary.cortes-sum span { margin-left: auto; font-size: .82rem; color: var(--muted); font-weight: 600; }
 .cortes-det summary::-webkit-details-marker { display: none; }
+
+/* La gráfica de mora va en ROJO en todas las carteras (Víctor,
+   2026-12-28); la de clientes se queda en azul (.azul). */
+.gm-barra { background: linear-gradient(180deg, #e5484d, #b3261e); }
+.gm-barra.cierre { background: #8f1d17; }

@@ -1246,3 +1246,20 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .cc-name { font-size: 1.13rem; }
 .cc-amount { color: var(--navy); }
 .cc-status { border-radius: 999px; }
+
+/* Iconos de linea propios y puntos de estado (Víctor, 2026-12-28) */
+.ic { width: 19px; height: 19px; vertical-align: -3.5px; flex: none; }
+.campo-ico .ic { width: 21px; height: 21px; }
+.dband-ico .ic { width: 19px; height: 19px; }
+.info-ico .ic { width: 17px; height: 17px; }
+.drawer nav a .ic, .drawer-linkbtn .ic { margin-right: 9px; vertical-align: -4px; width: 20px; height: 20px; }
+.sheet-opt-btn .ic, .sheet-opt .ic { margin-right: 7px; vertical-align: -4px; }
+.btn .ic { margin-right: 5px; }
+.page-hero h1 .ic { width: 25px; height: 25px; vertical-align: -4px; }
+.cli-btn .ic { width: 19px; height: 19px; vertical-align: -3px; }
+.tl-node .ic { width: 17px; height: 17px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.dot-v { background: #1da851; }
+.dot-r { background: #d92d20; }
+.dot-g { background: #b6c2d2; }
+.dot-n { background: #f38020; }

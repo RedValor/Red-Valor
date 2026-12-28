@@ -60,7 +60,7 @@ function drawerHtml(req) {
   const d = req.drawerData || null;
   const carteras = auth.accessiblePortfolios(user);
   const opciones = carteras.map(p => `<option value="${p.id}"${d && d.portfolio.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-  const opcionesFinal = user.role === 'admin' ? opciones + '<option value="general">🗂️ Cartera general</option>' : opciones;
+  const opcionesFinal = user.role === 'admin' ? opciones + '<option value="general">' + ico('carteras') + ' Cartera general</option>' : opciones;
   let seccion = '';
   if (d) {
     const s = d.s;
@@ -97,24 +97,24 @@ function drawerHtml(req) {
       </div>
       <div class="drawer-dinero">
         <span class="drawer-label">DINERO DEL DÍA</span>
-        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudo del día</span><b data-dinero="recaudado" data-current-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
-        <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b data-dinero="efectivo" data-current-cents="${s.recaudadoEfectivo}">${fmtMoney(s.recaudadoEfectivo)}</b></div>
-        <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b data-dinero="transferencia" data-current-cents="${s.recaudadoTransferencia}">${fmtMoney(s.recaudadoTransferencia)}</b></div>
-        ${user.role === 'admin' ? `<div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado hoy</span><b data-dinero="desembolsado" data-current-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
+        <div class="dband entra"><span class="dband-ico">${ico('ventas')}</span><span class="dband-txt">+ Recaudo del día</span><b data-dinero="recaudado" data-current-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('ventas')}</span><span class="dband-txt">En efectivo</span><b data-dinero="efectivo" data-current-cents="${s.recaudadoEfectivo}">${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('banco')}</span><span class="dband-txt">Por transferencia</span><b data-dinero="transferencia" data-current-cents="${s.recaudadoTransferencia}">${fmtMoney(s.recaudadoTransferencia)}</b></div>
+        ${user.role === 'admin' ? `<div class="dband sale"><span class="dband-ico">${ico('flecha-abajo')}</span><span class="dband-txt">− Desembolsado hoy</span><b data-dinero="desembolsado" data-current-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
         <span class="drawer-label drawer-sub">MOVIMIENTOS</span>
-        <div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Ingresos</span><b data-dinero="ingman" data-current-cents="${cuadre.ingMan}">${fmtMoney(cuadre.ingMan)}</b></div>
-        <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>
+        <div class="dband entra"><span class="dband-ico">${ico('grafica-subida')}</span><span class="dband-txt">+ Ingresos</span><b data-dinero="ingman" data-current-cents="${cuadre.ingMan}">${fmtMoney(cuadre.ingMan)}</b></div>
+        <div class="dband sale"><span class="dband-ico">${ico('grafica-bajada')}</span><span class="dband-txt">− Egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>
         <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
-        ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
-        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>` : ''}
+        ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">${ico('corazon')}</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
+        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">${ico('caja')}</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>` : ''}
       </div>
       <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini drawer-progress"><div class="fill" data-fill style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
         <p class="muted">Avance del día: <b data-pct>${s.pctCobrado.toFixed(0)}%</b> · ${estadoDrawer}</p>
       </div>
       <div class="drawer-rows drawer-horas">
-        <div class="drow"><span>🟢 Apertura</span><b>${aperturaTxt}</b></div>
-        <div class="drow"><span>🔴 Cierre</span><b>${cierreTxt}</b></div>
+        <div class="drow"><span><span class="dot dot-v"></span>Apertura</span><b>${aperturaTxt}</b></div>
+        <div class="drow"><span><span class="dot dot-r"></span>Cierre</span><b>${cierreTxt}</b></div>
       </div>
     </div>`;
   } else if (carteras.length) {
@@ -138,23 +138,71 @@ function drawerHtml(req) {
     <nav class="drawer-nav">
       <a href="/carteras">Carteras</a>
       ${d ? `<span class="drawer-label drawer-sep">OPCIONES DE LA CARTERA</span>
-      <a href="/cartera/${d.portfolio.id}">🛒 Ventas</a>
-      <a href="/cartera/${d.portfolio.id}/directorio">👤 Clientes</a>
-      <a href="/cartera/${d.portfolio.id}/por-terminar">🔔 Por terminar${nPorTerminar ? ` (${nPorTerminar})` : ''}</a>
-      <a href="/cartera/${d.portfolio.id}/terminados">✅ Terminados${d.s && d.s.terminados && d.s.terminados.length ? ` (${d.s.terminados.length})` : ''}</a>
-      <a href="/cartera/${d.portfolio.id}/resumen">📋 Resumen del día</a>
-      ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/corte">✂️ Corte del día</a>` : ''}
-      <a href="/cartera/${d.portfolio.id}/semana">📅 Clientes por semana</a>
-      <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
-      ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
-      <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
-      ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
+      <a href="/cartera/${d.portfolio.id}">${ico('ventas')} Ventas</a>
+      <a href="/cartera/${d.portfolio.id}/directorio">${ico('clientes')} Clientes</a>
+      <a href="/cartera/${d.portfolio.id}/por-terminar">${ico('campana')} Por terminar${nPorTerminar ? ` (${nPorTerminar})` : ''}</a>
+      <a href="/cartera/${d.portfolio.id}/terminados">${ico('check-circulo')} Terminados${d.s && d.s.terminados && d.s.terminados.length ? ` (${d.s.terminados.length})` : ''}</a>
+      <a href="/cartera/${d.portfolio.id}/resumen">${ico('bitacora')} Resumen del día</a>
+      ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/corte">${ico('caja')} Corte del día</a>` : ''}
+      <a href="/cartera/${d.portfolio.id}/semana">${ico('cobros')} Clientes por semana</a>
+      <a href="/cartera/${d.portfolio.id}/lista">${ico('impresora')} Lista imprimible</a>
+      ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">${ico('carteras')} Tu resumen de ayer</a>` : ''}
+      <a href="/cartera/${d.portfolio.id}/movimientos">${ico('movs')} Movimientos</a>` : ''}
+      ${user.role === 'admin' ? `<a href="/resumen-carteras">${ico('resumen')} Resumen de carteras</a><a href="/admin">${ico('admin')} Administración</a><a href="/bitacora">${ico('bitacora')} Bitácora</a>` : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
-      <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
+      <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>${ico('campana')} Activar notificaciones</button>
       <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
-      <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">🚪 Salir</button></form>
+      <form method="post" action="/logout">${csrfField(req)}<button class="drawer-linkbtn" type="submit">${ico('salir')} Salir</button></form>
     </nav>
   </aside>`;
+}
+
+
+// Iconos de linea de la propia app: un solo juego, trazo fino y el
+// color del texto donde van (nada de emojis en la interfaz).
+const ICO_PATHS = {
+  inicio: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/>',
+  carteras: '<path d="M5 20v-6"/><path d="M11 20V6"/><path d="M17 20v-9"/><path d="M3 20h18"/>',
+  cobros: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/>',
+  mas: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/>',
+  ventas: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3"/><path d="M6.5 9.8h.01M17.5 15.2h.01"/>',
+  clientes: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3.5 20c1-3.2 3-4.7 5.5-4.7s4.5 1.5 5.5 4.7"/><path d="M15.5 5.3a3.5 3.5 0 0 1 0 6.4"/><path d="M17.3 15.7c1.6.6 2.7 1.9 3.2 4.1"/>',
+  resumen: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/>',
+  admin: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/>',
+  bitacora: '<path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  'check-circulo': '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
+  campana: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  banco: '<path d="M3.5 9.5L12 4l8.5 5.5"/><path d="M5 10v8M9.7 10v8M14.3 10v8M19 10v8"/><path d="M3.5 20.5h17"/><path d="M3.5 9.5h17"/>',
+  interes: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/>',
+  'flecha-abajo': '<path d="M12 4v13"/><path d="M6 11.5l6 6 6-6"/>',
+  'grafica-subida': '<path d="M3.5 17.5l5.5-5.5 3.5 3.5 6-6.5"/><path d="M15 9h4v4"/>',
+  'grafica-bajada': '<path d="M3.5 6.5l5.5 5.5 3.5-3.5 6 6.5"/><path d="M15 15h4v-4"/>',
+  corazon: '<path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6A4.6 4.6 0 0 1 8 5c1.7 0 3.2.9 4 2.2C12.8 5.9 14.3 5 16 5a4.6 4.6 0 0 1 4.5 4.6c0 3.7-3.5 6.9-8.5 10.9z"/>',
+  caja: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M3 12.5h18"/><path d="M16.5 15.8h.01"/>',
+  alerta: '<path d="M12 4L22 20H2z"/><path d="M12 10v4.5"/><path d="M12 17.5h.01"/>',
+  rayo: '<path d="M13 2.5L4.5 13.5H11l-1 8L18.5 10H12z"/>',
+  pin: '<path d="M12 21.5S5 15.8 5 10a7 7 0 1 1 14 0c0 5.8-7 11.5-7 11.5z"/><circle cx="12" cy="10" r="2.8"/>',
+  telefono: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.08 4.18 2 2 0 0 1 4.06 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/>',
+  lapiz: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  info: '<circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.5"/><path d="M12 7.8h.01"/>',
+  camara: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  salir: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+  candado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  carpeta: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  check: '<path d="M4 12.5l5 5L20 6.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  impresora: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  tarjeta: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>',
+  reloj: '<circle cx="12" cy="12" r="9.2"/><path d="M12 7v5l3.5 2"/>',
+  maleta: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3 13h18"/>',
+  doc: '<path d="M6 2.5h8L19 7.5v14H6z"/><path d="M13.5 2.5v5.5H19"/>',
+  basura: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/>',
+  movs: '<path d="M7 4v13"/><path d="M3.5 13.5L7 17l3.5-3.5"/><path d="M17 20V7"/><path d="M13.5 10.5L17 7l3.5 3.5"/>'
+};
+function ico(nombre) {
+  return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO_PATHS[nombre] || ''}</svg>`;
 }
 
 // Encabezado azul marino de pantalla, como el de las maquetas que
@@ -326,7 +374,7 @@ function pagoExtraHtml(p) {
   const hora = fmtHora(p.created_at);
   const pin = p.lat ? ` · <a target="_blank" rel="noopener" href="${mapaLink(p.lat, p.lng)}">Ver ubicación</a>` : '';
   const linea = (hora || pin) ? ` <span class="muted">${hora}${pin}</span>` : '';
-  const desc = p.descripcion ? `<div class="pago-desc">📝 ${esc(p.descripcion)}</div>` : '';
+  const desc = p.descripcion ? `<div class="pago-desc">${ico('bitacora')} ${esc(p.descripcion)}</div>` : '';
   return linea + desc;
 }
 
@@ -436,15 +484,15 @@ function camposPersonaHtml(v = {}, ambosRequeridos = false) {
   const campo = (ico, label, input) => `<div class="campo-card"><div class="campo-ico">${ico}</div><div class="campo-main"><div class="campo-label">${label}</div>${input}</div></div>`;
   const inp = (name, extra = '') => `<input class="campo-input" name="${name}" value="${esc(v[name] || '')}" autocomplete="off" ${extra}>`;
   return `
-    ${campo('👤', 'Nombre *', inp('nombre', 'required'))}
-    ${campo('👥', 'Apellido *', inp('apellido', ambosRequeridos ? 'required' : ''))}
-    ${campo('📱', 'Número de teléfono (WhatsApp)', inp('phone', 'inputmode="tel"'))}
-    ${campo('🛣️', 'Calle', inp('calle'))}
-    ${campo('🏘️', 'Colonia', inp('colonia'))}
-    ${campo('🏙️', 'Municipio', inp('municipio'))}
-    ${campo('📝', 'Referencia', inp('referencia'))}
-    ${campo('🧑', 'Nombre de referencia', inp('referencia_nombre'))}
-    ${campo('📞', 'Número de referencia', inp('referencia_telefono', 'inputmode="tel"'))}`;
+    ${campo(ico('mas'), 'Nombre *', inp('nombre', 'required'))}
+    ${campo(ico('clientes'), 'Apellido *', inp('apellido', ambosRequeridos ? 'required' : ''))}
+    ${campo(ico('telefono'), 'Número de teléfono (WhatsApp)', inp('phone', 'inputmode="tel"'))}
+    ${campo(ico('pin'), 'Calle', inp('calle'))}
+    ${campo(ico('pin'), 'Colonia', inp('colonia'))}
+    ${campo(ico('pin'), 'Municipio', inp('municipio'))}
+    ${campo(ico('bitacora'), 'Referencia', inp('referencia'))}
+    ${campo(ico('mas'), 'Nombre de referencia', inp('referencia_nombre'))}
+    ${campo(ico('telefono'), 'Número de referencia', inp('referencia_telefono', 'inputmode="tel"'))}`;
 }
 const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
 // Ícono de WhatsApp para la tarjeta del cliente (Víctor, 2026-12-21):
@@ -566,17 +614,17 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">💳</div>
+            <div class="campo-ico">${ico('tarjeta')}</div>
             <div class="campo-main">
               <div class="campo-label">Tipo de pago *</div>
               <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
-                <label><input type="radio" name="metodo" value="efectivo"${p.metodo === 'transferencia' ? '' : ' checked'}> 💵 Efectivo</label>
-                <label><input type="radio" name="metodo" value="transferencia"${p.metodo === 'transferencia' ? ' checked' : ''}> 🏦 Transferencia</label>
+                <label><input type="radio" name="metodo" value="efectivo"${p.metodo === 'transferencia' ? '' : ' checked'}> ${ico('ventas')} Efectivo</label>
+                <label><input type="radio" name="metodo" value="transferencia"${p.metodo === 'transferencia' ? ' checked' : ''}> ${ico('banco')} Transferencia</label>
               </div>
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">✔️</div>
+            <div class="campo-ico">${ico('check')}</div>
             <div class="campo-main campo-row">
               <div><div class="campo-titulo">Pago total de la deuda</div>
               <div class="campo-ayuda">Carga el saldo completo en el valor. Al guardar, la deuda queda en 0.</div></div>
@@ -584,7 +632,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card adelantar">
-            <div class="campo-ico">🧾</div>
+            <div class="campo-ico">${ico('resumen')}</div>
             <div class="campo-main">
               <div class="campo-titulo">Adelantar cuotas</div>
               <div class="campo-ayuda">Sube o baja cuántas cuotas cargar en el valor. También puedes escribir el monto a mano.</div>
@@ -597,7 +645,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">💵</div>
+            <div class="campo-ico">${ico('ventas')}</div>
             <div class="campo-main">
               <div class="campo-label">Valor *</div>
               <input class="campo-input pago-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(p.amount_cents / 100).toFixed(2)}">
@@ -605,7 +653,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📅</div>
+            <div class="campo-ico">${ico('cobros')}</div>
             <div class="campo-main">
               <div class="campo-label">Fecha del pago</div>
               <div class="campo-valor">${fmtFechaLarga(day)}</div>
@@ -613,14 +661,14 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📝</div>
+            <div class="campo-ico">${ico('bitacora')}</div>
             <div class="campo-main">
               <div class="campo-label">Descripción</div>
               <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Descripción del pago (opcional)" autocomplete="off" value="${esc(p.descripcion || '')}">
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📍</div>
+            <div class="campo-ico">${ico('pin')}</div>
             <div class="campo-main">
               <div class="campo-label">Ubicación GPS</div>
               <div class="campo-valor">Se conserva la ubicación con la que se registró el pago.</div>
@@ -633,7 +681,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
   const pagoHoyGrupoHtml = (quitarPagoHtml || editarPagoHtml) ? `<div class="sheet-group"><span class="sheet-group-title">Pago de hoy:</span> ${editarPagoHtml} ${quitarPagoHtml}</div>` : '';
   let statusBar = '';
   if (pagosHoy.length) statusBar = `<div class="cc-status pagado">✓ Pago: ${fmtMoney(totalPagadoHoy)}</div>`;
-  else if (pagadoConAdelanto) statusBar = `<div class="cc-status adelanto">🟠 Pagado con adelanto</div>`;
+  else if (pagadoConAdelanto) statusBar = `<div class="cc-status adelanto"><span class="dot dot-n"></span>Pagado con adelanto</div>`;
   else if (marca && marca.reason === 'sin_pago') statusBar = '<div class="cc-status nopago">✕ No dio pago</div>';
   else if (marca && marca.reason === 'nuevo_desembolso') statusBar = `<div class="cc-status desembolso">Desembolsó de nuevo${desembolsoHoy ? ': ' + fmtMoney(desembolsoHoy.monto_cents) : ''}</div>`;
   // Barra de la venta condonada (manda sobre las demás) y nota discreta de
@@ -641,18 +689,18 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
   let condNota = '';
   if (condonadaHoy) {
     statusBar = pagosHoy.length
-      ? `<div class="cc-status condonada">💙 Venta condonada · Pagó hoy ${fmtMoney(totalPagadoHoy)} · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`
-      : `<div class="cc-status condonada">💙 Venta condonada · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`;
+      ? `<div class="cc-status condonada">${ico('corazon')} Venta condonada · Pagó hoy ${fmtMoney(totalPagadoHoy)} · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`
+      : `<div class="cc-status condonada">${ico('corazon')} Venta condonada · Condonación: ${fmtMoney(condonadoHoyCents)}</div><p class="cc-leyenda">Después del corte del día ya no aparecerá en esta lista.</p>`;
   } else if (saldadaHoy) {
     statusBar = `<div class="cc-status saldada">✅ Terminó de pagar hoy · Pagó ${fmtMoney(totalPagadoHoy)}</div><p class="cc-leyenda">Seguirá visible hasta el cierre de la caja, por si hay que corregir algo.</p>`;
   } else if (condonadoHoyCents > 0) {
-    condNota = `<div class="cc-cond-nota">💙 Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
+    condNota = `<div class="cc-cond-nota">${ico('corazon')} Condonación hoy: ${fmtMoney(condonadoHoyCents)}</div>`;
   }
   // Nota naranja del adelanto, bajo la barra de estado: si su marca es
   // de hoy, hoy no paga (la cobertura es del mismo día del registro).
   let adelantoNota = '';
   if (adelantosHoyCliente.length) {
-    adelantoNota = `<div class="cc-adelanto-nota">🟠 Adelanto: no paga hoy</div>`;
+    adelantoNota = `<div class="cc-adelanto-nota"><span class="dot dot-n"></span>Adelanto: no paga hoy</div>`;
   }
   // Grupos extra de la hoja del cliente: los adelantos de hoy (la marca
   // registrada hoy ya lo cubre hoy) con su «Quitar adelanto», y las
@@ -694,9 +742,9 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             <div><span>Saldo</span><b>${fmtMoney(c.saldo_cents)}</b></div>
             <div><span>Pagado</span><b>${fmtMoney(pagadoReal)}</b></div>
           </div>
-          <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main"><div class="campo-label">Monto otorgado $ *</div><input class="campo-input ev-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(montoActual / 100).toFixed(2)}"></div></div>
-          <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><input class="campo-input ev-fecha" type="date" name="fecha" value="${esc(c.fecha_desembolso)}" max="${esc(fechaTopeEv)}"></div></div>
-          <div class="campo-card"><div class="campo-ico">📅</div><div class="campo-main"><div class="campo-label">Cobro</div><div class="campo-fijo">Semanal — 8 pagos · interés 44%</div></div></div>
+          <div class="campo-card"><div class="campo-ico">${ico('ventas')}</div><div class="campo-main"><div class="campo-label">Monto otorgado $ *</div><input class="campo-input ev-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(montoActual / 100).toFixed(2)}"></div></div>
+          <div class="campo-card"><div class="campo-ico">${ico('cobros')}</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><input class="campo-input ev-fecha" type="date" name="fecha" value="${esc(c.fecha_desembolso)}" max="${esc(fechaTopeEv)}"></div></div>
+          <div class="campo-card"><div class="campo-ico">${ico('cobros')}</div><div class="campo-main"><div class="campo-label">Cobro</div><div class="campo-fijo">Semanal — 8 pagos · interés 44%</div></div></div>
           <div class="venta-pie ev-pie">
             <div class="venta-pie-row"><span>Valor neto</span><b class="ev-neto">${fmtMoney(montoActual)}</b></div>
             <div class="venta-pie-row"><span>Interés (44%)</span><b class="ev-interes">${fmtMoney(totalCalc - montoActual)}</b></div>
@@ -759,17 +807,17 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">💳</div>
+            <div class="campo-ico">${ico('tarjeta')}</div>
             <div class="campo-main">
               <div class="campo-label">Tipo de pago *</div>
               <div class="sheet-metodo" role="radiogroup" aria-label="Forma de pago">
-                <label><input type="radio" name="metodo" value="efectivo" checked> 💵 Efectivo</label>
-                <label><input type="radio" name="metodo" value="transferencia"> 🏦 Transferencia</label>
+                <label><input type="radio" name="metodo" value="efectivo" checked> ${ico('ventas')} Efectivo</label>
+                <label><input type="radio" name="metodo" value="transferencia"> ${ico('banco')} Transferencia</label>
               </div>
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">✔️</div>
+            <div class="campo-ico">${ico('check')}</div>
             <div class="campo-main campo-row">
               <div><div class="campo-titulo">Pago total de la deuda</div>
               <div class="campo-ayuda">Carga el saldo completo en el valor. Al guardar, la deuda queda en 0.</div></div>
@@ -777,7 +825,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card adelantar">
-            <div class="campo-ico">🧾</div>
+            <div class="campo-ico">${ico('resumen')}</div>
             <div class="campo-main">
               <div class="campo-titulo">Adelantar cuotas</div>
               <div class="campo-ayuda">Sube o baja cuántas cuotas cargar en el valor. También puedes escribir el monto a mano.</div>
@@ -790,14 +838,14 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">💵</div>
+            <div class="campo-ico">${ico('ventas')}</div>
             <div class="campo-main">
               <div class="campo-label">Valor *</div>
               <input class="campo-input pago-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" value="${(Math.min(c.cuota_cents, c.saldo_cents) / 100).toFixed(2)}">
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📅</div>
+            <div class="campo-ico">${ico('cobros')}</div>
             <div class="campo-main">
               <div class="campo-label">Fecha del pago</div>
               <div class="campo-valor">${fmtFechaLarga(day)}</div>
@@ -805,14 +853,14 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📝</div>
+            <div class="campo-ico">${ico('bitacora')}</div>
             <div class="campo-main">
               <div class="campo-label">Descripción</div>
               <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Descripción del pago (opcional)" autocomplete="off">
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📍</div>
+            <div class="campo-ico">${ico('pin')}</div>
             <div class="campo-main">
               <div class="campo-label">Ubicación GPS</div>
               <div class="campo-valor gps-estado">Se guardará con el pago si el celular la comparte.</div>
@@ -832,13 +880,13 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">🟠</div>
+            <div class="campo-ico">${ico('reloj')}</div>
             <div class="campo-main">
               <div class="campo-ayuda">Este cliente <b>NO pagará en este día de cobro</b> (el de la caja abierta). El dinero ya se registró antes; esto es solo el control.</div>
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📅</div>
+            <div class="campo-ico">${ico('cobros')}</div>
             <div class="campo-main">
               <div class="campo-label">Fecha del adelanto</div>
               <div class="campo-valor">${fmtFechaLarga(day)}</div>
@@ -846,7 +894,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📝</div>
+            <div class="campo-ico">${ico('bitacora')}</div>
             <div class="campo-main">
               <div class="campo-label">Descripción</div>
               <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Descripción del adelanto (opcional)" autocomplete="off">
@@ -856,29 +904,29 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
         </form>
         </div>
         <div class="sheet-view sheet-view-opciones">
-        ${soloLectura ? `<p class="muted">🔒 Caja cerrada: esta cartera está en modo de consulta. Víctor debe abrir la caja para registrar pagos o marcas.</p>`
-        : condonadaHoy ? `<p class="muted">💙 Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : saldadaHoy ? `<p class="muted">✅ <b>Venta saldada</b>: liquidó hoy con ${fmtMoney(totalPagadoHoy)} y su saldo quedó en $0. Si fue un error, quita el pago de hoy aquí abajo y el cliente vuelve a estar activo con su saldo. Al cerrar la caja ya no aparecerá en esta lista.</p>` : `<button type="button" class="btn primary big abrir-pago">💵 Registrar pago</button>
-        <button type="button" class="btn adelanto big abrir-adelanto">🟠 Adelanto</button>
+        ${soloLectura ? `<p class="muted">${ico('candado')} Caja cerrada: esta cartera está en modo de consulta. Víctor debe abrir la caja para registrar pagos o marcas.</p>`
+        : condonadaHoy ? `<p class="muted">${ico('corazon')} Venta condonada hoy por ${fmtMoney(condonadoHoyCents)}. Después del corte del día ya no aparecerá en la lista.</p>` : saldadaHoy ? `<p class="muted">${ico('check-circulo')} <b>Venta saldada</b>: liquidó hoy con ${fmtMoney(totalPagadoHoy)} y su saldo quedó en $0. Si fue un error, quita el pago de hoy aquí abajo y el cliente vuelve a estar activo con su saldo. Al cerrar la caja ya no aparecerá en esta lista.</p>` : `<button type="button" class="btn primary big abrir-pago">${ico('ventas')} Registrar pago</button>
+        <button type="button" class="btn adelanto big abrir-adelanto">${ico('reloj')} Adelanto</button>
         ${marca ? `<form method="post" action="/cliente/${c.id}/quitar-nopago">${csrfField(req)}<button class="btn big danger" type="submit">Quitar marca</button></form>`
           : `<form method="post" action="/cliente/${c.id}/nopago">${csrfField(req)}<input type="hidden" name="reason" value="sin_pago"><button class="btn big nopago" type="submit">No dio pago</button></form>`}`}
-        <a class="btn big estado" href="/cliente/${c.id}/estado">📄 Estado de cuenta</a>
+        <a class="btn big estado" href="/cliente/${c.id}/estado">${ico('doc')} Estado de cuenta</a>
         ${pagoReciboDia ? `<div class="sheet-btnrow">
-          <a class="btn sheet-mid" href="/pago/${pagoReciboDia.id}/recibo">🧾 Recibo del pago del día</a>
+          <a class="btn sheet-mid" href="/pago/${pagoReciboDia.id}/recibo">${ico('resumen')} Recibo del pago del día</a>
         </div>` : ''}
         ${pagoHoyGrupoHtml}
         ${adelantoSheetHtml}
         ${condSheetHtml}
-        ${req.user.role === 'admin' ? `<button type="button" class="sheet-opt-btn abrir-editar-venta">✏️ Editar venta</button>` : ''}
-        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : `<a class="sheet-opt" ${waCaptureAttrs(c)}>💬 Enviar mensaje por WhatsApp (sin número registrado)</a>`}
+        ${req.user.role === 'admin' ? `<button type="button" class="sheet-opt-btn abrir-editar-venta">${ico('lapiz')} Editar venta</button>` : ''}
+        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">${ico('chat')} Enviar mensaje por WhatsApp</a>` : `<a class="sheet-opt" ${waCaptureAttrs(c)}>${ico('chat')} Enviar mensaje por WhatsApp (sin número registrado)</a>`}
         <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
         <div class="sheet-view sheet-view-mas" hidden>
           <button type="button" class="sheet-opt-btn volver-opciones">‹ Atrás</button>
-          <button type="button" class="sheet-opt-btn abrir-info">ℹ️ Información de la venta</button>
-          ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : `<a class="sheet-opt" ${waCaptureAttrs(c)}>💬 Enviar mensaje por WhatsApp (sin número registrado)</a>`}
-          ${puedeCondonar(req.user) && !c.termino_day_key && !soloLectura ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
-          ${req.user.role === 'admin' ? '<button type="button" class="sheet-opt-btn abrir-editar-venta">✏️ Editar venta</button>' : ''}
-          ${req.user.role === 'admin' ? `<form method="post" action="/cliente/${c.id}/eliminar" onsubmit="return confirm('¿Eliminar la venta de ${esc(c.name)}? Se borrará el crédito con su desembolso, pagos y registros. Es solo para corregir una venta capturada por error.')">${csrfField(req)}<input type="hidden" name="origen" value="venta"><button class="sheet-opt-btn danger" type="submit">🗑️ Eliminar venta</button></form>` : ''}
+          <button type="button" class="sheet-opt-btn abrir-info">${ico('info')} Información de la venta</button>
+          ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">${ico('chat')} Enviar mensaje por WhatsApp</a>` : `<a class="sheet-opt" ${waCaptureAttrs(c)}>${ico('chat')} Enviar mensaje por WhatsApp (sin número registrado)</a>`}
+          ${puedeCondonar(req.user) && !c.termino_day_key && !soloLectura ? `<button type="button" class="sheet-opt-btn abrir-condonar">${ico('corazon')} Condonar deuda</button>` : ''}
+          ${req.user.role === 'admin' ? `<button type="button" class="sheet-opt-btn abrir-editar-venta">${ico('lapiz')} Editar venta</button>` : ''}
+          ${req.user.role === 'admin' ? `<form method="post" action="/cliente/${c.id}/eliminar" onsubmit="return confirm('¿Eliminar la venta de ${esc(c.name)}? Se borrará el crédito con su desembolso, pagos y registros. Es solo para corregir una venta capturada por error.')">${csrfField(req)}<input type="hidden" name="origen" value="venta"><button class="sheet-opt-btn danger" type="submit">${ico('basura')} Eliminar venta</button></form>` : ''}
         </div>
         <div class="sheet-view sheet-view-info" hidden>
           <button type="button" class="sheet-opt-btn volver-mas">‹ Atrás</button>
@@ -895,7 +943,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             <div><span>Pagado</span><b>${fmtMoney(pagadoTotal)}</b></div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">💙</div>
+            <div class="campo-ico">${ico('corazon')}</div>
             <div class="campo-main">
               <div class="campo-label">Monto a condonar *</div>
               <div class="cond-atajos" role="group" aria-label="Atajos de condonación">
@@ -908,7 +956,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
             </div>
           </div>
           <div class="campo-card">
-            <div class="campo-ico">📝</div>
+            <div class="campo-ico">${ico('bitacora')}</div>
             <div class="campo-main">
               <div class="campo-label">Descripción / motivo</div>
               <input class="campo-input" type="text" name="descripcion" maxlength="200" placeholder="Motivo de la condonación (opcional)" autocomplete="off">
@@ -976,14 +1024,14 @@ function infoVentaHtml(c, s) {
   const progreso = Math.min(8, Math.max(0, 8 - (Number(c.cuotas_restantes) || 0)));
   const estado = !c.termino_day_key ? 'Activo'
     : c.termino_motivo === 'condonacion' ? 'Crédito condonado' : 'Terminó de pagar';
-  const ICONOS_INFO = { 'Cliente': '👤', 'Cartera': '💼', 'Fecha de desembolso': '📅', 'Monto otorgado (capital)': '💳', 'Cuota semanal': '💵', 'Pagos realizados': '✅', 'Pagos por cobrar': '🗓️', 'Total pagado': '💰', 'Deuda condonada': '💙', 'Saldo actual': '👛', 'Estado': '🔵', 'Dirección': '📍', 'WhatsApp': '💬', 'Referencia': '🏠', 'Referencia (nota)': '🏠' };
-  const fila = (k, v) => `<div class="info-row"><span class="info-ico">${ICONOS_INFO[k] || '•'}</span><span class="info-k">${k}</span><b>${v}</b></div>`;
+  const ICONOS_INFO = { 'Cliente': 'mas', 'Cartera': 'maleta', 'Fecha de desembolso': 'cobros', 'Monto otorgado (capital)': 'tarjeta', 'Cuota semanal': 'ventas', 'Pagos realizados': 'check-circulo', 'Pagos por cobrar': 'reloj', 'Total pagado': 'caja', 'Deuda condonada': 'corazon', 'Saldo actual': 'tarjeta', 'Estado': 'info', 'Dirección': 'pin', 'WhatsApp': 'chat', 'Referencia': 'inicio', 'Referencia (nota)': 'inicio' };
+  const fila = (k, v) => `<div class="info-row"><span class="info-ico">${ico(ICONOS_INFO[k] || 'info')}</span><span class="info-k">${k}</span><b>${v}</b></div>`;
   const faltasInfo = (s.faltasPorCliente && s.faltasPorCliente[c.id]) || 0;
   const semInfo = faltasInfo <= 0 ? { cls: 'bueno', label: 'Buen cliente' } : faltasInfo === 1 ? { cls: 'obs', label: 'En observación' } : { cls: 'atencion', label: 'Requiere atención' };
   const headInfo = `<div class="info-head"><div class="info-avatar">${esc(inicialesNombre(c.name))}</div><div class="info-head-txt"><div class="info-nombre">${esc(c.name)}</div><span class="sem-chip ${semInfo.cls}"><span class="sem-dot"></span>${semInfo.label}</span></div></div>`;
   const waBtnInfo = c.phone
-    ? `<a class="btn wa-big" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar recordatorio</a>`
-    : `<a class="btn wa-big" ${waCaptureAttrs(c)}>💬 Enviar recordatorio (sin número registrado)</a>`;
+    ? `<a class="btn wa-big" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">${ico('chat')} Enviar recordatorio</a>`
+    : `<a class="btn wa-big" ${waCaptureAttrs(c)}>${ico('chat')} Enviar recordatorio (sin número registrado)</a>`;
   // Si la persona tiene más créditos enlazados (renovaciones), se listan
   // aquí para que se vea su historial completo en Red Valor.
   const otrosCreditos = creditosDePersona(c.persona_id, c.id);
@@ -1159,7 +1207,7 @@ app.get('/inicio', auth.requireLogin, (req, res) => {
       <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
       <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
       <div class="drow"><span>Pendientes por cobrar</span><b>${pendientes} cliente${pendientes === 1 ? '' : 's'}</b></div>
-      <a class="drow drow-link" href="/cartera/${p.id}/por-terminar"><span>🔔 Por terminar</span><b>${porTerminar} ›</b></a>
+      <a class="drow drow-link" href="/cartera/${p.id}/por-terminar"><span>${ico('campana')} Por terminar</span><b>${porTerminar} ›</b></a>
       <p class="inicio-btn"><a class="btn primary big" href="/cartera/${p.id}">Ir a Ventas</a></p>
     </div>`;
   }).join('');
@@ -1213,7 +1261,7 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
     const pctT = tot.esperado > 0 ? Math.min(100, (tot.recaudado / tot.esperado) * 100) : 0;
     const sGen = { moraSaldoCents: tot.moraSaldo, moraClientes: tot.moraClientes, pctMoraSaldo: tot.saldo > 0 ? (tot.moraSaldo / tot.saldo) * 100 : 0 };
     generalCard = `<a class="card portfolio-card" href="/cartera-general">
-      <h2>🗂️ Cartera general</h2>
+      <h2>${ico('carteras')} Cartera general</h2>
       <div class="big-num">${fmtMoney(tot.recaudado)}</div>
       <div class="muted">recaudado hoy · ${tot.activos} clientes · saldo por recaudar ${fmtMoney(tot.saldo)}</div>
       <div>
@@ -1232,7 +1280,7 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
     <h1>Carteras</h1>
     <p class="muted">${esc(fmtFechaLarga(day))}</p>
     <div class="grid">${cards}${generalCard || (cards ? '' : '<p>No tienes carteras asignadas.</p>')}</div>
-    ${req.user.role === 'admin' ? '<p><a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
+    ${req.user.role === 'admin' ? `<p><a class="btn" href="/resumen-carteras">${ico('resumen')} Ver Resumen de carteras</a></p>` : ''}
   `));
 });
 
@@ -1411,18 +1459,18 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <input type="hidden" name="modo" value="credito">
         <div class="venta-sec">Cliente</div>
         <button type="button" class="venta-cliente-campo" id="venta-cliente-campo">
-          <span class="venta-cliente-txt" id="venta-cliente-txt">👤 Seleccionar cliente</span>
+          <span class="venta-cliente-txt" id="venta-cliente-txt">${ico('mas')} Seleccionar cliente</span>
           <span class="venta-cliente-flecha">›</span>
         </button>
         <div id="venta-cliente-detalle" class="venta-cliente-detalle" hidden></div>
         <p class="venta-aviso" id="venta-aviso" hidden></p>
         <div class="venta-sec">Condiciones</div>
-        <div class="campo-card"><div class="campo-ico">📅</div><div class="campo-main"><div class="campo-label">Tipo de cobro</div><div class="campo-fijo">Semanal</div></div></div>
-        <div class="campo-card"><div class="campo-ico">🗓️</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><input class="campo-input" type="date" name="fecha" id="venta-fecha" value="${day}" max="${todayKey()}"></div></div>
-        <div class="campo-card"><div class="campo-ico">🔔</div><div class="campo-main"><div class="campo-label">Primer cobro</div><div class="campo-fijo" id="venta-primer-cobro">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</div></div></div>
-        <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main"><div class="campo-label">Monto otorgado $</div><input class="campo-input" type="number" name="monto" id="venta-monto" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div></div>
+        <div class="campo-card"><div class="campo-ico">${ico('cobros')}</div><div class="campo-main"><div class="campo-label">Tipo de cobro</div><div class="campo-fijo">Semanal</div></div></div>
+        <div class="campo-card"><div class="campo-ico">${ico('cobros')}</div><div class="campo-main"><div class="campo-label">Fecha de registro</div><input class="campo-input" type="date" name="fecha" id="venta-fecha" value="${day}" max="${todayKey()}"></div></div>
+        <div class="campo-card"><div class="campo-ico">${ico('campana')}</div><div class="campo-main"><div class="campo-label">Primer cobro</div><div class="campo-fijo" id="venta-primer-cobro">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</div></div></div>
+        <div class="campo-card"><div class="campo-ico">${ico('ventas')}</div><div class="campo-main"><div class="campo-label">Monto otorgado $</div><input class="campo-input" type="number" name="monto" id="venta-monto" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div></div>
         <div class="venta-pie" id="venta-pie">
-          <div class="vp-titulo">🧮 Resumen de la venta</div>
+          <div class="vp-titulo">${ico('resumen')} Resumen de la venta</div>
           <div class="vp-cols">
             <div class="vp-col"><span>Interés</span><b>44%</b></div>
             <div class="vp-col"><span>Total a pagar</span><b id="vp-total">$0.00</b></div>
@@ -1464,7 +1512,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </div>`;
   // Los clientes que ya terminaron ya NO se listan al final de Ventas
   // (Víctor, 2026-12-20, igual que en Crecimiento Futuro): viven en el
-  // apartado «✅ Terminados» de las opciones de la cartera. Los que
+  // apartado «${ico('check-circulo')} Terminados» de las opciones de la cartera. Los que
   // terminan hoy siguen en la lista principal mientras la caja está
   // abierta, como siempre.
 
@@ -1476,7 +1524,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
         ${auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
           ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
-          : `<a class="cartera-switch-item" href="/cartera/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('')}${req.user.role === 'admin' ? '<a class="cartera-switch-item" href="/cartera-general"><span class="cs-check"></span>🗂️ Cartera general</a>' : ''}
+          : `<a class="cartera-switch-item" href="/cartera/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('')}${req.user.role === 'admin' ? `<a class="cartera-switch-item" href="/cartera-general"><span class="cs-check"></span>${ico('carteras')} Cartera general</a>` : ''}
       </div>
     </div>
     <script>
@@ -1511,17 +1559,17 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </script>
       <div class="drow"><span>Día</span><b>${esc(fmtFechaLarga(day))}</b></div>
       <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(portfolio)}</b></div>
-      <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta">🟢 Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : '<span class="rc-chip cerrada">🔒 Caja cerrada</span>'}</div>
+      <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta"><span class="dot dot-v"></span>Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : `<span class="rc-chip cerrada">${ico('candado')} Caja cerrada</span>`}</div>
     </div>
-    ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>🔒 Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
-    <div class="formas-strip">💰 Recaudado hoy: <b data-forma="recaudado">${fmtMoney(s.recaudado)}</b> <span class="formas-sep">·</span> Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
+    ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
+    <div class="formas-strip">${ico('ventas')} Recaudado hoy: <b data-forma="recaudado">${fmtMoney(s.recaudado)}</b> <span class="formas-sep">·</span> Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
     </div>
 
 ${agregarClienteHtml}
 
-${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <a class="pt-aviso" href="/cartera/${portfolio.id}/por-terminar">🔔 <span><b>${n} ${n === 1 ? 'cliente está' : 'clientes están'} por terminar su crédito</b> (2 pagos o menos). Toca para ver quiénes y preguntarles si desean renovar.</span></a>` : ''; })()}
+${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <a class="pt-aviso" href="/cartera/${portfolio.id}/por-terminar">${ico('campana')} <span><b>${n} ${n === 1 ? 'cliente está' : 'clientes están'} por terminar su crédito</b> (2 pagos o menos). Toca para ver quiénes y preguntarles si desean renovar.</span></a>` : ''; })()}
     <h2 id="clientes-titulo">Clientes (${listaClientes.length})</h2>
     <div class="sticky-tools">
       <div class="cc-search">
@@ -1670,7 +1718,7 @@ app.get('/cartera-general', auth.requireAdmin, (req, res) => {
         <button type="button" class="fchip cond" data-filter="condonaciones">Condonaciones <b data-count="condonaciones">${nCondonaciones}</b></button>
         <button type="button" class="fchip adelanto" data-filter="adelantos">Adelantos <b data-count="adelantos">${nAdelantos}</b></button>
         <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
-        <button type="button" class="fchip" data-filter="por-terminar">🔔 Por terminar <b data-count="por-terminar">${nPorTerminar}</b></button>
+        <button type="button" class="fchip" data-filter="por-terminar">${ico('campana')} Por terminar <b data-count="por-terminar">${nPorTerminar}</b></button>
       </div>
       <div class="orden-row" id="orden-row">
         <span class="orden-label">Ordenar por:</span>
@@ -2798,7 +2846,7 @@ app.post('/push/suscribir', auth.requireLogin, async (req, res) => {
   if (yaExistia) return res.json({ ok: true, prueba: false, yaActiva: true });
   const llego = await push.enviarASuscripcion(
     { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
-    { title: '🔔 Notificaciones activadas', body: 'Así te llegarán los avisos de Red Valor.', url: '/' }
+    { title: 'Notificaciones activadas', body: 'Así te llegarán los avisos de Red Valor.', url: '/' }
   );
   res.json({ ok: true, prueba: llego, yaActiva: false });
 });
@@ -3093,7 +3141,7 @@ function selectorMovimientosHtml(req, portfolio) {
   if (accesibles.length < 2) return '';
   const items = accesibles.map(p => p.id === portfolio.id
     ? `<span class=\"cartera-switch-item actual\"><span class=\"cs-check\">✓</span>${esc(p.name)}</span>`
-    : `<a class=\"cartera-switch-item\" href=\"/cartera/${p.id}/movimientos\"><span class=\"cs-check\"></span>${esc(p.name)}</a>`).join('') + (req.user.role === 'admin' ? '<a class=\"cartera-switch-item\" href=\"/cartera-general\"><span class=\"cs-check\"></span>🗂️ Cartera general</a>' : '');
+    : `<a class=\"cartera-switch-item\" href=\"/cartera/${p.id}/movimientos\"><span class=\"cs-check\"></span>${esc(p.name)}</a>`).join('') + (req.user.role === 'admin' ? `<a class=\"cartera-switch-item\" href=\"/cartera-general\"><span class=\"cs-check\"></span>${ico('carteras')} Cartera general</a>` : '');
   return `
     <div class="cartera-switch der" id="cartera-switch">
       <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
@@ -3183,7 +3231,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
     return `<div class="mov-card">
       <span class="mov-ico ${it.tipo}">${it.tipo === 'ingreso' ? '↑' : '↓'}</span>
       <div class="mov-info"><b>${esc(it.desc)}</b>
-        <div class="mov-fecha">📅 ${it.ts ? esc(fmtFechaHora(it.ts)) : esc(fmtFechaCorta(day))}</div>
+        <div class="mov-fecha">${ico('cobros')} ${it.ts ? esc(fmtFechaHora(it.ts)) : esc(fmtFechaCorta(day))}</div>
         <div class="mov-det">${esc(it.detalle)}</div></div>
       <div class="mov-lado">
         <div class="mov-monto ${it.tipo}">${it.tipo === 'ingreso' ? '+' : '−'} ${fmtMoney(it.monto)}</div>
@@ -3200,7 +3248,7 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
     ${selectorMovimientosHtml(req, portfolio)}
     <div class="card mov-head">
       <div class="mov-head-top">
-        <span class="mov-wallet">💼</span>
+        <span class="mov-wallet">${ico('maleta')}</span>
         <div class="mov-head-nombres"><div class="mov-consultando">CONSULTANDO</div><div class="mov-cartera">${esc(portfolio.name)}</div></div>
         <span class="mov-estado">${s.cerrado ? 'Día cerrado ✔' : (s.caja && s.caja.day_key === day) ? 'Día abierto' : 'Caja cerrada'} · ${esc(fmtFechaCorta(day))}</span>
       </div>
@@ -3216,13 +3264,13 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
     </div>
     ${req.user.role === 'admin' ? `<div class="card">
       ${s.caja
-        ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><input type="hidden" name="volver" value="/cartera/${portfolio.id}/movimientos"><button class="btn danger big" type="submit" style="width:100%">🔴 Cerrar caja</button></form>
+        ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><input type="hidden" name="volver" value="/cartera/${portfolio.id}/movimientos"><button class="btn danger big" type="submit" style="width:100%"><span class="dot dot-r"></span>Cerrar caja</button></form>
       <p class="muted" style="margin:6px 0 0">Caja abierta del ${esc(fmtFechaCorta(s.caja.day_key))}. Al cerrarla se genera el corte del día y ya no se registra nada hasta abrir otra caja.</p>`
-        : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/cartera/${portfolio.id}/movimientos"><button class="btn primary big" type="submit" style="width:100%">🟢 Abrir caja</button></form>
+        : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/cartera/${portfolio.id}/movimientos"><button class="btn primary big" type="submit" style="width:100%"><span class="dot dot-v"></span>Abrir caja</button></form>
       <p class="muted" style="margin:6px 0 0">Sin caja abierta: la cartera está en modo de consulta. La caja se abre con el día de hoy.</p>`}
     </div>` : ''}
     ${editable ? `<div class="card">
-      <h3 class="rc-semana-tit">⚡ Movimientos rápidos</h3>
+      <h3 class="rc-semana-tit">${ico('rayo')} Movimientos rápidos</h3>
       <div class="rc-fila"><span>Se recolectó en esta caja</span><b>${fmtMoney(s.recaudado)}</b></div>
       <div class="rc-fila"><span>Se desembolsó en esta caja</span><b>${fmtMoney(s.desembolsado)}</b></div>
       <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -3274,15 +3322,15 @@ app.get('/cartera/:id/movimientos', auth.requireLogin, (req, res) => {
           </div>
           <div class="campo-ayuda">Ingreso: entra dinero a la caja. Egreso: sale dinero.</div>
         </div></div>
-        <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main">
+        <div class="campo-card"><div class="campo-ico">${ico('ventas')}</div><div class="campo-main">
           <div class="campo-label">Valor *</div>
           <input class="campo-input" id="mov-monto" type="number" name="monto" step="0.01" min="0" inputmode="decimal" required placeholder="0">
         </div></div>
-        <div class="campo-card"><div class="campo-ico">📝</div><div class="campo-main">
+        <div class="campo-card"><div class="campo-ico">${ico('bitacora')}</div><div class="campo-main">
           <div class="campo-label">Descripción *</div>
           <input class="campo-input" id="mov-desc" name="descripcion" required placeholder="Descripción del movimiento">
         </div></div>
-        <div class="campo-card"><div class="campo-ico">💼</div><div class="campo-main">
+        <div class="campo-card"><div class="campo-ico">${ico('maleta')}</div><div class="campo-main">
           <div class="campo-label">Cartera</div>
           <div class="campo-valor">${esc(portfolio.name)}</div>
         </div></div>
@@ -3394,7 +3442,7 @@ function pagoDetalleHtml(p) {
   if (hora) partes.push(hora);
   let det = esc(partes.join(' · '));
   if (p.lat) det += ` · <a target="_blank" rel="noopener" href="${mapaLink(p.lat, p.lng)}">Ver ubicación</a>`;
-  if (p.descripcion) det += `<div class="pago-desc">📝 ${esc(p.descripcion)}</div>`;
+  if (p.descripcion) det += `<div class="pago-desc">${ico('bitacora')} ${esc(p.descripcion)}</div>`;
   return det;
 }
 const secPagoRow = p => secRow(esc(p.client_name), pagoDetalleHtml(p), fmtMoney(p.amount_cents), 'ok');
@@ -3411,14 +3459,14 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   res.send(layout(req, 'Corte del día', `
     ${pageHero(`Corte del día — ${esc(portfolio.name)}`, `${esc(fmtFechaLarga(day))} · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}`)}
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
-    <p class="muted">🟢 Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · 🔴 Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
+    <p class="muted"><span class="dot dot-v"></span>Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · <span class="dot dot-r"></span>Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">Descargar PDF de corte</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/corte.pdf?day=${day}" data-share-title="Corte del día — ${esc(portfolio.name)}">Enviar PDF de corte por WhatsApp</button>
       ${s.desembolsos.length ? `<a class="btn" href="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}">Descargar PDF de desembolsos</a>
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}" data-share-title="Desembolsos — ${esc(portfolio.name)}">Enviar PDF de desembolsos por WhatsApp</button>` : ''}
     </div>
-    ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
+    ${s.cerrado ? `<div class="celebra" data-celebrar>${ico('check-circulo')} <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>` : ''}
     <div class="card corte-hero">
       <span class="ch-label">SE COBRÓ</span>
       <div class="ch-monto">${fmtMoney(s.recaudado)}</div>
@@ -3441,8 +3489,8 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
     ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
       total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',
       pie: `<div class="sec-pie">
-        <div class="sec-pie-row"><span>💵 En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
-        <div class="sec-pie-row"><span>🏦 Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+        <div class="sec-pie-row"><span>${ico('ventas')} En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="sec-pie-row"><span>${ico('banco')} Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
         <div class="sec-pie-row fuerte"><span>Efectivo en mano (efectivo − desembolsos)</span><b>${fmtMoney(s.recaudadoEfectivo - s.desembolsado)}</b></div>
       </div>`
     })}
@@ -3504,12 +3552,12 @@ app.get('/cartera/:id/por-terminar', auth.requireLogin, (req, res) => {
         <div class="muted">Saldo ${fmtMoney(c.saldo_cents)} · Cuota ${fmtMoney(c.cuota_cents)} · Termina aprox. el ${esc(fmtFechaCorta(fechaTermino))}</div>
       </div>
       <span class="pt-badge">Le falta${uno ? '' : 'n'} ${n} pago${uno ? '' : 's'}</span>
-      ${wa ? `<a class="btn pt-wa" href="${wa}" target="_blank" rel="noopener">💬 Preguntar por WhatsApp</a>` : '<span class="muted">Sin teléfono registrado</span>'}
+      ${wa ? `<a class="btn pt-wa" href="${wa}" target="_blank" rel="noopener">${ico('chat')} Preguntar por WhatsApp</a>` : '<span class="muted">Sin teléfono registrado</span>'}
     </div>`;
   }).join('');
   res.send(layout(req, 'Por terminar', `
     <p><a href="/cartera/${portfolio.id}">← Volver a Ventas</a></p>
-    <h1>🔔 Por terminar — ${esc(portfolio.name)}</h1>
+    <h1>${ico('campana')} Por terminar — ${esc(portfolio.name)}</h1>
     <p class="muted">Clientes a los que les quedan <b>2 pagos o menos</b>: su crédito está por terminar. Recuérdales y pregúntales si desean <b>renovar</b>, para que no se les pase.</p>
     ${lista.length ? filas : '<div class="card"><p class="muted">Ningún cliente está por terminar su crédito en esta cartera. Aquí aparecen en cuanto les queden 2 pagos o menos.</p></div>'}
   `));
@@ -3550,7 +3598,7 @@ app.get('/cartera/:id/terminados', auth.requireLogin, (req, res) => {
   const filas = lista.map(p => {
     const creditos = p.creditos.map(c => `<a class="term-cred" href="/cliente/${c.id}/estado">
         <span class="term-cred-main">Crédito de ${fmtMoney(montoDe(c))} · Cuota ${fmtMoney(c.cuota_cents)}</span>
-        <span class="term-cred-det">Desembolsó el ${esc(fmtFechaCorta(c.fecha_desembolso))} · Terminó el ${esc(fmtFechaCorta(c.termino_day_key))} · ${c.termino_motivo === 'condonacion' ? '💙 Condonado' : '✓ Liquidado'}</span>
+        <span class="term-cred-det">Desembolsó el ${esc(fmtFechaCorta(c.fecha_desembolso))} · Terminó el ${esc(fmtFechaCorta(c.termino_day_key))} · ${c.termino_motivo === 'condonacion' ? `${ico('corazon')} Condonado` : '✓ Liquidado'}</span>
       </a>`).join('');
     return `<div class="cli-row" data-dir-row data-name="${esc(p.name)}" data-estado="terminado">
       <div class="cli-ava" style="background:${colorAvatar(p.creditos[0])}">${esc(inicialesNombre(p.name))}</div>
@@ -3563,7 +3611,7 @@ app.get('/cartera/:id/terminados', auth.requireLogin, (req, res) => {
   }).join('');
   res.send(layout(req, 'Terminados', `
     <p><a href="/cartera/${portfolio.id}">← Volver a Ventas</a></p>
-    <h1>✅ Terminados — ${esc(portfolio.name)}</h1>
+    <h1>${ico('check-circulo')} Terminados — ${esc(portfolio.name)}</h1>
     <p class="muted">Clientes que ya terminaron sus créditos en esta cartera, por nombre. Toca un crédito para ver su estado de cuenta con el detalle y las fechas.</p>
     <div class="cc-search">
       <input type="search" id="buscar-directorio" placeholder="Buscar cliente..." autocomplete="off">
@@ -3770,7 +3818,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
     const chipHtml = estado === 'activo'
       ? '<span class="cli-chip ok">✓ Activo</span>'
       : estado === 'condonado'
-        ? '<span class="cli-chip cond">💙 Condonado</span>'
+        ? `<span class="cli-chip cond">${ico('corazon')} Condonado</span>`
         : '<span class="cli-chip fin">Terminado</span>';
     const avatar = c.foto
       ? `<a class="cli-ava foto" href="/cliente/${c.id}/estado"><img src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}" loading="lazy"></a>`
@@ -3781,7 +3829,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
         ? `<span class="cli-dir">${PIN_SVG}<span>${esc(c.direccion)}</span></span>`
         : '<span class="cli-dir sin">Sin dirección registrada</span>';
     const extras = [];
-    if (c.phone) extras.push(`📞 ${esc(c.phone)}`);
+    if (c.phone) extras.push(`${ico('telefono')} ${esc(c.phone)}`);
     const ref = [c.referencia_nombre, c.referencia_telefono].filter(Boolean).map(esc).join(' · ');
     if (ref) extras.push(`Ref: ${ref}`);
     if (c.referencia) extras.push(`Referencia: ${esc(c.referencia)}`);
@@ -3797,8 +3845,8 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
       <div class="cli-side">
         ${chipHtml}
         <div class="cli-btns">
-          ${waMsg ? `<a class="cli-btn" target="_blank" rel="noopener" href="${waMsg}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">💬</a>` : `<a class="cli-btn sin-num" ${waCaptureAttrs(c)} title="Sin número registrado: toca para escribirlo y enviarle WhatsApp" aria-label="Enviar WhatsApp a ${esc(c.name)} (sin número registrado)">💬</a>`}
-          ${wa ? `<a class="cli-btn" target="_blank" rel="noopener" href="${wa}" title="Abrir WhatsApp" aria-label="Abrir WhatsApp de ${esc(c.name)}">📲</a>` : ''}
+          ${waMsg ? `<a class="cli-btn" target="_blank" rel="noopener" href="${waMsg}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">${ico('chat')}</a>` : `<a class="cli-btn sin-num" ${waCaptureAttrs(c)} title="Sin número registrado: toca para escribirlo y enviarle WhatsApp" aria-label="Enviar WhatsApp a ${esc(c.name)} (sin número registrado)">${ico('chat')}</a>`}
+          ${wa ? `<a class="cli-btn" target="_blank" rel="noopener" href="${wa}" title="Abrir WhatsApp" aria-label="Abrir WhatsApp de ${esc(c.name)}">${ico('telefono')}</a>` : ''}
           <a class="cli-btn" href="/cliente/${c.id}/editar?volver=directorio" title="Editar" aria-label="Editar a ${esc(c.name)}">✏️</a>
         </div>
       </div>
@@ -3807,7 +3855,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
   const filasPersonas = personasSinCredito.map(p => {
     const urlEditar = `/persona/${p.id}/editar?cartera=${portfolio.id}`;
     const extras = [];
-    if (p.phone) extras.push(`📞 ${esc(p.phone)}`);
+    if (p.phone) extras.push(`${ico('telefono')} ${esc(p.phone)}`);
     const ref = [p.referencia_nombre, p.referencia_telefono].filter(Boolean).map(esc).join(' · ');
     if (ref) extras.push(`Ref: ${ref}`);
     if (p.referencia) extras.push(`Referencia: ${esc(p.referencia)}`);
@@ -4055,8 +4103,8 @@ app.get('/cartera/:id/resumen', auth.requireLogin, (req, res) => {
     <div class="grid stats-grid">
       <div class="card stat"><span>Se esperaba cobrar</span><b>${fmtMoney(s.esperado)}</b></div>
       <div class="card stat"><span>Recaudado</span><b>${fmtMoney(s.recaudado)}</b></div>
-      <div class="card stat"><span>💵 En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
-      <div class="card stat"><span>🏦 Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+      <div class="card stat"><span>${ico('ventas')} En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+      <div class="card stat"><span>${ico('banco')} Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
       <div class="card stat"><span>Falta por cobrar</span><b>${fmtMoney(Math.max(0, s.esperado - s.recaudado))}</b></div>
       <div class="card stat"><span>Avance</span><b>${s.pctCobrado.toFixed(1)}%</b></div>
     </div>
@@ -4129,7 +4177,7 @@ app.get('/cartera/:id/mora', auth.requireLogin, (req, res) => {
   const umP = um.previa ? um.previa.datos[portfolio.id] : null;
   const compSemanal = umA ? `
     <div class="card">
-      <h2>📊 Comparativo semanal de mora</h2>
+      <h2>${ico('carteras')} Comparativo semanal de mora</h2>
       <div class="drow"><span>Semana ${fmtFechaCorta(um.actual.weekStart)} – ${fmtFechaCorta(addDaysKey(um.actual.weekStart, 6))}</span><b>${umA.pctMora.toFixed(1)}%</b></div>
       <div class="drow"><span>Clientes en mora</span><b>${umA.clientesMora}</b></div>
       <div class="drow"><span>Semana anterior${um.previa ? ` (${fmtFechaCorta(um.previa.weekStart)} – ${fmtFechaCorta(addDaysKey(um.previa.weekStart, 6))})` : ''}</span><b>${umP ? umP.pctMora.toFixed(1) + '%' : '—'}</b></div>
@@ -4146,7 +4194,7 @@ app.get('/cartera/:id/mora', auth.requireLogin, (req, res) => {
       <div class="card stat"><span>Clientes en mora</span><b>${s.moraClientes}</b></div>
     </div>
     ${compSemanal}
-    ${s.enMora.length ? `<div class="dir-lista">${filas}</div>` : '<div class="card"><p class="muted">Sin clientes en mora. Ningún cliente de esta cartera trae faltas en los últimos 30 días. 🎉</p></div>'}
+    ${s.enMora.length ? `<div class="dir-lista">${filas}</div>` : '<div class="card"><p class="muted">Sin clientes en mora. Ningún cliente de esta cartera trae faltas en los últimos 30 días.</p></div>'}
   `));
 });
 
@@ -4248,7 +4296,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       const p = ev.p;
       const hora = fmtHora(p.created_at);
       return `<div class="tl-item">
-        <div class="tl-node pago">${p.metodo === 'transferencia' ? '🏦' : '💵'}</div>
+        <div class="tl-node pago">${p.metodo === 'transferencia' ? ico('banco') : ico('ventas')}</div>
         <div class="tl-card">
           <div class="tl-row"><b>Pago</b><span class="tl-monto">${fmtMoney(p.amount_cents)}</span></div>
           <div class="tl-sub">${fmtFechaCorta(p.day_key)}${hora ? ` · ${hora}` : ''} · #${p.id}</div>
@@ -4277,7 +4325,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
         ? `<div class="tl-div"></div><form method="post" action="/condonacion/${cd.id}/cancelar" onsubmit="return confirm('¿Cancelar esta condonación? El saldo del cliente sube de vuelta a como estaba.')">${csrfField(req)}<input type="hidden" name="volver" value="estado"><button class="btn small danger" type="submit">Cancelar condonación</button></form>`
         : '';
       return `<div class="tl-item">
-        <div class="tl-node condonacion">💙</div>
+        <div class="tl-node condonacion">${ico('corazon')}</div>
         <div class="tl-card">
           <div class="tl-row"><b>Deuda condonada</b><span class="tl-monto cond">−${fmtMoney(cd.amount_cents)}</span></div>
           <div class="tl-sub">${fmtFechaCorta(cd.day_key)}${hora ? ` · ${hora}` : ''}${cd.user_name ? ` · por ${esc(cd.user_name)}` : ''} · No es dinero en caja</div>
@@ -4290,7 +4338,7 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
       const a = ev.a;
       const hora = fmtHora(a.created_at);
       return `<div class="tl-item">
-        <div class="tl-node adelanto">🟠</div>
+        <div class="tl-node adelanto">${ico('reloj')}</div>
         <div class="tl-card">
           <div class="tl-row"><b>Cubierto por adelanto — hoy no le toca pagar</b></div>
           <div class="tl-sub">${fmtFechaCorta(a.day_key)}${hora ? ` · ${hora}` : ''} · Es solo el control, sin dinero: su pago ya se registró antes</div>
@@ -4514,7 +4562,7 @@ function diaPanel(portfolio) {
 function selectorResumenHtml(req, portfolio) {
   const items = auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
     ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
-    : `<a class="cartera-switch-item" href="/resumen-carteras/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('') + (req.user.role === 'admin' ? '<a class="cartera-switch-item" href="/cartera-general"><span class="cs-check"></span>🗂️ Cartera general</a>' : '');
+    : `<a class="cartera-switch-item" href="/resumen-carteras/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('') + (req.user.role === 'admin' ? `<a class="cartera-switch-item" href="/cartera-general"><span class="cs-check"></span>${ico('carteras')} Cartera general</a>` : '');
   return `
     <div class="cartera-switch der" id="cartera-switch">
       <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
@@ -4579,7 +4627,7 @@ function flujoSemanalHtml(portfolios) {
     </table>`;
   }).join('');
   return `<div class="card" id="rc-semanal">
-    <h2>📅 Recibido y desembolsado por semana</h2>
+    <h2>${ico('cobros')} Recibido y desembolsado por semana</h2>
     <p class="muted">Semanas de miércoles a martes (el miércoles es la primera cobranza y el sábado cobran todas las carteras). Recibido = pagos registrados en la semana; Desembolsado = montos otorgados de los créditos desembolsados en la semana.</p>
     ${tablas}
   </div>`;
@@ -4624,7 +4672,7 @@ app.get('/mora-semana', auth.requireAdmin, (req, res) => {
   }
   res.send(layout(req, 'Mora de la semana', `
     <p><a href="/resumen-carteras">← Resumen de carteras</a></p>
-    <h1>📈 Mora de la semana</h1>
+    <h1>${ico('alerta')} Mora de la semana</h1>
     ${cuerpo}
   `));
 });
@@ -4660,7 +4708,7 @@ function cortesAnterioresHtml(portfolios) {
   }).join('');
   if (!bloques) return '';
   return `<div class="card" id="rc-cortes">
-    <h2>🗂️ Cortes de días anteriores</h2>
+    <h2>${ico('carpeta')} Cortes de días anteriores</h2>
     <p class="muted">Los días que tuvieron caja en cada cartera, con lo cobrado y su reparto en capital e interés. Toca un día para ver su corte completo: los pagos, los no pagos y todo el detalle.</p>
     ${bloques}
   </div>`;
@@ -4682,7 +4730,7 @@ function cortesDeCarteraHtml(p) {
       <td class="num">${fmtMoney(c.desembolsado)}</td>
     </tr>`).join('');
   return `<div class="card">
-    <h2>🗂️ Cortes anteriores</h2>
+    <h2>${ico('carpeta')} Cortes anteriores</h2>
     <p class="muted">Los días que tuvieron caja en esta cartera. Toca un día para ver su corte completo.</p>
     <table class="tabla">
       <tr><th>Día</th><th class="num">Se cobró</th><th class="num">Capital</th><th class="num">Interés</th><th class="num">Pagos</th><th class="num">No pagos</th><th class="num">Desembolsado</th></tr>
@@ -4698,7 +4746,7 @@ function cortesDeCarteraHtml(p) {
 function semanaLunesHtml() {
   const s = stats.resumenSemanaLunes();
   return `<section class="card rc-global">
-    <h2 class="rc-semana-tit">📅 Semana de lunes a lunes</h2>
+    <h2 class="rc-semana-tit">${ico('cobros')} Semana de lunes a lunes</h2>
     <p class="muted" style="margin:0 0 6px">Del ${fmtFechaLarga(s.desde)} al ${fmtFechaLarga(s.hasta)} · Todas las carteras</p>
     <div class="rc-fila"><span>Recaudado</span><b>${fmtMoney(s.recaudado)}</b></div>
     <div class="rc-fila"><span>— de capital</span><b>${fmtMoney(s.capital)}</b></div>
@@ -4716,20 +4764,20 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     const cuadre = cuadreCaja(p.id, day, s);
     const abierta = !!s.caja;
     return `<div class="card rc-card" data-cartera-id="${p.id}">
-      <div class="rc-head"><span class="rc-avatar">${esc(inicialesNombre(p.name))}</span><h2>${esc(p.name)}</h2><span class="rc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</span><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span></div>
+      <div class="rc-head"><span class="rc-avatar">${esc(inicialesNombre(p.name))}</span><h2>${esc(p.name)}</h2><span class="rc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</span><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '<span class="dot dot-v"></span>Abierta' : '<span class="dot dot-g"></span>Cerrada'}</span></div>
       <div class="rc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span class="muted">${s.conteos.activos} clientes</span></div>
       <div class="progress rc-progress"><div class="fill" style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100).toFixed(0) : 0}%"></div></div>
       <div class="rc-rows">
         <div class="drow"><span>Asesor</span><b>${esc(asesorDeCartera(p.id))}</b></div>
         <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(p)}</b></div>
-        ${abierta ? `<div class="drow"><span>🟢 Apertura</span><b>${esc(fmtFechaHora(s.caja.opened_at))} · por ${esc(stats.nombreUsuario(s.caja.opened_by) || '')}</b></div>` : ''}
-        <div class="drow"><span>💰 Saldo de caja</span><b class="${cuadre.saldo < 0 ? 'rc-neg' : 'rc-pos'}">${fmtMoney(cuadre.saldo)}</b></div>
+        ${abierta ? `<div class="drow"><span><span class="dot dot-v"></span>Apertura</span><b>${esc(fmtFechaHora(s.caja.opened_at))} · por ${esc(stats.nombreUsuario(s.caja.opened_by) || '')}</b></div>` : ''}
+        <div class="drow"><span>${ico('caja')} Saldo de caja</span><b class="${cuadre.saldo < 0 ? 'rc-neg' : 'rc-pos'}">${fmtMoney(cuadre.saldo)}</b></div>
       </div>
       <div class="rc-actions">
         <a class="btn" href="/resumen-carteras/${p.id}">Ver resumen</a>
         ${abierta
-          ? `<form method="post" action="/cartera/${p.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(p.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><input type="hidden" name="volver" value="/resumen-carteras"><button class="btn danger" type="submit">🔴 Cerrar caja</button></form>`
-          : `<form method="post" action="/cartera/${p.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(p.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras"><button class="btn primary" type="submit">🟢 Abrir caja</button></form>`}
+          ? `<form method="post" action="/cartera/${p.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(p.name)}? Se genera el corte del día.')">${csrfField(req)}<input type="hidden" name="day" value="${s.caja.day_key}"><input type="hidden" name="volver" value="/resumen-carteras"><button class="btn danger" type="submit"><span class="dot dot-r"></span>Cerrar caja</button></form>`
+          : `<form method="post" action="/cartera/${p.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(p.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras"><button class="btn primary" type="submit"><span class="dot dot-v"></span>Abrir caja</button></form>`}
       </div>
     </div>`;
   }).join('');
@@ -4757,9 +4805,9 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
       </ul>
     </details>`;
   res.send(layout(req, 'Resumen de carteras', `
-    ${pageHero('🧾 Resumen de carteras', 'Carteras activas · Hoy')}
+    ${pageHero(`${ico('resumen')} Resumen de carteras`, 'Carteras activas · Hoy')}
     <p class="muted">Panel de cajas de la cuenta maestra: desde aquí se abre y se cierra la caja de cada cartera. Toca «Ver resumen» para el detalle completo de una caja.</p>
-    <p><a class="btn" href="/mora-semana">📈 Mora de la semana</a></p>
+    <p><a class="btn" href="/mora-semana">${ico('alerta')} Mora de la semana</a></p>
     ${totalesHtml}
     ${semanaLunesHtml()}
     ${cortesAnterioresHtml(portfolios)}
@@ -4786,19 +4834,19 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     : (s.cierre ? `${fmtFechaHora(s.cierre.closed_at)}${s.cierre.usuario ? ` · por ${esc(s.cierre.usuario)}` : ''}` : null);
   const bandasTotales = `
       <div class="rc-dinero">
-        <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudo del día</span><b>${fmtMoney(s.recaudado)}</b></div>
-        <div class="dband det"><span class="dband-ico">🏛️</span><span class="dband-txt">Del recaudo: capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div>
-        <div class="dband det"><span class="dband-ico">📈</span><span class="dband-txt">Del recaudo: interés</span><b>${fmtMoney(s.interesCobrado)}</b></div>
-        <div class="dband det"><span class="dband-ico">🧾</span><span class="dband-txt">Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
-        <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
-        <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
-        <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado</span><b>${fmtMoney(s.desembolsado)}</b></div>
+        <div class="dband entra"><span class="dband-ico">${ico('ventas')}</span><span class="dband-txt">+ Recaudo del día</span><b>${fmtMoney(s.recaudado)}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('banco')}</span><span class="dband-txt">Del recaudo: capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('interes')}</span><span class="dband-txt">Del recaudo: interés</span><b>${fmtMoney(s.interesCobrado)}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('resumen')}</span><span class="dband-txt">Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('ventas')}</span><span class="dband-txt">En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+        <div class="dband det"><span class="dband-ico">${ico('banco')}</span><span class="dband-txt">Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+        <div class="dband sale"><span class="dband-ico">${ico('flecha-abajo')}</span><span class="dband-txt">− Desembolsado</span><b>${fmtMoney(s.desembolsado)}</b></div>
         <span class="drawer-label drawer-sub">MOVIMIENTOS</span>
-        <div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>
-        <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>
+        <div class="dband entra"><span class="dband-ico">${ico('grafica-subida')}</span><span class="dband-txt">+ Ingresos</span><b>${fmtMoney(cuadre.ingMan)}</b></div>
+        <div class="dband sale"><span class="dband-ico">${ico('grafica-bajada')}</span><span class="dband-txt">− Egresos</span><b>${fmtMoney(cuadre.egrMan)}</b></div>
         <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
-        ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
-        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
+        ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">${ico('corazon')}</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
+        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">${ico('caja')}</span><span class="dband-txt">Saldo de caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>
       </div>`;
   // Lo que el «Resumen general» mostraba de esta cartera, calculado para
   // el mismo día del detalle (el día de la caja): saldo por recaudar con
@@ -4831,14 +4879,14 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       ${selectorResumenHtml(req, portfolio)}
     </div>
     <h1>Resumen de cartera — ${esc(portfolio.name)}</h1>
-    <p class="rc-chips"><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span> <span class="rc-chip info">Día de cobranza: ${diaCobranzaNombre(portfolio)}</span> <span class="rc-chip info">Día de la caja: ${esc(fmtFechaCorta(day))}</span></p>
+    <p class="rc-chips"><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '<span class="dot dot-v"></span>Abierta' : '<span class="dot dot-g"></span>Cerrada'}</span> <span class="rc-chip info">Día de cobranza: ${diaCobranzaNombre(portfolio)}</span> <span class="rc-chip info">Día de la caja: ${esc(fmtFechaCorta(day))}</span></p>
     <div class="rc-actions">
       <a class="btn" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">⬇️ Exportar</a>
       <a class="btn" href="/cartera/${portfolio.id}/corte?day=${day}">✂️ Ver corte del día</a>
     </div>
     ${abierta
-      ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn danger big" type="submit">🔴 Cerrar</button></form>`
-      : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn primary big" type="submit">🟢 Abrir caja</button></form>`}
+      ? `<form method="post" action="/cartera/${portfolio.id}/cerrar-dia" onsubmit="return confirm('¿Cerrar la caja de ${esc(portfolio.name)}? Se genera el corte del día y ya no se podrán registrar pagos hasta abrir otra caja.')">${csrfField(req)}<input type="hidden" name="day" value="${day}"><input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn danger big" type="submit"><span class="dot dot-r"></span>Cerrar</button></form>`
+      : `<form method="post" action="/cartera/${portfolio.id}/abrir-caja" onsubmit="return confirm('¿Abrir la caja de ${esc(portfolio.name)}?')">${csrfField(req)}<input type="hidden" name="volver" value="/resumen-carteras/${portfolio.id}"><button class="btn primary big" type="submit"><span class="dot dot-v"></span>Abrir caja</button></form>`}
     <div class="card">
       <h2>Resumen de caja</h2>
       <h3>Información</h3>

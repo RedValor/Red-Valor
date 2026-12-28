@@ -3,10 +3,9 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const { fmtMoney, fmtCuotas, fmtFechaCorta, fmtFechaLarga, fmtFechaHora } = require('./util');
 
-const LOGO = path.join(__dirname, '..', 'public', 'logo.jpg');
-// Logo en blanco y sin fondo, para la banda azul marino del encabezado:
-// el logo.jpg normal se veía como un cuadro claro sobre el azul.
-const LOGO_BLANCO = path.join(__dirname, '..', 'public', 'logo-blanco.png');
+// Logo nuevo de los PDF: el mismo de la solicitud nueva (monograma RV
+// con «RED VALOR» en serif, en azul marino sobre blanco).
+const LOGO_NUEVO = path.join(__dirname, '..', 'public', 'logo-pdf-nuevo.png');
 const NAVY = '#0d2b52';
 const NAVY2 = '#17457e';
 const GRAY = '#5a6572';
@@ -26,19 +25,18 @@ function toBuffer(doc) {
 function header(doc, titulo) {
   const w = doc.page.width;
   doc.save();
-  doc.rect(0, 0, w, 86).fill(NAVY);
-  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(17)
-    .text('RED VALOR S.A. DE C.V.', 48, 22, { width: w - 220 });
-  doc.font('Helvetica').fontSize(11).fillColor('#cfe0f4')
-    .text(titulo, 48, 48, { width: w - 220 });
-  // Logo blanco sin fondo, alineado a la derecha (proporción 1.309 del PNG).
-  try {
-    const altoLogo = 66;
-    const anchoLogo = Math.round(altoLogo * 1.309);
-    doc.image(LOGO_BLANCO, w - 48 - anchoLogo, 10, { height: altoLogo });
-  } catch { try { doc.image(LOGO, w - 150, 10, { height: 66 }); } catch { /* sin logo */ } }
+  // Encabezado blanco y minimalista (Víctor, 2026-12-28): fuera la
+  // banda azul; el azul queda solo en el logo nuevo, el título y una
+  // línea fina bajo el encabezado.
+  try { doc.image(LOGO_NUEVO, 48, 12, { height: 62 }); } catch { /* sin logo */ }
+  const anchoLogo = Math.round(62 * (1196 / 1021));
+  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(16)
+    .text(titulo, 48 + anchoLogo + 14, 27, { width: w - 96 - anchoLogo - 14 });
+  doc.font('Helvetica').fontSize(10.5).fillColor(GRAY)
+    .text('RED VALOR S.A. DE C.V.', 48 + anchoLogo + 14, 49, { width: w - 96 - anchoLogo - 14 });
+  doc.moveTo(48, 88).lineTo(w - 48, 88).strokeColor(NAVY).lineWidth(1.4).stroke();
   doc.restore();
-  doc.y = 108;
+  doc.y = 106;
   doc.fillColor('#111');
 }
 function seccion(doc, titulo, color = NAVY) {

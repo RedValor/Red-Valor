@@ -100,13 +100,13 @@ function drawerHtml(req) {
         <div class="dband entra"><span class="dband-ico">💵</span><span class="dband-txt">+ Recaudo del día</span><b data-dinero="recaudado" data-current-cents="${s.recaudado}">${fmtMoney(s.recaudado)}</b></div>
         <div class="dband det"><span class="dband-ico">💵</span><span class="dband-txt">En efectivo</span><b data-dinero="efectivo" data-current-cents="${s.recaudadoEfectivo}">${fmtMoney(s.recaudadoEfectivo)}</b></div>
         <div class="dband det"><span class="dband-ico">🏦</span><span class="dband-txt">Por transferencia</span><b data-dinero="transferencia" data-current-cents="${s.recaudadoTransferencia}">${fmtMoney(s.recaudadoTransferencia)}</b></div>
-        <div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado hoy</span><b data-dinero="desembolsado" data-current-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
+        ${user.role === 'admin' ? `<div class="dband sale"><span class="dband-ico">💸</span><span class="dband-txt">− Desembolsado hoy</span><b data-dinero="desembolsado" data-current-cents="${s.desembolsado}">${fmtMoney(s.desembolsado)}</b></div>
         <span class="drawer-label drawer-sub">MOVIMIENTOS</span>
         <div class="dband entra"><span class="dband-ico">📈</span><span class="dband-txt">+ Ingresos</span><b data-dinero="ingman" data-current-cents="${cuadre.ingMan}">${fmtMoney(cuadre.ingMan)}</b></div>
         <div class="dband sale"><span class="dband-ico">📉</span><span class="dband-txt">− Egresos</span><b data-dinero="egrman" data-current-cents="${cuadre.egrMan}">${fmtMoney(cuadre.egrMan)}</b></div>
         <div class="dmov-list" data-mov-lista>${movManualesListaHtml(cuadre)}</div>
         ${s.condonaciones.length ? `<div class="dband det"><span class="dband-ico">💙</span><span class="dband-txt">Deudas condonadas</span><b>${s.condonaciones.length} · ${fmtMoney(s.condonadoCents)}</b></div>` : ''}
-        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>
+        <div class="dband total${cuadre.saldo < 0 ? ' neg' : ''}"><span class="dband-ico">💰</span><span class="dband-txt">Saldo de caja</span><b data-dinero="saldo" data-current-cents="${cuadre.saldo}">${fmtMoney(cuadre.saldo)}</b></div>` : ''}
       </div>
       <div class="drawer-avance" data-progress data-recaudado-cents="${s.recaudado}" data-esperado-cents="${s.esperado}" data-cerrado="${s.cerrado ? 1 : 0}">
         <div class="progress mini drawer-progress"><div class="fill" data-fill style="width:${s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100).toFixed(0) : 0}%"></div></div>
@@ -193,12 +193,25 @@ function layout(req, title, body, extra = '') {
       }).join('');
     }
   }
+  let bottomNav = '';
+  if (user && user.role === 'asesor') {
+    const psNav = auth.accessiblePortfolios(user);
+    const pNav = psNav.find(x => x.id === user.last_portfolio_id) || psNav[0];
+    if (pNav) {
+      const pathNav = req.path || '';
+      const actI = pathNav === '/inicio' ? ' activo' : '';
+      const actC = pathNav.includes('/directorio') ? ' activo' : '';
+      const actV = pathNav.startsWith('/cartera/') && !actC ? ' activo' : '';
+      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI}" href="/inicio"><span class="bn-ico">🏠</span>Inicio</a><a class="bn-item${actV}" href="/cartera/${pNav.id}"><span class="bn-ico">💵</span>Ventas</a><a class="bn-item${actC}" href="/cartera/${pNav.id}/directorio"><span class="bn-ico">👤</span>Clientes</a></nav>`;
+    }
+  }
   const nav = user ? `
+    <input type="hidden" id="csrf-global" value="${csrfToken(req)}">
     <header class="topbar">
       <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-rv-nuevo-blanco.png" alt="Red Valor" class="brand-logo-h"></button>
       <nav class="topnav">${topnavHtml}</nav>
     </header>
-    ${drawerHtml(req)}` : '';
+    ${drawerHtml(req)}${bottomNav}` : '';
   const msg = req.query.msg ? `<div class="flash ok">${esc(req.query.msg)}</div>` : '';
   const err = req.query.err ? `<div class="flash error">${esc(req.query.err)}</div>` : '';
   return `<!DOCTYPE html>
@@ -211,7 +224,7 @@ function layout(req, title, body, extra = '') {
 ${PWA_HEAD}
 ${extra}
 </head>
-<body>
+<body${user && user.role === 'asesor' ? ' class="con-bottomnav"' : ''}>
 ${nav}
 <main class="container">
 ${msg}${err}
@@ -315,10 +328,19 @@ function diaVista(req, portfolioId) {
 // pedida por Víctor). Es solo un enlace wa.me con el texto codificado: abre el
 // chat con el mensaje listo y el asesor lo envía; no se manda nada solo.
 // Devuelve null si el cliente no tiene teléfono registrado.
+function waMensajePagoTexto(c) {
+  return `Buen día, ${c.name}. Me comunico de la financiera Red Valor. Le escribo para recordarle amablemente su pago: su cuota semanal es de ${fmtMoney(c.cuota_cents)}. Quedamos al pendiente. ¡Que tenga un excelente día!`;
+}
 function waMensajePagoLink(c) {
   if (!c.phone) return null;
-  const texto = `Buen día, ${c.name}. Me comunico de la financiera Red Valor. Le escribo para recordarle amablemente su pago: su cuota semanal es de ${fmtMoney(c.cuota_cents)}. Quedamos al pendiente. ¡Que tenga un excelente día!`;
-  return waLink(c.phone, texto);
+  return waLink(c.phone, waMensajePagoTexto(c));
+}
+// Botón de WhatsApp para clientes SIN número registrado (Víctor,
+// 2026-12-28): el botón aparece igual; al tocarlo, la app pide el
+// número, lo guarda en la ficha del cliente y abre el chat con el
+// mensaje listo (el envío lo hace la persona, como siempre).
+function waCaptureAttrs(c) {
+  return `href="#" data-wa-capture="${c.id}" data-wa-nombre="${esc(c.name)}" data-wa-texto="${encodeURIComponent(waMensajePagoTexto(c))}"`;
 }
 // ---------- Por terminar (renovaciones) ----------
 // Clientes cuyo crédito está por terminar: les quedan 2 pagos o menos
@@ -458,9 +480,12 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
     ? `<button class="btn small primary" type="submit" name="modo" value="cuota">Pagar todo el saldo (${fmtMoney(c.saldo_cents)})</button>`
     : `<button class="btn small primary" type="submit" name="modo" value="cuota">Cuota completa (${fmtMoney(c.cuota_cents)})</button>`;
   const faltas = s.faltasPorCliente ? (s.faltasPorCliente[c.id] || 0) : 0;
+  const totalCreditoCc = (Number(c.cuota_cents) || 0) * 8;
+  const atrasoCc = Math.min(faltas * (Number(c.cuota_cents) || 0), totalCreditoCc);
+  const pctMoraCc = totalCreditoCc > 0 && atrasoCc > 0 ? ((atrasoCc / totalCreditoCc) * 100).toFixed(1) : '0.0';
   const semaforo = faltas >= 2
-    ? `<span class="cc-badge critico">Crítico · ${faltas} faltas</span>`
-    : faltas === 1 ? '<span class="cc-badge atrasado">Atrasado · 1 falta</span>' : '';
+    ? `<span class="cc-badge critico">Crítico · ${faltas} faltas · Mora ${pctMoraCc}%</span>`
+    : faltas === 1 ? `<span class="cc-badge atrasado">Atrasado · 1 falta · Mora ${pctMoraCc}%</span>` : '';
   // El recibo del pago del día va promovido a botón mediano con emoji
   // en la hoja (fila .sheet-btnrow, junto a «Estado de cuenta»), igual
   // que en Crecimiento Futuro: apunta al pago más reciente del día
@@ -677,7 +702,7 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
           ${marca && marca.reason === 'nuevo_desembolso' ? '<span class="cc-badge">Desembolsó de nuevo</span>' : ''}
           ${semaforo}
         </div>
-        ${c.phone ? `<a class="cc-wa" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">${WA_SVG}</a>` : ''}
+        ${c.phone ? `<a class="cc-wa" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">${WA_SVG}</a>` : `<a class="cc-wa sin-num" ${waCaptureAttrs(c)} title="Sin número registrado: toca para escribirlo y enviarle WhatsApp" aria-label="Enviar WhatsApp a ${esc(c.name)} (sin número registrado)">${WA_SVG}</a>`}
                 ${c.foto ? `<div class="cc-avatar foto"><img src="/cliente/${c.id}/foto" alt="Foto de ${esc(c.name)}" loading="lazy"></div>` : `<div class="cc-avatar">${esc(inicialesNombre(c.name))}</div>`}
       </div>
       <div class="cc-cols">
@@ -822,13 +847,13 @@ function clienteCardHtml(req, c, s, soloLectura = false, etiquetaCartera = '') {
         ${adelantoSheetHtml}
         ${condSheetHtml}
         ${req.user.role === 'admin' ? `<button type="button" class="sheet-opt-btn abrir-editar-venta">✏️ Editar venta</button>` : ''}
-        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
+        ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : `<a class="sheet-opt" ${waCaptureAttrs(c)}>💬 Enviar mensaje por WhatsApp (sin número registrado)</a>`}
         <button type="button" class="sheet-opt-btn abrir-mas">⋮ Más opciones</button>
         </div>
         <div class="sheet-view sheet-view-mas" hidden>
           <button type="button" class="sheet-opt-btn volver-opciones">‹ Atrás</button>
           <button type="button" class="sheet-opt-btn abrir-info">ℹ️ Información de la venta</button>
-          ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : ''}
+          ${c.phone ? `<a class="sheet-opt" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar mensaje por WhatsApp</a>` : `<a class="sheet-opt" ${waCaptureAttrs(c)}>💬 Enviar mensaje por WhatsApp (sin número registrado)</a>`}
           ${puedeCondonar(req.user) && !c.termino_day_key && !soloLectura ? '<button type="button" class="sheet-opt-btn abrir-condonar">💙 Condonar deuda</button>' : ''}
           ${req.user.role === 'admin' ? '<button type="button" class="sheet-opt-btn abrir-editar-venta">✏️ Editar venta</button>' : ''}
           ${req.user.role === 'admin' ? `<form method="post" action="/cliente/${c.id}/eliminar" onsubmit="return confirm('¿Eliminar la venta de ${esc(c.name)}? Se borrará el crédito con su desembolso, pagos y registros. Es solo para corregir una venta capturada por error.')">${csrfField(req)}<input type="hidden" name="origen" value="venta"><button class="sheet-opt-btn danger" type="submit">🗑️ Eliminar venta</button></form>` : ''}
@@ -1074,12 +1099,44 @@ function anillo(pct, color, etiqueta, detalle) {
 // no tiene ninguna registrada o ya no tiene acceso a ella, entra a la
 // PRIMERA de su lista. La lista completa de carteras vive en /carteras.
 app.get('/', auth.requireLogin, (req, res) => {
+  if (req.user.role === 'asesor') return res.redirect('/inicio');
   const portfolios = auth.accessiblePortfolios(req.user);
   if (!portfolios.length) return res.redirect('/carteras');
   const ultima = req.user.last_portfolio_id
     ? portfolios.find(p => p.id === req.user.last_portfolio_id)
     : null;
   res.redirect(`/cartera/${(ultima || portfolios[0]).id}`);
+});
+
+// Inicio del asesor (Víctor, 2026-12-28): su resumen propio con los
+// datos que le sirven — pagos de hoy, recaudado, efectivo y
+// transferencia, pendientes y por terminar de SU cartera. Nada de
+// capital, interés ni datos de otras carteras.
+app.get('/inicio', auth.requireLogin, (req, res) => {
+  if (req.user.role !== 'asesor') return res.redirect('/carteras');
+  const portfolios = auth.accessiblePortfolios(req.user);
+  const cards = portfolios.map(p => {
+    const dia = stats.diaDeTrabajo(p.id) || todayKey();
+    const s = stats.statsCartera(p, dia);
+    const porTerminar = clientesPorTerminar(p.id).length;
+    const pendientes = Math.max(0, s.conteos.esperados - s.conteos.pagaronClientes);
+    const pct = s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0;
+    return `<div class="card inicio-card">
+      <div class="inicio-head"><h2>${esc(p.name)}</h2><span class="muted">${esc(fmtFechaLarga(dia))}</span></div>
+      <div class="inicio-pagos"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
+      <div class="progress"><div class="fill" style="width:${pct.toFixed(0)}%"></div></div>
+      <div class="drow"><span>Recaudado hoy</span><b>${fmtMoney(s.recaudado)}</b></div>
+      <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
+      <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>
+      <div class="drow"><span>Pendientes por cobrar</span><b>${pendientes} cliente${pendientes === 1 ? '' : 's'}</b></div>
+      <a class="drow drow-link" href="/cartera/${p.id}/por-terminar"><span>🔔 Por terminar</span><b>${porTerminar} ›</b></a>
+      <p class="inicio-btn"><a class="btn primary big" href="/cartera/${p.id}">Ir a Ventas</a></p>
+    </div>`;
+  }).join('');
+  res.send(layout(req, 'Inicio', `
+    <h1>Inicio</h1>
+    <p class="muted">Hola, <b>${esc(req.user.display_name || req.user.username)}</b>. Esto es lo de tu cartera hoy.</p>
+    ${cards}`));
 });
 
 app.get('/carteras', auth.requireLogin, (req, res) => {
@@ -3336,9 +3393,9 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <div class="drow"><span>Adelantos (ya pagados antes)</span><b>−${fmtMoney(s.adelantosCents)}</b></div>
       ${s.sinRegistrarCents ? `<div class="drow"><span>Falta por registrar</span><b>−${fmtMoney(s.sinRegistrarCents)}</b></div>` : ''}
       <div class="sec-saldo"><span>Se cobró</span><b>${fmtMoney(s.recaudado)}</b></div>
-      <div class="drow"><span>— de capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div>
-      <div class="drow"><span>— de interés</span><b>${fmtMoney(s.interesCobrado)}</b></div>
-      <p class="sec-nota">Lo que se esperaba cobrar hoy, lo que no entró y lo que sí se cobró, con su reparto en capital e interés.</p>
+      ${req.user.role === 'admin' ? `<div class="drow"><span>— de capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div>
+      <div class="drow"><span>— de interés</span><b>${fmtMoney(s.interesCobrado)}</b></div>` : ''}
+      <p class="sec-nota">Lo que se esperaba cobrar hoy, lo que no entró y lo que sí se cobró${req.user.role === 'admin' ? ', con su reparto en capital e interés' : ''}.</p>
     </div>
     ${secCard('Pagos recibidos', s.pagos.length, secLista(s.pagos, secPagoRow), {
       total: fmtMoney(s.recaudado), totalLabel: 'Total recaudado',
@@ -3638,6 +3695,18 @@ function waChatLink(phone) {
   const full = p.length === 10 ? '52' + p : p;
   return `https://wa.me/${full}`;
 }
+// Guardar el número de WhatsApp de un cliente desde el botón de
+// WhatsApp (Víctor, 2026-12-28): solo actualiza el teléfono.
+app.post('/cliente/:id/telefono', auth.requireLogin, (req, res) => {
+  const c = getClient(req, res, req.params.id);
+  if (!c) return;
+  let digitos = String((req.body && req.body.telefono) || '').replace(/\D/g, '');
+  if (digitos.length === 12 && digitos.startsWith('52')) digitos = digitos.slice(2);
+  if (digitos.length !== 10) return res.status(400).json({ ok: false, error: 'El número debe tener 10 dígitos.' });
+  db.prepare('UPDATE clients SET phone = ? WHERE id = ?').run(digitos, c.id);
+  res.json({ ok: true, telefono: digitos });
+});
+
 app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
   const portfolio = getPortfolio(req, res, req.params.id);
   if (!portfolio) return;
@@ -3687,7 +3756,7 @@ app.get('/cartera/:id/directorio', auth.requireLogin, (req, res) => {
       <div class="cli-side">
         ${chipHtml}
         <div class="cli-btns">
-          ${waMsg ? `<a class="cli-btn" target="_blank" rel="noopener" href="${waMsg}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">💬</a>` : ''}
+          ${waMsg ? `<a class="cli-btn" target="_blank" rel="noopener" href="${waMsg}" title="Enviar mensaje por WhatsApp" aria-label="Enviar mensaje por WhatsApp a ${esc(c.name)}">💬</a>` : `<a class="cli-btn sin-num" ${waCaptureAttrs(c)} title="Sin número registrado: toca para escribirlo y enviarle WhatsApp" aria-label="Enviar WhatsApp a ${esc(c.name)} (sin número registrado)">💬</a>`}
           ${wa ? `<a class="cli-btn" target="_blank" rel="noopener" href="${wa}" title="Abrir WhatsApp" aria-label="Abrir WhatsApp de ${esc(c.name)}">📲</a>` : ''}
           <a class="cli-btn" href="/cliente/${c.id}/editar?volver=directorio" title="Editar" aria-label="Editar a ${esc(c.name)}">✏️</a>
         </div>
@@ -4208,8 +4277,8 @@ app.get('/cliente/:id/estado', auth.requireLogin, (req, res) => {
         <div class="venta-box"><span>TOTAL</span><b>${fmtMoney(totalCredito)}</b></div>
         <div class="venta-box"><span>PAGADO</span><b class="verde-txt">${fmtMoney(totalPagado)}</b></div>
       </div>
-      <div class="venta-row"><span>Valor neto (capital)</span><b>${fmtMoney(capital)}</b></div>
-      <div class="venta-row"><span>Interés</span><b>${fmtMoney(interes)} · ${pctInteres.toFixed(1)}%</b></div>
+      ${req.user.role === 'admin' ? `<div class="venta-row"><span>Valor neto (capital)</span><b>${fmtMoney(capital)}</b></div>
+      <div class="venta-row"><span>Interés</span><b>${fmtMoney(interes)} · ${pctInteres.toFixed(1)}%</b></div>` : ''}
       <div class="venta-row"><span>Cuota semanal</span><b>${fmtMoney(c.cuota_cents)}</b></div>
       <div class="venta-row"><span>Pagos que le restan</span><b>${fmtCuotas(c.cuotas_restantes)}</b></div>
       <div class="venta-row"><span>Fecha de desembolso</span><b>${fmtFechaCorta(c.fecha_desembolso)}</b></div>

@@ -1135,3 +1135,44 @@ a.tdato:active { transform: scale(.97); }
    en blanco con «RED VALOR» en chiquito a un costado. El resto del
    tema limpio (fondo claro y tarjetas blancas) no cambia. */
 .topbar { background: linear-gradient(135deg, #0d2b52, #17457e); color: #fff; box-shadow: 0 2px 12px rgba(13, 43, 82, .28); }
+
+/* ============ Diseño nuevo (Víctor, 2026-12-28) ============
+   La paleta de las maquetas aprobadas: barra y tarjetas fuertes en
+   azul marino, fondos claros y todo legible. Los colores de pagos y
+   estados y las luces glow-* NO cambian. */
+/* Tarjeta resumen del estado de cuenta en azul marino */
+.venta-card { background: linear-gradient(150deg, #0d2b52, #17457e); color: #fff; border: none; box-shadow: 0 10px 26px rgba(13, 43, 82, .30); }
+.venta-card .venta-tag, .venta-card .venta-saldo-label { color: #a9c3e6; }
+.venta-card .venta-nombre, .venta-card .venta-saldo { color: #fff; }
+.venta-card .venta-box { background: rgba(255, 255, 255, .10); border-radius: 12px; padding: 8px 10px; }
+.venta-card .venta-box span { color: #a9c3e6; }
+.venta-card .venta-box b { color: #fff; }
+.venta-card .venta-box b.verde-txt { color: #7be2a8; }
+.venta-card .venta-row { border-top: 1px solid rgba(255, 255, 255, .16); color: #d7e5f6; }
+.venta-card .venta-row b { color: #fff; }
+.venta-card .progress { background: rgba(255, 255, 255, .25); }
+.venta-card .venta-row span { color: #a9c3e6; }
+.venta-card .btn { background: #fff; color: var(--navy); border-color: #fff; }
+.venta-card .btn.primary { background: #fff; color: var(--navy); border-color: #fff; }
+/* Botones y títulos con la paleta nueva */
+.btn.primary { background: linear-gradient(135deg, #0d2b52, #17457e); border-color: #0d2b52; color: #fff; }
+h1 { color: var(--navy); }
+/* Menú inferior del asesor: Inicio · Ventas · Clientes */
+.bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; background: #fff; border-top: 1px solid #dbe4ef; box-shadow: 0 -4px 16px rgba(13, 43, 82, .08); padding-bottom: env(safe-area-inset-bottom); }
+.bn-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 0 8px; color: #5b718c; text-decoration: none; font-size: .78rem; font-weight: 600; }
+.bn-item .bn-ico { font-size: 1.25rem; line-height: 1.1; }
+.bn-item.activo { color: var(--navy); }
+body.con-bottomnav { padding-bottom: 76px; }
+body.con-bottomnav .offline-pill { bottom: 88px; }
+body.con-bottomnav #toast-wrap { bottom: 88px; }
+/* Inicio del asesor */
+.inicio-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.inicio-head h2 { margin: 0; color: var(--navy); }
+.inicio-pagos { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 0 6px; }
+.inicio-pagos span { color: var(--muted, #5b718c); font-weight: 600; }
+.inicio-pagos b { font-size: 1.5rem; color: var(--navy); }
+.inicio-btn { margin: 12px 0 2px; }
+.inicio-btn .btn { display: block; text-align: center; }
+/* WhatsApp sin número registrado: mismo botón, más tenue */
+.cc-wa.sin-num { background: #edf1f6; opacity: .6; }
+.cli-btn.sin-num { opacity: .55; }

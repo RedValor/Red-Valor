@@ -2184,3 +2184,28 @@
     setInterval(consultar, 20000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) consultar(); });
   })();
+
+// ---------- WhatsApp a clientes sin número registrado (2026-12-28) ----------
+// El botón aparece igual en la tarjeta, la ficha y Clientes: al
+// tocarlo se pide el número, se guarda en la ficha del cliente y se
+// abre el chat con el mensaje de la cuota listo para enviar.
+document.addEventListener('click', function (ev) {
+  var a = ev.target && ev.target.closest ? ev.target.closest('[data-wa-capture]') : null;
+  if (!a) return;
+  ev.preventDefault();
+  var nombre = a.getAttribute('data-wa-nombre') || 'Este cliente';
+  var resp = window.prompt(nombre + ' no tiene número registrado. Escribe su número de WhatsApp (10 dígitos) y se guarda en su ficha:', '');
+  if (resp === null) return;
+  var digitos = String(resp).replace(/\D/g, '');
+  if (digitos.length === 12 && digitos.indexOf('52') === 0) digitos = digitos.slice(2);
+  if (digitos.length !== 10) { window.alert('Ese número no está completo: deben ser 10 dígitos.'); return; }
+  var tokenInput = document.querySelector('#csrf-global') || document.querySelector('input[name="_csrf"]');
+  fetch('/cliente/' + a.getAttribute('data-wa-capture') + '/telefono', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({ _csrf: tokenInput ? tokenInput.value : '', telefono: digitos })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.ok) window.open('https://wa.me/52' + digitos + '?text=' + a.getAttribute('data-wa-texto'), '_blank');
+    else window.alert('No se pudo guardar el número. Inténtalo de nuevo.');
+  }).catch(function () { window.alert('No se pudo guardar el número. Revisa tu conexión.'); });
+});

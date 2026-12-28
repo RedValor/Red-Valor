@@ -1412,3 +1412,8 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 @media screen and (min-width: 1024px) {
   .bottom-nav { left: 320px; }
 }
+
+/* Barra inferior SIN desenfoque (2026-12-28): el fondo translúcido
+   con backdrop-filter hacía que el iPhone duplicara la barra a media
+   pantalla al hacer scroll. Fondo blanco sólido, mismo diseño. */
+.bottom-nav { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; transform: translateZ(0); }

@@ -223,7 +223,7 @@ function layout(req, title, body, extra = '') {
       // La maestra ve la barra igual que los asesores: dentro de una
       // cartera, los datos de ESA cartera; fuera, el total global
       // (Víctor, 2026-12-21).
-      const mCartera = /^\/cartera\/(\d+)(\/|$)/.exec(req.path || '');
+      const mCartera = /^\/cartera\/(\d+)(\/|$)/.exec(req.path || '') || /^\/resumen-carteras\/(\d+)(\/|$)/.exec(req.path || '');
       const pVista = mCartera ? ps.find(x => x.id === Number(mCartera[1])) : null;
       if (pVista) {
         const st = stats.statsCartera(pVista, stats.diaDeTrabajo(pVista.id) || hoy);
@@ -256,7 +256,7 @@ function layout(req, title, body, extra = '') {
   let bottomNav = '';
   if (user && user.role === 'admin') {
     const pathAdm = req.path || '';
-    const mCarAdm = /^\/cartera\/(\d+)/.exec(pathAdm);
+    const mCarAdm = /^\/cartera\/(\d+)/.exec(pathAdm) || /^\/resumen-carteras\/(\d+)/.exec(pathAdm);
     const hrefInicioAdm = mCarAdm ? '/cartera/' + mCarAdm[1] : '/carteras';
     const actIni = (pathAdm === '/carteras' || pathAdm === '/' || !!mCarAdm) ? ' activo' : '';
     const actCar = pathAdm.startsWith('/resumen-carteras') ? ' activo' : '';
@@ -4949,15 +4949,14 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
   const sem = stats.semanaActual(portfolio.id);
   res.send(layout(req, `Inicio · ${portfolio.name}`, `
     ${pageHero(esc(portfolio.name), 'Asesor: ' + esc(asesorDeCartera(portfolio.id)) + ' · ' + esc(fmtFechaLarga(day)))}
+    <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SALDO POR RECAUDAR</div><div class="ch-monto">${fmtMoney(s.saldoPorRecaudar)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div><div><span>Interés</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div></div></div>
     <div class="card">
       <h2>${ico('info')} Información de la cartera</h2>
       <div class="rc-rows">
-        <div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>
-        <div class="drow"><span>Capital por recuperar</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div>
-        <div class="drow"><span>Interés por recuperar</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div>
         <div class="drow"><span>Mora</span><b class="mora-txt">${fmtMoney(s.moraSaldoCents)} · ${s.pctMoraSaldo.toFixed(1)}% · ${s.moraClientes} clientes</b></div>
         <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
         <div class="drow"><span>Esta semana</span><b>${sem.nuevos || 0} nuevos · ${sem.terminados || 0} terminados</b></div>
+        <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
       </div>
       <p class="fila-botones"><a class="btn" href="/cartera/${portfolio.id}/semana">${ico('cobros')} Clientes por semana</a> <a class="btn" href="/resumen-carteras/${portfolio.id}">${ico('resumen')} Resumen y cortes</a></p>
     </div>

@@ -577,7 +577,9 @@
                 ? card.getAttribute('data-cond') === '1'
                 : filtroActivo === 'adelantos'
                   ? card.getAttribute('data-adelanto') === '1'
-                  : card.getAttribute('data-status') === filtroActivo);
+                  : filtroActivo === 'por-terminar'
+                    ? (Number(card.getAttribute('data-restan') || 0) > 0 && Number(card.getAttribute('data-restan') || 0) <= 2)
+                    : card.getAttribute('data-status') === filtroActivo);
         var okTexto = !q || normalizar(card.getAttribute('data-name')).indexOf(q) !== -1;
         // Al buscar por nombre, la búsqueda manda sobre el apartado
         // activo (Víctor, 2026-12-20): si la clienta ya pagó y está en
@@ -600,7 +602,7 @@
     }
     function contarChips() {
       if (!chipsRow) return;
-      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0, criticos: 0, nuevos: 0, condonaciones: 0, adelantos: 0 };
+      var conteos = { todos: 0, pagado: 0, nopago: 0, 'sin-registrar': 0, criticos: 0, nuevos: 0, condonaciones: 0, adelantos: 0, 'por-terminar': 0 };
       lista.querySelectorAll('.client-card').forEach(function (card) {
         if (esPendiente(card)) conteos.todos++;
         var st = card.getAttribute('data-status');
@@ -609,6 +611,8 @@
         if (card.getAttribute('data-nuevo') === '1') conteos.nuevos++;
         if (card.getAttribute('data-cond') === '1') conteos.condonaciones++;
         if (card.getAttribute('data-adelanto') === '1') conteos.adelantos++;
+        var restanC = Number(card.getAttribute('data-restan') || 0);
+        if (restanC > 0 && restanC <= 2) conteos['por-terminar']++;
       });
       chipsRow.querySelectorAll('[data-count]').forEach(function (el) {
         var k = el.getAttribute('data-count');

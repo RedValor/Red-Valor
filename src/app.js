@@ -147,7 +147,7 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/lista">🖨️ Lista imprimible</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">📊 Tu resumen de ayer</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/movimientos">💸 Movimientos</a>` : ''}
-      ${user.role === 'admin' ? '<a href="/cartera-general">🗂️ Cartera general</a><a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
+      ${user.role === 'admin' ? '<a href="/resumen-carteras">🧾 Resumen de carteras</a><a href="/admin">Administración</a><a href="/bitacora">Bitácora</a>' : ''}
       <a href="/cambiar-clave">Mi contraseña</a>
       <button type="button" class="drawer-linkbtn instalar" id="btn-notificaciones" hidden>🔔 Activar notificaciones</button>
       <button type="button" class="drawer-linkbtn instalar" id="btn-instalar" hidden>Instalar la app en este celular</button>
@@ -1085,11 +1085,13 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
   stats.ensureWeeklySnapshots();
   const day = todayKey();
   const portfolios = auth.accessiblePortfolios(req.user);
+  const statsPor = {};
   const cards = portfolios.map(p => {
     // El «hoy» de cada tarjeta es el día de su caja abierta (la caja no
     // rueda a medianoche); sin caja abierta se usa el día calendario y la
     // tarjeta se marca «Caja cerrada».
     const s = stats.statsCartera(p, stats.diaDeTrabajo(p.id) || day);
+    statsPor[p.id] = s;
     const pct = s.esperado > 0 ? Math.min(100, (s.recaudado / s.esperado) * 100) : 0;
     const estadoCard = s.caja ? 'Día abierto' : (s.cerrado ? 'Día cerrado ✔' : 'Caja cerrada');
     return `<a class="card portfolio-card" href="/cartera/${p.id}">
@@ -1108,11 +1110,41 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
       <div class="cartera-card-pie"><span class="rc-chip ${s.caja ? 'abierta' : s.cerrado ? 'info' : 'cerrada'}">${estadoCard}</span><span class="muted">Desembolsado hoy: ${fmtMoney(s.desembolsado)}</span></div>
     </a>`;
   }).join('');
+  // La Cartera general va EN la selección de carteras, como una tarjeta
+  // más (Víctor, 2026-12-28), no como apartado aparte: agrega las cifras
+  // de todas las carteras (cada una en su día de trabajo).
+  let generalCard = '';
+  if (req.user.role === 'admin' && portfolios.length) {
+    const tot = { recaudado: 0, esperado: 0, activos: 0, saldo: 0, desembolsado: 0, moraSaldo: 0, moraClientes: 0, aVisitar: 0, visitados: 0 };
+    for (const p of portfolios) {
+      const s = statsPor[p.id];
+      tot.recaudado += s.recaudado; tot.esperado += s.esperado; tot.activos += s.conteos.activos;
+      tot.saldo += s.saldoPorRecaudar; tot.desembolsado += s.desembolsado; tot.moraSaldo += s.moraSaldoCents; tot.moraClientes += s.moraClientes;
+      tot.aVisitar += s.conteos.aVisitar; tot.visitados += s.conteos.visitados;
+    }
+    const pctT = tot.esperado > 0 ? Math.min(100, (tot.recaudado / tot.esperado) * 100) : 0;
+    const sGen = { moraSaldoCents: tot.moraSaldo, moraClientes: tot.moraClientes, pctMoraSaldo: tot.saldo > 0 ? (tot.moraSaldo / tot.saldo) * 100 : 0 };
+    generalCard = `<a class="card portfolio-card" href="/cartera-general">
+      <h2>🗂️ Cartera general</h2>
+      <div class="big-num">${fmtMoney(tot.recaudado)}</div>
+      <div class="muted">recaudado hoy · ${tot.activos} clientes · saldo por recaudar ${fmtMoney(tot.saldo)}</div>
+      <div>
+        <div class="progress mini"><div class="fill" style="width:${pctT.toFixed(0)}%"></div></div>
+        <div class="muted"><b>${pctT.toFixed(0)}%</b> del esperado de hoy</div>
+      </div>
+      <div class="card-rings">
+        ${anillo(tot.aVisitar > 0 ? (tot.visitados / tot.aVisitar) * 100 : 0, '#1d9e4b', 'Visitas hoy', `${tot.visitados} de ${tot.aVisitar} clientes`)}
+        ${anillo(pctT, '#0d2b52', 'Recaudo hoy', `${fmtMoney(tot.recaudado)} de ${fmtMoney(tot.esperado)}`)}
+      </div>
+      ${moraLineaHtml(sGen)}
+      <div class="cartera-card-pie"><span class="rc-chip info">Todas las carteras</span><span class="muted">Desembolsado hoy: ${fmtMoney(tot.desembolsado)}</span></div>
+    </a>`;
+  }
   res.send(layout(req, 'Carteras', `
     <h1>Carteras</h1>
     <p class="muted">${esc(fmtFechaLarga(day))}</p>
-    <div class="grid">${cards || '<p>No tienes carteras asignadas.</p>'}</div>
-    ${req.user.role === 'admin' ? '<p><a class="btn" href="/cartera-general">🗂️ Cartera general</a> <a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
+    <div class="grid">${cards}${generalCard || (cards ? '' : '<p>No tienes carteras asignadas.</p>')}</div>
+    ${req.user.role === 'admin' ? '<p><a class="btn" href="/resumen-carteras">🧾 Ver Resumen de carteras</a></p>' : ''}
   `));
 });
 
@@ -1508,7 +1540,7 @@ function datosGenerales(req) {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
   let cardsHtml = '';
   let total = 0;
-  const conteos = { nPagaron: 0, nNoPagaron: 0, nSinRegistrar: 0, nCriticos: 0, nNuevos: 0, nCondonaciones: 0, nAdelantos: 0, nPendientes: 0 };
+  const conteos = { nPagaron: 0, nNoPagaron: 0, nSinRegistrar: 0, nCriticos: 0, nNuevos: 0, nCondonaciones: 0, nAdelantos: 0, nPendientes: 0, nPorTerminar: 0 };
   const selloParts = [];
   const modoParts = [];
   for (const p of portfolios) {
@@ -1516,7 +1548,8 @@ function datosGenerales(req) {
     const etiqueta = `${esc(p.name)} · ${esc(asesorDeCartera(p.id))}`;
     cardsHtml += v.listaClientes.map(c => clienteCardHtml(req, c, v.s, v.soloLectura, etiqueta)).join('');
     total += v.listaClientes.length;
-    for (const k of Object.keys(conteos)) conteos[k] += v.conteos[k];
+    for (const k of Object.keys(v.conteos)) conteos[k] += v.conteos[k];
+    conteos.nPorTerminar += v.listaClientes.filter(c => c.cuotas_restantes > 0 && c.cuotas_restantes <= 2).length;
     selloParts.push([p.id, v.day, v.s.pagos.map(x => x.id).join(','), v.s.marcas.map(x => x.id).join(','), v.s.desembolsos.length, v.s.condonaciones.length, v.listaClientes.reduce((a, c) => a + c.saldo_cents, 0)].join('|'));
     modoParts.push([p.id, v.day, v.caja ? v.caja.id : 0, v.s.cerrado ? 1 : 0].join('|'));
   }
@@ -1526,7 +1559,7 @@ function datosGenerales(req) {
 
 app.get('/cartera-general', auth.requireAdmin, (req, res) => {
   const g = datosGenerales(req);
-  const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes } = g.conteos;
+  const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes, nPorTerminar } = g.conteos;
   res.send(layout(req, 'Cartera general', `
     <h1>Cartera general</h1>
     <p class="muted">${esc(fmtFechaLarga(todayKey()))} · Todas las carteras juntas, con los pagos y no pagos conforme los asesores los van registrando. La lista se actualiza sola.</p>
@@ -1544,6 +1577,7 @@ app.get('/cartera-general', auth.requireAdmin, (req, res) => {
         <button type="button" class="fchip cond" data-filter="condonaciones">Condonaciones <b data-count="condonaciones">${nCondonaciones}</b></button>
         <button type="button" class="fchip adelanto" data-filter="adelantos">Adelantos <b data-count="adelantos">${nAdelantos}</b></button>
         <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
+        <button type="button" class="fchip" data-filter="por-terminar">🔔 Por terminar <b data-count="por-terminar">${nPorTerminar}</b></button>
       </div>
       <div class="orden-row" id="orden-row">
         <span class="orden-label">Ordenar por:</span>

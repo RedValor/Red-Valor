@@ -60,6 +60,7 @@ function drawerHtml(req) {
   const d = req.drawerData || null;
   const carteras = auth.accessiblePortfolios(user);
   const opciones = carteras.map(p => `<option value="${p.id}"${d && d.portfolio.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const opcionesFinal = user.role === 'admin' ? opciones + '<option value="general">🗂️ Cartera general</option>' : opciones;
   let seccion = '';
   if (d) {
     const s = d.s;
@@ -84,7 +85,7 @@ function drawerHtml(req) {
     seccion = `
     <div class="drawer-sec">
       <label class="drawer-label">CARTERA
-        <select id="drawer-cartera">${opciones}</select>
+        <select id="drawer-cartera">${opcionesFinal}</select>
       </label>
       <div class="drawer-rows">
         <div class="drow"><span>Clientes</span><b data-drow="clientes">${s.conteos.activos}</b></div>
@@ -120,7 +121,7 @@ function drawerHtml(req) {
     seccion = `
     <div class="drawer-sec">
       <label class="drawer-label">IR A UNA CARTERA
-        <select id="drawer-cartera"><option value="">Elige una cartera…</option>${opciones}</select>
+        <select id="drawer-cartera"><option value="">Elige una cartera…</option>${opcionesFinal}</select>
       </label>
     </div>`;
   }
@@ -1383,7 +1384,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
         ${auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
           ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
-          : `<a class="cartera-switch-item" href="/cartera/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('')}
+          : `<a class="cartera-switch-item" href="/cartera/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('')}${req.user.role === 'admin' ? '<a class="cartera-switch-item" href="/cartera-general"><span class="cs-check"></span>🗂️ Cartera general</a>' : ''}
       </div>
     </div>
     <script>
@@ -1549,7 +1550,7 @@ function datosGenerales(req) {
     cardsHtml += v.listaClientes.map(c => clienteCardHtml(req, c, v.s, v.soloLectura, etiqueta)).join('');
     total += v.listaClientes.length;
     for (const k of Object.keys(v.conteos)) conteos[k] += v.conteos[k];
-    conteos.nPorTerminar += v.listaClientes.filter(c => c.cuotas_restantes > 0 && c.cuotas_restantes <= 2).length;
+    conteos.nPorTerminar += v.listaClientes.filter(c => c.cuotas_restantes > 0 && c.cuotas_restantes <= 2 && !(v.s.faltasPorCliente[c.id] || 0)).length;
     selloParts.push([p.id, v.day, v.s.pagos.map(x => x.id).join(','), v.s.marcas.map(x => x.id).join(','), v.s.desembolsos.length, v.s.condonaciones.length, v.listaClientes.reduce((a, c) => a + c.saldo_cents, 0)].join('|'));
     modoParts.push([p.id, v.day, v.caja ? v.caja.id : 0, v.s.cerrado ? 1 : 0].join('|'));
   }
@@ -3000,7 +3001,7 @@ function selectorMovimientosHtml(req, portfolio) {
   if (accesibles.length < 2) return '';
   const items = accesibles.map(p => p.id === portfolio.id
     ? `<span class=\"cartera-switch-item actual\"><span class=\"cs-check\">✓</span>${esc(p.name)}</span>`
-    : `<a class=\"cartera-switch-item\" href=\"/cartera/${p.id}/movimientos\"><span class=\"cs-check\"></span>${esc(p.name)}</a>`).join('');
+    : `<a class=\"cartera-switch-item\" href=\"/cartera/${p.id}/movimientos\"><span class=\"cs-check\"></span>${esc(p.name)}</a>`).join('') + (req.user.role === 'admin' ? '<a class=\"cartera-switch-item\" href=\"/cartera-general\"><span class=\"cs-check\"></span>🗂️ Cartera general</a>' : '');
   return `
     <div class="cartera-switch der" id="cartera-switch">
       <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
@@ -4403,7 +4404,7 @@ function diaPanel(portfolio) {
 function selectorResumenHtml(req, portfolio) {
   const items = auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
     ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
-    : `<a class="cartera-switch-item" href="/resumen-carteras/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('');
+    : `<a class="cartera-switch-item" href="/resumen-carteras/${p.id}"><span class="cs-check"></span>${esc(p.name)}</a>`).join('') + (req.user.role === 'admin' ? '<a class="cartera-switch-item" href="/cartera-general"><span class="cs-check"></span>🗂️ Cartera general</a>' : '');
   return `
     <div class="cartera-switch der" id="cartera-switch">
       <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>

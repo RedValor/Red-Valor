@@ -578,7 +578,7 @@
                 : filtroActivo === 'adelantos'
                   ? card.getAttribute('data-adelanto') === '1'
                   : filtroActivo === 'por-terminar'
-                    ? (Number(card.getAttribute('data-restan') || 0) > 0 && Number(card.getAttribute('data-restan') || 0) <= 2)
+                    ? (Number(card.getAttribute('data-restan') || 0) > 0 && Number(card.getAttribute('data-restan') || 0) <= 2 && Number(card.getAttribute('data-faltas') || 0) === 0)
                     : card.getAttribute('data-status') === filtroActivo);
         var okTexto = !q || normalizar(card.getAttribute('data-name')).indexOf(q) !== -1;
         // Al buscar por nombre, la búsqueda manda sobre el apartado
@@ -612,7 +612,7 @@
         if (card.getAttribute('data-cond') === '1') conteos.condonaciones++;
         if (card.getAttribute('data-adelanto') === '1') conteos.adelantos++;
         var restanC = Number(card.getAttribute('data-restan') || 0);
-        if (restanC > 0 && restanC <= 2) conteos['por-terminar']++;
+        if (restanC > 0 && restanC <= 2 && Number(card.getAttribute('data-faltas') || 0) === 0) conteos['por-terminar']++;
       });
       chipsRow.querySelectorAll('[data-count]').forEach(function (el) {
         var k = el.getAttribute('data-count');
@@ -1851,7 +1851,8 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') abrirMenu(false); });
   var selDrawerCartera = document.getElementById('drawer-cartera');
   if (selDrawerCartera) selDrawerCartera.addEventListener('change', function () {
-    if (selDrawerCartera.value) window.location.href = '/cartera/' + selDrawerCartera.value;
+    if (selDrawerCartera.value === 'general') window.location.href = '/cartera-general';
+    else if (selDrawerCartera.value) window.location.href = '/cartera/' + selDrawerCartera.value;
   });
 
   // ---------- Actualización en vivo de la vista de la cartera ----------

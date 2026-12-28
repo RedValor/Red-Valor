@@ -142,10 +142,7 @@ function drawerHtml(req) {
       <a href="/cartera/${d.portfolio.id}/directorio">${ico('clientes')} Clientes</a>
       <a href="/cartera/${d.portfolio.id}/por-terminar">${ico('campana')} Por terminar${nPorTerminar ? ` (${nPorTerminar})` : ''}</a>
       <a href="/cartera/${d.portfolio.id}/terminados">${ico('check-circulo')} Terminados${d.s && d.s.terminados && d.s.terminados.length ? ` (${d.s.terminados.length})` : ''}</a>
-      <a href="/cartera/${d.portfolio.id}/resumen">${ico('bitacora')} Resumen del día</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/corte">${ico('caja')} Corte del día</a>` : ''}
-      <a href="/cartera/${d.portfolio.id}/semana">${ico('cobros')} Clientes por semana</a>
-      <a href="/cartera/${d.portfolio.id}/lista">${ico('impresora')} Lista imprimible</a>
       ${user.role !== 'admin' ? `<a href="/cartera/${d.portfolio.id}/resumen-ayer">${ico('carteras')} Tu resumen de ayer</a>` : ''}
       <a href="/cartera/${d.portfolio.id}/movimientos">${ico('movs')} Movimientos</a>` : ''}
       ${user.role === 'admin' ? `<a href="/resumen-carteras">${ico('resumen')} Resumen de carteras</a><a href="/admin">${ico('admin')} Administración</a><a href="/bitacora">${ico('bitacora')} Bitácora</a>` : ''}
@@ -1209,6 +1206,11 @@ app.get('/inicio', auth.requireLogin, (req, res) => {
       <div class="drow"><span>Pendientes por cobrar</span><b>${pendientes} cliente${pendientes === 1 ? '' : 's'}</b></div>
       <a class="drow drow-link" href="/cartera/${p.id}/por-terminar"><span>${ico('campana')} Por terminar</span><b>${porTerminar} ›</b></a>
       <p class="inicio-btn"><a class="btn primary big" href="/cartera/${p.id}">Ir a Ventas</a></p>
+      <div class="inicio-accesos">
+        <a href="/cartera/${p.id}/resumen">${ico('bitacora')} Resumen del día</a>
+        <a href="/cartera/${p.id}/semana">${ico('cobros')} Clientes por semana</a>
+        <a href="/cartera/${p.id}/lista">${ico('impresora')} Lista imprimible</a>
+      </div>
     </div>`;
   }).join('');
   res.send(layout(req, 'Inicio', `
@@ -1566,6 +1568,9 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <div class="formas-strip">${ico('ventas')} Recaudado hoy: <b data-forma="recaudado">${fmtMoney(s.recaudado)}</b> <span class="formas-sep">·</span> Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
+      <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
+      <a class="btn" href="/cartera/${portfolio.id}/semana">Clientes por semana</a>
+      <a class="btn" href="/cartera/${portfolio.id}/lista">Lista imprimible</a>
     </div>
     ${req.user.role === 'admin' ? `
     <div class="card info-cartera">

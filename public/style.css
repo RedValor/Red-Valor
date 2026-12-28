@@ -1283,3 +1283,6 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .info-cartera .ic-titulo { display: flex; align-items: center; gap: 8px; font-size: 1.12rem; color: var(--navy); margin: 0 0 6px; }
 .info-links { margin: 10px 0 2px; font-size: .95rem; }
 .info-links a { color: var(--navy2); font-weight: 700; text-decoration: none; }
+.inicio-accesos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.inicio-accesos a { display: inline-flex; align-items: center; gap: 6px; background: #eef2f8; border: 1px solid #dfe8f2; color: var(--navy); border-radius: 999px; padding: 8px 13px; font-size: .9rem; font-weight: 700; text-decoration: none; }
+.inicio-accesos a .ic { width: 17px; height: 17px; }

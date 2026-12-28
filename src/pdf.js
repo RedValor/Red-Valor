@@ -6,14 +6,14 @@ const { fmtMoney, fmtCuotas, fmtFechaCorta, fmtFechaLarga, fmtFechaHora } = requ
 // Logo de los PDF (diseno estilo banco, Victor, 2026-12-28): el
 // lockup horizontal de la app, monograma RV + «RED VALOR» a un costado,
 // en azul marino sobre blanco. El QR apunta a la app.
-const LOGO_NUEVO = path.join(__dirname, '..', 'public', 'logo-rv-nuevo-azul.png');
+const LOGO_NUEVO = path.join(__dirname, '..', 'public', 'logo-pdf-dorado.png');
 const QR_APP = path.join(__dirname, '..', 'public', 'qr-app.png');
 const NAVY = '#0d2b52';
 const NAVY2 = '#17457e';
 const GRAY = '#5a6572';
 
-function makeDoc() {
-  return new PDFDocument({ size: 'LETTER', margin: 48 });
+function makeDoc(opciones = {}) {
+  return new PDFDocument({ size: 'LETTER', margin: 48, ...opciones });
 }
 function toBuffer(doc) {
   return new Promise((resolve, reject) => {
@@ -24,7 +24,7 @@ function toBuffer(doc) {
     doc.end();
   });
 }
-function header(doc, titulo, subtitulo) {
+function header(doc, titulo, subtitulo, pastilla) {
   const w = doc.page.width;
   doc.save();
   // Encabezado estilo banco (Victor, 2026-12-28): franja fina azul
@@ -32,18 +32,25 @@ function header(doc, titulo, subtitulo) {
   // logo a la derecha, todo sobre blanco.
   doc.rect(0, 0, w, 7).fill(NAVY);
   try {
-    const anchoLogo = Math.round(40 * (2958 / 773));
-    doc.image(LOGO_NUEVO, w - 48 - anchoLogo, 24, { height: 40 });
+    const anchoLogo = Math.round(46 * (379 / 114));
+    doc.image(LOGO_NUEVO, w - 48 - anchoLogo, 22, { height: 46 });
   } catch { /* sin logo */ }
+  const dy = pastilla ? 20 : 0;
+  if (pastilla) {
+    doc.font('Helvetica-Bold').fontSize(8.5);
+    const wP = doc.widthOfString(pastilla) + 20;
+    doc.roundedRect(48, 20, wP, 16, 8).fill('#e3ecf7');
+    doc.fillColor(NAVY).text(pastilla, 48, 24.5, { width: wP, align: 'center', lineBreak: false });
+  }
   doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(23)
-    .text(titulo, 48, 26, { width: w - 96 - 175, lineBreak: false });
-  doc.roundedRect(48, 59, 44, 4.5, 2).fill(NAVY2);
+    .text(titulo, 48, 26 + dy, { width: w - 96 - 175, lineBreak: false });
+  doc.roundedRect(48, 59 + dy, 44, 4.5, 2).fill(NAVY2);
   if (subtitulo) {
     doc.font('Helvetica').fontSize(11).fillColor(GRAY)
-      .text(subtitulo, 48, 71, { width: w - 96 - 175, lineBreak: false });
+      .text(subtitulo, 48, 71 + dy, { width: w - 96 - 175, lineBreak: false });
   }
   doc.restore();
-  doc.y = 104;
+  doc.y = 104 + dy;
   doc.fillColor('#111');
 }
 function seccion(doc, titulo, color = NAVY) {
@@ -90,7 +97,7 @@ function nota(doc, texto) {
 }
 // Pie estilo banco (Victor, 2026-12-28): banda azul marino al pie con
 // la marca, el lema «Trabajando juntos» y la sucursal.
-function pie(doc) {
+function bandaPie(doc, izquierda, centro, derecha) {
   const w = doc.page.width;
   const h = doc.page.height;
   doc.save();
@@ -100,13 +107,16 @@ function pie(doc) {
   doc.page.margins.bottom = 0;
   doc.rect(0, h - 36, w, 36).fill(NAVY);
   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(10)
-    .text('RED VALOR', 48, h - 23, { width: 200, lineBreak: false });
+    .text(izquierda, 48, h - 23, { width: 230, lineBreak: false });
   doc.font('Helvetica').fontSize(10)
-    .text('Trabajando juntos', 156, h - 23, { width: w - 312, align: 'center', lineBreak: false });
-  doc.text('Sucursal Minatitlán', w - 248, h - 23, { width: 200, align: 'right', lineBreak: false });
+    .text(centro, 156, h - 23, { width: w - 312, align: 'center', lineBreak: false });
+  doc.text(derecha, w - 278, h - 23, { width: 230, align: 'right', lineBreak: false });
   doc.page.margins.bottom = margenInf;
   doc.restore();
   doc.fillColor('#111');
+}
+function pie(doc) {
+  bandaPie(doc, 'RED VALOR', 'Trabajando juntos', 'Sucursal Minatitlán');
 }
 
 // ---------------- Recibo de pago (sin cartera) ----------------
@@ -327,22 +337,58 @@ function resumenPDF({ portfolioName, dayKey, stats }) {
 // «Buen cliente», «En observación» y «Requiere atención» (nunca «malo»),
 // según las faltas («No dio pago») de los últimos 30 días, igual que el
 // semáforo de las tarjetas en la aplicación.
+const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function fmtFechaTabla(ymd) {
+  if (!ymd) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  return `${String(d).padStart(2, '0')} ${MESES3[m - 1]} ${y}`;
+}
+// Iconos de linea sencillos para la tarjeta del estado (como los de la
+// maqueta aprobada): documento, calendario y reloj.
+function iconoPdf(doc, tipo, cx, cy, color = NAVY2) {
+  doc.save();
+  doc.strokeColor(color).lineWidth(1.5);
+  if (tipo === 'doc') {
+    doc.moveTo(cx - 5, cy - 8).lineTo(cx + 2, cy - 8).lineTo(cx + 6, cy - 4).lineTo(cx + 6, cy + 8).lineTo(cx - 5, cy + 8).closePath().stroke();
+    doc.moveTo(cx + 2, cy - 8).lineTo(cx + 2, cy - 4).lineTo(cx + 6, cy - 4).stroke();
+    doc.moveTo(cx - 2.5, cy + 0.5).lineTo(cx + 3.5, cy + 0.5).stroke();
+    doc.moveTo(cx - 2.5, cy + 4).lineTo(cx + 3.5, cy + 4).stroke();
+  } else if (tipo === 'cal') {
+    doc.roundedRect(cx - 8, cy - 6, 16, 14, 2).stroke();
+    doc.moveTo(cx - 8, cy - 1.5).lineTo(cx + 8, cy - 1.5).stroke();
+    doc.moveTo(cx - 4.5, cy - 9).lineTo(cx - 4.5, cy - 4).stroke();
+    doc.moveTo(cx + 4.5, cy - 9).lineTo(cx + 4.5, cy - 4).stroke();
+  } else if (tipo === 'reloj') {
+    doc.circle(cx, cy, 8.5).stroke();
+    doc.moveTo(cx, cy).lineTo(cx, cy - 4.5).stroke();
+    doc.moveTo(cx, cy).lineTo(cx + 3.5, cy + 1.2).stroke();
+  }
+  doc.restore();
+}
 function semaforoEstado(faltas) {
   if (faltas <= 0) return { color: '#2e7d32', label: 'Buen cliente', detalle: 'Sin faltas en los últimos 30 días.' };
   if (faltas === 1) return { color: '#e6a700', label: 'En observación', detalle: '1 falta en los últimos 30 días.' };
   return { color: '#c62828', label: 'Requiere atención', detalle: `${faltas} faltas en los últimos 30 días.` };
 }
 function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [], adelantos = [], totalPagado, totalCondonado = 0, faltas30, fechaEmision }) {
-  const doc = makeDoc();
+  const doc = makeDoc({ bufferPages: true });
   const ancho = doc.page.width - 96;
   const X0 = 48;
   const X1 = doc.page.width - 48;
-  header(doc, 'Estado de cuenta', 'Crédito semanal · Resumen de pagos y saldo');
+  header(doc, 'Estado de cuenta', 'Crédito semanal · Resumen de pagos y saldo', 'MICROFINANZAS');
 
   const totalCredito = totalPagado + totalCondonado + c.saldo_cents;
   const restan = Number(c.cuotas_restantes) || 0;
   const pct = totalCredito > 0 ? (totalPagado / totalCredito) * 100 : 0;
   const sem = semaforoEstado(faltas30 || 0);
+  // Proximo pago: el siguiente dia con el mismo dia de la semana del
+  // ultimo pago (o el del desembolso si aun no paga), despues de la
+  // fecha de emision.
+  const ultimoPago = pagos.length ? pagos.map(pg => pg.day_key).sort().slice(-1)[0] : null;
+  const wdProx = new Date((ultimoPago || c.fecha_desembolso) + 'T12:00:00Z').getUTCDay();
+  const dProx = new Date(fechaEmision + 'T12:00:00Z');
+  do { dProx.setUTCDate(dProx.getUTCDate() + 1); } while (dProx.getUTCDay() !== wdProx);
+  const proximo = dProx.toISOString().slice(0, 10);
 
   // ---- Bloque del cliente: circulo con iniciales (o la foto si el
   // diseno la trae despues), nombre, sucursal y semaforo ----
@@ -355,15 +401,24 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   const wIni = doc.widthOfString(iniciales);
   doc.text(iniciales, X0 + 27 - wIni / 2, y0 + 27 - 9, { lineBreak: false });
   doc.restore();
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(17)
-    .text(c.name, X0 + 68, y0 + 1, { width: 300, lineBreak: false, ellipsis: true });
-  doc.font('Helvetica-Bold').fontSize(8.5).fillColor(GRAY)
-    .text('FECHA DE EMISIÓN', X1 - 190, y0 + 2, { width: 190, align: 'right', lineBreak: false });
-  doc.font('Helvetica-Bold').fontSize(11).fillColor(NAVY)
-    .text(fmtFechaLarga(fechaEmision), X1 - 230, y0 + 15, { width: 230, align: 'right', lineBreak: false });
+  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(15.5)
+    .text(c.name, X0 + 68, y0 + 1, { width: 196, lineBreak: false, ellipsis: true });
+  // FOLIO / PERIODO / EMISION con los datos reales del credito (el
+  // folio es su numero en la app; nada de formatos inventados).
+  const metaCol = (x, label, valor, w) => {
+    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(GRAY)
+      .text(label, x, y0 + 2, { width: w, lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(NAVY)
+      .text(valor, x, y0 + 14, { width: w, lineBreak: false, ellipsis: true });
+  };
+  metaCol(322, 'FOLIO', `RV-${c.id}`, 52);
+  doc.save(); doc.moveTo(380, y0 + 2).lineTo(380, y0 + 30).strokeColor('#dfe7f1').lineWidth(1).stroke(); doc.restore();
+  metaCol(388, 'PERIODO', `${fmtFechaTabla(c.fecha_desembolso).slice(0, 6)} – ${fmtFechaTabla(fechaEmision)}`, 100);
+  doc.save(); doc.moveTo(494, y0 + 2).lineTo(494, y0 + 30).strokeColor('#dfe7f1').lineWidth(1).stroke(); doc.restore();
+  metaCol(502, 'EMISIÓN', fmtFechaTabla(fechaEmision), 62);
   doc.font('Helvetica').fontSize(10.5).fillColor(GRAY)
-    .text(`Sucursal Minatitlán · Cartera ${portfolio.name}`, X0 + 68, y0 + 26, { width: 320, lineBreak: false });
-  doc.text(`Fecha de desembolso: ${fmtFechaCorta(c.fecha_desembolso)}`, X0 + 68, y0 + 41, { width: 320, lineBreak: false });
+    .text(`No. de cliente ${c.id} · Sucursal Minatitlán`, X0 + 68, y0 + 26, { width: 320, lineBreak: false });
+  doc.text(`Cartera ${portfolio.name} · Fecha de desembolso: ${fmtFechaCorta(c.fecha_desembolso)}`, X0 + 68, y0 + 41, { width: 340, lineBreak: false });
   const ySem = y0 + 62;
   doc.save();
   doc.circle(X0 + 5, ySem + 5, 5).fill(sem.color);
@@ -398,11 +453,14 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   }
   doc.moveTo(252, yC + 18).lineTo(252, yC + 98).strokeColor('#d9e2ee').lineWidth(1).stroke();
   doc.moveTo(376, yC + 18).lineTo(376, yC + 98).strokeColor('#d9e2ee').lineWidth(1).stroke();
+  iconoPdf(doc, 'doc', 315, yC + 17);
+  iconoPdf(doc, 'cal', 422, yC + 17);
+  iconoPdf(doc, 'reloj', 516, yC + 17);
   const colNum = (xc, w, label, valor) => {
     doc.fillColor(GRAY).font('Helvetica').fontSize(10)
-      .text(label, xc, yC + 21, { width: w, align: 'center', lineBreak: false });
+      .text(label, xc, yC + 31, { width: w, align: 'center', lineBreak: false });
     doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(16)
-      .text(valor, xc, yC + 38, { width: w, align: 'center', lineBreak: false });
+      .text(valor, xc, yC + 48, { width: w, align: 'center', lineBreak: false });
   };
   colNum(258, 114, 'Total del crédito', fmtMoney(totalCredito));
   colNum(380, 84, 'Cuota semanal', fmtMoney(c.cuota_cents));
@@ -411,8 +469,8 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   const pillTxt = c.saldo_cents <= 0 ? 'Liquidado' : (nRest === 1 ? '1 pago restante' : `${nRest} pagos restantes`);
   doc.font('Helvetica-Bold').fontSize(9.5);
   const wPill = doc.widthOfString(pillTxt) + 18;
-  doc.roundedRect(516 - wPill / 2, yC + 62, wPill, 17, 8.5).fill('#dff2e3');
-  doc.fillColor('#177245').text(pillTxt, 516 - wPill / 2, yC + 66, { width: wPill, align: 'center', lineBreak: false });
+  doc.roundedRect(516 - wPill / 2, yC + 72, wPill, 17, 8.5).fill('#dff2e3');
+  doc.fillColor('#177245').text(pillTxt, 516 - wPill / 2, yC + 76, { width: wPill, align: 'center', lineBreak: false });
   // Barra de avance
   const yB = yC + 114;
   doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(11.5)
@@ -434,26 +492,32 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     doc.y += 4;
   }
 
-  // ---- Franja: plazo, pagos realizados y puntos de avance ----
+  // ---- Franja de proximo pago (como la maqueta): fecha, monto a
+  // pagar y plazo con los puntos de avance ----
   const yS = doc.y;
   doc.save();
   doc.roundedRect(X0, yS, ancho, 52, 12).fill('#ffffff');
   doc.roundedRect(X0, yS, ancho, 52, 12).strokeColor('#dfe7f1').lineWidth(1).stroke();
-  doc.fillColor(GRAY).font('Helvetica-Bold').fontSize(8.5)
-    .text('PLAZO', X0 + 18, yS + 10, { lineBreak: false });
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12.5)
-    .text('8 semanas', X0 + 18, yS + 23, { lineBreak: false });
-  doc.moveTo(196, yS + 10).lineTo(196, yS + 42).strokeColor('#e3eaf3').lineWidth(1).stroke();
-  doc.fillColor(GRAY).font('Helvetica-Bold').fontSize(8.5)
-    .text('PAGOS REALIZADOS', 214, yS + 10, { lineBreak: false });
+  doc.circle(X0 + 27, yS + 26, 15).fill('#e8eff8');
+  iconoPdf(doc, 'cal', X0 + 27, yS + 26, NAVY2);
+  doc.fillColor(GRAY).font('Helvetica').fontSize(10)
+    .text('Próximo pago', X0 + 52, yS + 11, { lineBreak: false });
+  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(11.5)
+    .text(c.saldo_cents > 0 ? fmtFechaLarga(proximo) : '—', X0 + 52, yS + 26, { width: 204, lineBreak: false, ellipsis: true });
+  doc.moveTo(264, yS + 10).lineTo(264, yS + 42).strokeColor('#e3eaf3').lineWidth(1).stroke();
+  doc.fillColor(GRAY).font('Helvetica').fontSize(10)
+    .text('Monto a pagar', 278, yS + 11, { lineBreak: false });
+  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12)
+    .text(c.saldo_cents > 0 ? `${fmtMoney(Math.min(c.cuota_cents, c.saldo_cents))} MXN` : 'Liquidado', 278, yS + 26, { lineBreak: false });
   const realizados = Math.max(0, 8 - restan);
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12.5)
-    .text(`${fmtCuotas(realizados)} de 8`, 214, yS + 23, { lineBreak: false });
+  doc.fillColor('#111').font('Helvetica').fontSize(10)
+    .text('Plazo: 8 semanas', 372, yS + 11, { width: 92, lineBreak: false });
+  doc.text(`Pagos: ${fmtCuotas(realizados)} de 8`, 372, yS + 26, { width: 92, lineBreak: false });
   const hechos = Math.max(0, Math.min(8, Math.round(realizados)));
   for (let i = 0; i < 8; i++) {
-    const cx = 428 + i * 16;
-    if (i < hechos) doc.circle(cx, yS + 26, 5).fill(NAVY);
-    else { doc.circle(cx, yS + 26, 5).fill('#ffffff'); doc.circle(cx, yS + 26, 5).strokeColor('#b9c9dd').lineWidth(1.2).stroke(); }
+    const cx = 476 + i * 11.5;
+    if (i < hechos) doc.circle(cx, yS + 26, 4.2).fill(NAVY);
+    else { doc.circle(cx, yS + 26, 4.2).fill('#ffffff'); doc.circle(cx, yS + 26, 4.2).strokeColor('#b9c9dd').lineWidth(1.1).stroke(); }
   }
   doc.restore();
   doc.y = yS + 64;
@@ -464,12 +528,17 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   const hR = 118;
   doc.save();
   doc.roundedRect(X0, yR, 356, hR, 12).fill('#eef4fb');
+  doc.save();
+  doc.circle(X0 + 25, yR + 20, 7.5).strokeColor(NAVY2).lineWidth(1.4).stroke();
+  doc.fillColor(NAVY2).font('Helvetica-Bold').fontSize(10)
+    .text('i', X0 + 15, yR + 16.5, { width: 20, align: 'center', lineBreak: false });
+  doc.restore();
   doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12)
-    .text('Su próximo paso', X0 + 18, yR + 13, { lineBreak: false });
+    .text('Tu próximo paso', X0 + 38, yR + 13, { lineBreak: false });
   let paso;
-  if (c.saldo_cents <= 0) paso = 'Su crédito se encuentra liquidado. ¡Gracias por su confianza!';
-  else if (restan <= 1) paso = `Con el pago de ${fmtMoney(c.saldo_cents)} su crédito quedará liquidado. ¡Está a un paso de concluir su ciclo!`;
-  else paso = `Su saldo pendiente es de ${fmtMoney(c.saldo_cents)}, en ${fmtCuotas(restan)} pagos de ${fmtMoney(c.cuota_cents)}. Conserve este estado de cuenta para dar seguimiento a su crédito.`;
+  if (c.saldo_cents <= 0) paso = 'Tu crédito se encuentra liquidado. ¡Gracias por tu confianza!';
+  else if (restan <= 1) paso = `Con el pago de ${fmtMoney(c.saldo_cents)} el próximo ${fmtFechaLarga(proximo)} tu crédito quedará liquidado. ¡Estás a un paso de concluir tu ciclo!`;
+  else paso = `Tu saldo pendiente es de ${fmtMoney(c.saldo_cents)}, en ${fmtCuotas(restan)} pagos de ${fmtMoney(c.cuota_cents)}. Conserva este estado de cuenta para dar seguimiento a tu crédito.`;
   doc.fillColor('#333333').font('Helvetica').fontSize(11)
     .text(paso, X0 + 18, yR + 34, { width: 320, lineGap: 3 });
   doc.roundedRect(420, yR, 144, hR, 12).fill('#ffffff');
@@ -485,7 +554,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
 
   // ---- Historial en tabla limpia ----
   const eventos = [];
-  for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: 'Pago', detalle: p.metodo === 'transferencia' ? 'Transferencia' : 'Efectivo', monto: p.amount_cents, estado: 'Pagado', color: '#177245', orden: 0, descripcion: p.descripcion || null });
+  for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: 'Pago', esPago: true, detalle: p.metodo === 'transferencia' ? 'Transferencia' : 'Efectivo', monto: p.amount_cents, estado: 'Pagado', color: '#177245', orden: 0, descripcion: p.descripcion || null });
   for (const m of marcas) {
     if (m.reason === 'sin_pago') eventos.push({ fecha: m.day_key, concepto: 'No dio pago', detalle: '—', monto: null, estado: 'Sin pago', color: '#c62828', orden: 1 });
     else eventos.push({ fecha: m.day_key, concepto: 'Desembolsó de nuevo', detalle: '—', monto: null, estado: 'Redesembolso', color: GRAY, orden: 1 });
@@ -497,22 +566,30 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     eventos.push({ fecha: a.day_key, concepto: 'Cubierto por adelanto', detalle: 'Hoy no le toca pagar', monto: null, estado: 'Adelanto', color: NARANJA, orden: 3, descripcion: a.descripcion || null, notaLabel: 'Nota' });
   }
   eventos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));
+  let nPago = 0;
+  for (const ev of eventos) ev.etiqueta = ev.esPago ? `Pago ${String(++nPago).padStart(2, '0')}` : ev.concepto;
 
+  doc.save();
+  doc.roundedRect(X0, doc.y - 3, 22, 22, 5).fill('#e3ecf7');
+  doc.rect(X0 + 5.5, doc.y + 8, 3, 7).fill(NAVY);
+  doc.rect(X0 + 10, doc.y + 4, 3, 11).fill(NAVY);
+  doc.rect(X0 + 14.5, doc.y + 6, 3, 9).fill(NAVY);
+  doc.restore();
   doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(13.5)
-    .text('Historial de pagos', X0, doc.y, { lineBreak: false });
+    .text('Historial de pagos', X0 + 30, doc.y, { lineBreak: false });
   doc.fillColor(GRAY).font('Helvetica').fontSize(10)
     .text(`${pagos.length} pagos registrados`, X0, doc.y, { width: ancho, align: 'right', lineBreak: false });
   doc.y += 22;
-  const cols = { fecha: X0 + 12, concepto: 148, detalle: 318, monto: 420, estado: 492 };
+  const cols = { fecha: X0 + 12, concepto: 142, abono: 272, detalle: 360, estado: 478 };
   const cabeceraTabla = () => {
     const y = doc.y;
     doc.save();
     doc.roundedRect(X0, y, ancho, 22, 6).fill('#eef2f8');
     doc.fillColor(GRAY).font('Helvetica-Bold').fontSize(9);
     doc.text('FECHA', cols.fecha, y + 7, { lineBreak: false });
-    doc.text('CONCEPTO', cols.concepto, y + 7, { lineBreak: false });
+    doc.text('PAGO', cols.concepto, y + 7, { lineBreak: false });
+    doc.text('ABONO', cols.abono, y + 7, { lineBreak: false });
     doc.text('MÉTODO', cols.detalle, y + 7, { lineBreak: false });
-    doc.text('MONTO', cols.monto, y + 7, { width: 62, align: 'right', lineBreak: false });
     doc.text('ESTADO', cols.estado, y + 7, { lineBreak: false });
     doc.restore();
     doc.y = y + 22;
@@ -524,18 +601,18 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     if (doc.y > doc.page.height - 120) { doc.addPage(); doc.y = 56; cabeceraTabla(); }
     const yF = doc.y + 5;
     doc.font('Helvetica').fontSize(10.5).fillColor('#111')
-      .text(fmtFechaCorta(ev.fecha), cols.fecha, yF, { lineBreak: false });
-    doc.text(ev.concepto, cols.concepto, yF, { width: 164, lineBreak: false, ellipsis: true });
-    doc.fillColor(GRAY).text(ev.detalle, cols.detalle, yF, { width: 96, lineBreak: false, ellipsis: true });
-    doc.font('Helvetica-Bold').fillColor('#111')
-      .text(ev.monto !== null ? (ev.monto < 0 ? '−' + fmtMoney(-ev.monto) : fmtMoney(ev.monto)) : '—', cols.monto, yF, { width: 62, align: 'right', lineBreak: false });
+      .text(fmtFechaTabla(ev.fecha), cols.fecha, yF, { lineBreak: false });
+    doc.text(ev.etiqueta, cols.concepto, yF, { width: 124, lineBreak: false, ellipsis: true });
+    doc.font(ev.esPago ? 'Helvetica-Bold' : 'Helvetica').fillColor('#111')
+      .text(ev.monto !== null ? (ev.monto < 0 ? '−' + fmtMoney(-ev.monto) : fmtMoney(ev.monto)) : '—', cols.abono, yF, { lineBreak: false });
+    doc.font('Helvetica').fillColor(GRAY).text(ev.detalle, cols.detalle, yF, { width: 110, lineBreak: false, ellipsis: true });
     doc.fillColor(ev.color).font('Helvetica-Bold').fontSize(10)
       .text(ev.estado, cols.estado, yF, { lineBreak: false });
     doc.fillColor('#111');
     let pasoY = yF + 16;
     if (ev.descripcion) {
       doc.font('Helvetica-Oblique').fontSize(9.5).fillColor('#555555')
-        .text(`${ev.notaLabel || 'Nota'}: ${ev.descripcion}`, cols.concepto, pasoY, { width: 300, lineBreak: false, ellipsis: true });
+        .text(`${ev.notaLabel || 'Nota'}: ${ev.descripcion}`, cols.concepto, pasoY, { width: 320, lineBreak: false, ellipsis: true });
       pasoY += 12;
       doc.fillColor('#111');
     }
@@ -549,10 +626,14 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     doc.font('Helvetica').fontSize(11.5).fillColor('#111')
       .text('Total pagado', X0, yT, { lineBreak: false });
     doc.font('Helvetica-Bold').fontSize(12)
-      .text(fmtMoney(totalPagado), cols.monto - 40, yT, { width: 102, align: 'right', lineBreak: false });
+      .text(fmtMoney(totalPagado), cols.abono - 8, yT, { width: 110, align: 'right', lineBreak: false });
     doc.y = yT + 22;
     doc.fillColor('#111');
   }
+  doc.font('Helvetica').fontSize(8.5).fillColor(GRAY)
+    .text('* Consulta tus recibos en sucursal o con tu asesor.', X0, doc.y, { width: ancho, align: 'right', lineBreak: false });
+  doc.y += 14;
+  doc.fillColor('#111');
 
   if (desembolsos.length) {
     doc.x = 48;
@@ -566,7 +647,11 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   }
   doc.moveDown(0.8);
   nota(doc, 'Este estado de cuenta es informativo y no constituye un comprobante de pago. En caso de diferencia, prevalece el registro oficial de RED VALOR.\nRED VALOR S.A. DE C.V. · Consulta los términos y condiciones en sucursal.');
-  pie(doc);
+  const rango = doc.bufferedPageRange();
+  for (let i = rango.start; i < rango.start + rango.count; i++) {
+    doc.switchToPage(i);
+    bandaPie(doc, 'RED VALOR · Creciendo contigo', `Página ${i - rango.start + 1} de ${rango.count}`, `Folio RV-${c.id}`);
+  }
   return toBuffer(doc);
 }
 

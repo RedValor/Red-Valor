@@ -256,10 +256,12 @@ function layout(req, title, body, extra = '') {
   let bottomNav = '';
   if (user && user.role === 'admin') {
     const pathAdm = req.path || '';
-    const actIni = (pathAdm === '/carteras' || pathAdm === '/') ? ' activo' : '';
+    const mCarAdm = /^\/cartera\/(\d+)/.exec(pathAdm);
+    const hrefInicioAdm = mCarAdm ? '/cartera/' + mCarAdm[1] : '/carteras';
+    const actIni = (pathAdm === '/carteras' || pathAdm === '/' || !!mCarAdm) ? ' activo' : '';
     const actCar = pathAdm.startsWith('/resumen-carteras') ? ' activo' : '';
     const actCob = pathAdm.startsWith('/cartera-general') ? ' activo' : '';
-    bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
+    bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="${hrefInicioAdm}">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
   }
   if (user && user.role === 'asesor') {
     const psNav = auth.accessiblePortfolios(user);
@@ -1194,12 +1196,16 @@ app.get('/inicio', auth.requireLogin, (req, res) => {
     const dia = stats.diaDeTrabajo(p.id) || todayKey();
     const s = stats.statsCartera(p, dia);
     const porTerminar = clientesPorTerminar(p.id).length;
+    const semI = stats.semanaActual(p.id);
     const pendientes = Math.max(0, s.conteos.esperados - s.conteos.pagaronClientes);
     const pct = s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0;
     return `<div class="card inicio-card">
       <div class="inicio-head"><h2>${esc(p.name)}</h2><span class="muted">${esc(fmtFechaLarga(dia))}</span></div>
       <div class="inicio-pagos"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
       <div class="progress"><div class="fill" style="width:${pct.toFixed(0)}%"></div></div>
+      <div class="drow"><span>${ico('alerta')} Mora</span><b class="mora-txt">${s.pctMoraSaldo.toFixed(1)}% · ${s.moraClientes} clientes</b></div>
+      <div class="drow"><span>${ico('clientes')} Clientes activos</span><b>${s.conteos.activos}</b></div>
+      <div class="drow"><span>${ico('carteras')} Esta semana</span><b>${semI.nuevos || 0} nuevos · ${semI.terminados || 0} terminados</b></div>
       <div class="drow"><span>Recaudado hoy</span><b>${fmtMoney(s.recaudado)}</b></div>
       <div class="drow"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div>
       <div class="drow"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>

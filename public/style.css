@@ -1302,3 +1302,14 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .fmt-pdf th { color: var(--navy); border-bottom: 1.4px solid var(--navy); background: #fff; }
 .fmt-pdf td { border-bottom: 1px solid #eef2f7; }
 .fmt-pdf .btn { box-shadow: none; }
+
+/* Tarjetas fuertes con el logo difuminado (Víctor, 2026-12-28, como
+   la maqueta del corte): la RV en marca de agua sobre el azul. */
+.marca-agua { position: absolute; right: -34px; top: 50%; transform: translateY(-50%); height: 165%; width: auto; opacity: .13; pointer-events: none; }
+.recaudo-hero { position: relative; overflow: hidden; border-radius: 20px; padding: 16px 18px 14px; }
+.recaudo-hero .rh-label { position: relative; display: flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #a9c3e6; }
+.recaudo-hero .rh-monto { position: relative; font-size: 2.15rem; font-weight: 800; color: #fff; letter-spacing: -.01em; margin: 3px 0 9px; }
+.recaudo-hero .rh-cols { position: relative; display: flex; gap: 26px; border-top: 1px solid rgba(255, 255, 255, .22); padding-top: 9px; font-size: .92rem; color: #bcd2ee; }
+.recaudo-hero .rh-cols b { color: #fff; }
+.corte-hero { position: relative; overflow: hidden; }
+.corte-hero .ch-label, .corte-hero .ch-monto, .corte-hero .ch-grid { position: relative; }

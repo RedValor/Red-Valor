@@ -1565,7 +1565,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="cartera-estado-pie">${caja ? `<span class="rc-chip abierta"><span class="dot dot-v"></span>Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}</span>` : s.cerrado ? '<span class="rc-chip info">Día cerrado ✔</span>' : `<span class="rc-chip cerrada">${ico('candado')} Caja cerrada</span>`}</div>
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
-    <div class="formas-strip">${ico('ventas')} Recaudado hoy: <b data-forma="recaudado">${fmtMoney(s.recaudado)}</b> <span class="formas-sep">·</span> Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b> <span class="formas-sep">·</span> Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div>
+    <div class="formas-strip recaudo-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="rh-cols"><span>Efectivo <b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></span><span>Transferencia <b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></span></div></div>
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
       <a class="btn" href="/cartera/${portfolio.id}/resumen">Resumen del día</a>
@@ -3487,7 +3487,7 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}" data-share-title="Desembolsos — ${esc(portfolio.name)}">Enviar PDF de desembolsos por WhatsApp</button>` : ''}
     </div>
     ${s.cerrado ? `<div class="celebra" data-celebrar>${ico('check-circulo')} <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>` : ''}
-    <div class="card corte-hero">
+    <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt="">
       <span class="ch-label">SE COBRÓ</span>
       <div class="ch-monto">${fmtMoney(s.recaudado)}</div>
       <div class="ch-grid">

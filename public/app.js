@@ -2238,3 +2238,17 @@ document.addEventListener('click', function (ev) {
     if (!ticking) { ticking = true; requestAnimationFrame(evaluar); }
   }, { passive: true });
 })();
+
+// La barra superior se mide en vivo y su altura manda en el punto
+// donde la barra de filtros se pega: sin huecos donde se asome la
+// lista por arriba (el bug del encabezado encimado, 2026-12-28).
+(function () {
+  var tb = document.querySelector('.topbar');
+  if (!tb) return;
+  function medir() {
+    document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px');
+  }
+  medir();
+  window.addEventListener('resize', medir);
+  window.addEventListener('load', medir);
+})();

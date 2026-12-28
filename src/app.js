@@ -278,7 +278,7 @@ function layout(req, title, body, extra = '') {
   const nav = user ? `
     <input type="hidden" id="csrf-global" value="${csrfToken(req)}">
     <header class="topbar">
-      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-rv-nuevo-blanco.png" alt="Red Valor" class="brand-logo-h"></button>
+      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-rv-nuevo-azul.png" alt="Red Valor" class="brand-logo-h"></button>
       <nav class="topnav">${topnavHtml}</nav>
     </header>
     ${drawerHtml(req)}${bottomNav}` : '';
@@ -1297,6 +1297,7 @@ function vistaCartera(portfolio) {
   const caja = stats.cajaAbierta(portfolio.id);
   const day = caja ? caja.day_key : todayKey();
   const s = stats.statsCartera(portfolio, day);
+  const sem = stats.semanaActual(portfolio.id);
   const soloLectura = !caja;
   const activos = s.activosAhora;
   // Los condonados de hoy (saldo $0 por una condonación total de hoy) se
@@ -1347,7 +1348,7 @@ function vistaCartera(portfolio) {
   const idsMarcasHoy = new Set(s.marcas.map(m => m.client_id));
   const nPendientes = listaClientes.filter(c => !idsPagaron.has(c.id) && !idsPagaronAdelanto.has(c.id) && !idsMarcasHoy.has(c.id) && !idsCondonacionesHoy.has(c.id) && !idsCondonadosHoy.has(c.id)).length;
   return {
-    caja, day, s, soloLectura, activos, condonadosHoy, idsCondonadosHoy, idsTerminadosVisibles, listaClientes,
+    caja, day, s, sem, soloLectura, activos, condonadosHoy, idsCondonadosHoy, idsTerminadosVisibles, listaClientes,
     conteos: { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes },
   };
 }
@@ -1402,7 +1403,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
   }
   stats.ensureWeeklySnapshots();
   const v = vistaCartera(portfolio);
-  const { caja, day, s, soloLectura, idsCondonadosHoy, idsTerminadosVisibles, listaClientes } = v;
+  const { caja, day, s, sem, soloLectura, idsCondonadosHoy, idsTerminadosVisibles, listaClientes } = v;
   const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes } = v.conteos;
   req.drawerData = { portfolio, s };
   // La lista se muestra completa: el buscador y los filtros de estado de hoy
@@ -1520,7 +1521,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <p><a href="/carteras">← Carteras</a></p>
     <div class="card cartera-estado">
     <div class="cartera-switch" id="cartera-switch">
-      <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
+      <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="rc-avatar">${esc(inicialesNombre(portfolio.name))}</span><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
       <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
         ${auth.accessiblePortfolios(req.user).map(p => p.id === portfolio.id
           ? `<span class="cartera-switch-item actual"><span class="cs-check">✓</span>${esc(p.name)}</span>`
@@ -1566,6 +1567,19 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     <div class="actions-row">
       <a class="btn" href="/cartera/${portfolio.id}/corte">Corte del día</a>
     </div>
+    ${req.user.role === 'admin' ? `
+    <div class="card info-cartera">
+      <h2 class="ic-titulo">${ico('carteras')} Información de la cartera</h2>
+      <div class="rc-rows">
+        <div class="drow"><span>Saldo por recaudar</span><b>${fmtMoney(s.saldoPorRecaudar)}</b></div>
+        <div class="drow"><span>Capital por recuperar</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div>
+        <div class="drow"><span>Interés por recuperar</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div>
+        <div class="drow"><span>Mora</span><b class="rc-neg">${fmtMoney(s.moraSaldoCents)} · ${s.pctMoraSaldo.toFixed(1)}% · ${s.moraClientes} clientes</b></div>
+        <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
+        <div class="drow"><span>Esta semana</span><b>${sem.nuevos} nuevos · ${sem.terminados} terminados</b></div>
+      </div>
+      <p class="info-links"><a href="/cartera/${portfolio.id}/semana">Clientes por semana</a> · <a href="/resumen-carteras/${portfolio.id}">Resumen y cortes</a></p>
+    </div>` : ''}
 
 ${agregarClienteHtml}
 
@@ -1596,6 +1610,7 @@ ${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <
     ${listaClientes.map(c => clienteCardHtml(req, c, s, soloLectura)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
     <p class="muted" id="sin-resultados" hidden>Ningún cliente coincide con el filtro.</p>
+    ${cortesDeCarteraHtml(portfolio)}
     <div class="sheet-overlay" id="sheet-overlay" hidden></div>
     <div class="sheet" id="client-sheet" hidden>
       <div class="sheet-head">
@@ -4810,7 +4825,6 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     <p><a class="btn" href="/mora-semana">${ico('alerta')} Mora de la semana</a></p>
     ${totalesHtml}
     ${semanaLunesHtml()}
-    ${cortesAnterioresHtml(portfolios)}
     ${tarjetas}
     ${flujoSemanalHtml(portfolios)}
     ${comoSeCalcula}

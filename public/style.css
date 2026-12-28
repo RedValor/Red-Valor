@@ -1263,3 +1263,23 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .dot-r { background: #d92d20; }
 .dot-g { background: #b6c2d2; }
 .dot-n { background: #f38020; }
+
+/* ============ Barra blanca, encabezado e información (Víctor, 2026-12-28) ============
+   La barra superior se invierte: blanca con el logo azul. La barra de
+   filtros se pega justo bajo la barra superior, medida en vivo, con
+   fondo sólido para que nada se asome por detrás. */
+.topbar { background: #fff; color: var(--navy); box-shadow: 0 1px 0 #e3eaf3, 0 4px 14px rgba(13, 43, 82, .06); }
+.topbar .tdato { background: #eef2f8; border: 1px solid #dfe8f2; color: #5b6b82; }
+.topbar .tdato b { color: var(--navy); }
+.topbar .tdato.mora b { color: #d92d20; }
+.sticky-tools { background: #f4f6fa; box-shadow: 0 10px 14px -12px rgba(13, 43, 82, .25); }
+@media (max-width: 720px) { .sticky-tools { top: var(--topbar-h, 104px); } }
+.cartera-switch-btn { align-items: center; gap: 11px; padding: 2px 0 12px; }
+.cartera-switch-nombre { font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; }
+.cartera-switch-flecha { color: #8fa3bd; font-size: 1.05rem; }
+.cartera-estado .drow { padding: 8px 0; border-top: 1px solid #eef2f7; }
+.cartera-estado .drow span { color: #7286a0; font-size: .92rem; }
+.cartera-estado-pie { margin-top: 10px; }
+.info-cartera .ic-titulo { display: flex; align-items: center; gap: 8px; font-size: 1.12rem; color: var(--navy); margin: 0 0 6px; }
+.info-links { margin: 10px 0 2px; font-size: .95rem; }
+.info-links a { color: var(--navy2); font-weight: 700; text-decoration: none; }

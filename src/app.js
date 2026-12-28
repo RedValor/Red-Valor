@@ -261,7 +261,15 @@ function layout(req, title, body, extra = '') {
     const actIni = (pathAdm === '/carteras' || pathAdm === '/' || !!mCarAdm) ? ' activo' : '';
     const actCar = pathAdm.startsWith('/resumen-carteras') ? ' activo' : '';
     const actCob = pathAdm.startsWith('/cartera-general') ? ' activo' : '';
-    bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="${hrefInicioAdm}">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
+    if (mCarAdm) {
+      const idC = mCarAdm[1];
+      const actI2 = pathAdm.startsWith('/resumen-carteras/' + idC) ? ' activo' : '';
+      const actC2 = pathAdm.includes('/directorio') ? ' activo' : '';
+      const actV2 = !actI2 && !actC2 ? ' activo' : '';
+      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI2}" href="/resumen-carteras/${idC}">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actV2}" href="/cartera/${idC}">${ICO_NAV.ventas}Ventas</a><a class="bn-item${actC2}" href="/cartera/${idC}/directorio">${ICO_NAV.clientes}Clientes</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
+    } else {
+      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
+    }
   }
   if (user && user.role === 'asesor') {
     const psNav = auth.accessiblePortfolios(user);

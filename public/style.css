@@ -1176,3 +1176,50 @@ body.con-bottomnav #toast-wrap { bottom: 88px; }
 /* WhatsApp sin número registrado: mismo botón, más tenue */
 .cc-wa.sin-num { background: #edf1f6; opacity: .6; }
 .cli-btn.sin-num { opacity: .55; }
+
+/* ============ Maquetas aprobadas (Víctor, 2026-12-28) ============
+   Las pantallas como las de los ejemplos que mandó: banda azul con
+   el título, tarjetas fuertes en azul marino, filas con ícono y el
+   menú inferior. Todo lo funcional se queda igual. */
+.page-hero { background: linear-gradient(150deg, #0d2b52, #17457e); color: #fff; margin: -16px -14px 16px; padding: 20px 18px 22px; border-radius: 0 0 26px 26px; box-shadow: 0 8px 22px rgba(13, 43, 82, .25); }
+.page-hero h1 { color: #fff; margin: 0 0 4px; font-size: 1.55rem; }
+.page-hero p { margin: 0; color: #bcd2ee; font-size: .95rem; }
+/* Nueva venta: banda con el logo y resumen en tres columnas */
+.venta-hero { display: flex; align-items: center; gap: 14px; background: linear-gradient(150deg, #0d2b52, #17457e); color: #fff; margin: 0 -14px 14px; padding: 16px 14px 18px; }
+.venta-hero-logo { height: 46px; width: auto; display: block; }
+.venta-hero-title { font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
+.venta-hero-sub { color: #bcd2ee; font-size: .9rem; }
+.vp-titulo { font-weight: 700; font-size: 1.02rem; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .18); margin-bottom: 10px; }
+.vp-cols { display: flex; gap: 8px; }
+.vp-col { flex: 1; text-align: center; }
+.vp-col + .vp-col { border-left: 1px solid rgba(255, 255, 255, .18); }
+.vp-col span { display: block; color: #a9c3e6; font-size: .8rem; margin-bottom: 2px; }
+.vp-col b { font-size: 1.22rem; }
+.vp-pill { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255, 255, 255, .13); border-radius: 999px; padding: 8px 14px; margin: 12px 0 8px; font-size: .92rem; }
+.vp-pill .vp-pill-der { color: #d7e5f6; }
+.vp-pill .vp-pill-der b { color: #fff; }
+/* Corte del día: tarjeta fuerte «SE COBRÓ» */
+.corte-hero { background: linear-gradient(150deg, #0d2b52, #17457e); color: #fff; border: none; box-shadow: 0 10px 26px rgba(13, 43, 82, .30); }
+.ch-label { color: #a9c3e6; font-size: .82rem; font-weight: 700; letter-spacing: .08em; }
+.ch-monto { font-size: 2.1rem; font-weight: 800; line-height: 1.1; margin: 2px 0 12px; }
+.ch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.ch-cell span { display: block; color: #a9c3e6; font-size: .82rem; }
+.ch-cell b { font-size: 1.08rem; }
+/* Información del cliente: encabezado, filas con ícono y botón verde */
+.info-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 12px; }
+.info-avatar { width: 52px; height: 52px; border-radius: 50%; background: #dbe7f7; color: var(--navy); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.15rem; flex: none; }
+.info-nombre { font-size: 1.18rem; font-weight: 800; color: var(--navy); margin-bottom: 3px; }
+.info-row { align-items: center; }
+.info-ico { width: 34px; height: 34px; border-radius: 50%; background: #eef3fa; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; flex: none; }
+.info-k { flex: 1; color: var(--muted); text-align: left; }
+.info-saldo { color: #b3261e; }
+.btn.wa-big { display: block; text-align: center; background: #1da851; border-color: #1da851; color: #fff; font-size: 1.05rem; font-weight: 700; padding: 13px; border-radius: 14px; margin-top: 14px; text-decoration: none; }
+/* Resumen de carteras: tarjetas como la maqueta */
+.rc-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--navy); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; flex: none; }
+.rc-head h2 { flex: 1; margin: 0; }
+.rc-mora { background: #fdeceb; color: #b3261e; border-radius: 999px; padding: 4px 10px; font-size: .82rem; font-weight: 700; flex: none; }
+.rc-pagos { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px 0 6px; }
+.rc-pagos b { color: var(--navy); }
+.rc-progress { margin-bottom: 10px; }
+/* Botón «Más» del menú inferior */
+.bn-item#bn-mas { background: none; border: 0; font: inherit; cursor: pointer; }

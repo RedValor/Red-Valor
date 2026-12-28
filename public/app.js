@@ -348,7 +348,8 @@
       setTxt('vp-neto', fmtCents(netoCents));
       setTxt('vp-interes', fmtCents(totalCents - netoCents));
       setTxt('vp-total', fmtCents(totalCents));
-      setTxt('vp-cuotas', '8 cuotas de ' + fmtCents(cuotaCents));
+      setTxt('vp-cuotas', '8 pagos');
+      setTxt('vp-cuota', fmtCents(cuotaCents));
       var primera = fmtCorta(sumarDias(fechaInp ? fechaInp.value : '', 7));
       setTxt('vp-primera', primera);
       if (primerCobro) primerCobro.textContent = primera;
@@ -2208,4 +2209,13 @@ document.addEventListener('click', function (ev) {
     if (d && d.ok) window.open('https://wa.me/52' + digitos + '?text=' + a.getAttribute('data-wa-texto'), '_blank');
     else window.alert('No se pudo guardar el número. Inténtalo de nuevo.');
   }).catch(function () { window.alert('No se pudo guardar el número. Revisa tu conexión.'); });
+});
+
+
+// Menú inferior de la maestra: «Más» abre el menú lateral de siempre.
+document.addEventListener('click', function (ev) {
+  var b = ev.target && ev.target.closest ? ev.target.closest('#bn-mas') : null;
+  if (!b) return;
+  var menu = document.getElementById('btn-menu');
+  if (menu) menu.click();
 });

@@ -157,6 +157,13 @@ function drawerHtml(req) {
   </aside>`;
 }
 
+// Encabezado azul marino de pantalla, como el de las maquetas que
+// aprobó Víctor (2026-12-28): banda azul con el título en blanco y un
+// subtítulo claro, pegada a la barra superior.
+function pageHero(titulo, subtitulo) {
+  return `<div class="page-hero"><h1>${titulo}</h1>${subtitulo ? `<p>${subtitulo}</p>` : ''}</div>`;
+}
+
 function layout(req, title, body, extra = '') {
   const user = req.user;
   // Barra de datos del asesor (Víctor, 2026-12-21): en el lugar de las
@@ -194,6 +201,13 @@ function layout(req, title, body, extra = '') {
     }
   }
   let bottomNav = '';
+  if (user && user.role === 'admin') {
+    const pathAdm = req.path || '';
+    const actIni = (pathAdm === '/carteras' || pathAdm === '/') ? ' activo' : '';
+    const actCar = pathAdm.startsWith('/resumen-carteras') ? ' activo' : '';
+    const actCob = pathAdm.startsWith('/cartera-general') ? ' activo' : '';
+    bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras"><span class="bn-ico">🏠</span>Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras"><span class="bn-ico">📊</span>Carteras</a><a class="bn-item${actCob}" href="/cartera-general"><span class="bn-ico">🗓️</span>Cobros</a><button type="button" class="bn-item" id="bn-mas"><span class="bn-ico">👤</span>Más</button></nav>`;
+  }
   if (user && user.role === 'asesor') {
     const psNav = auth.accessiblePortfolios(user);
     const pNav = psNav.find(x => x.id === user.last_portfolio_id) || psNav[0];
@@ -224,7 +238,7 @@ function layout(req, title, body, extra = '') {
 ${PWA_HEAD}
 ${extra}
 </head>
-<body${user && user.role === 'asesor' ? ' class="con-bottomnav"' : ''}>
+<body${user && (user.role === 'asesor' || user.role === 'admin') ? ' class="con-bottomnav"' : ''}>
 ${nav}
 <main class="container">
 ${msg}${err}
@@ -954,7 +968,14 @@ function infoVentaHtml(c, s) {
   const progreso = Math.min(8, Math.max(0, 8 - (Number(c.cuotas_restantes) || 0)));
   const estado = !c.termino_day_key ? 'Activo'
     : c.termino_motivo === 'condonacion' ? 'Crédito condonado' : 'Terminó de pagar';
-  const fila = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
+  const ICONOS_INFO = { 'Cliente': '👤', 'Cartera': '💼', 'Fecha de desembolso': '📅', 'Monto otorgado (capital)': '💳', 'Cuota semanal': '💵', 'Pagos realizados': '✅', 'Pagos por cobrar': '🗓️', 'Total pagado': '💰', 'Deuda condonada': '💙', 'Saldo actual': '👛', 'Estado': '🔵', 'Dirección': '📍', 'WhatsApp': '💬', 'Referencia': '🏠', 'Referencia (nota)': '🏠' };
+  const fila = (k, v) => `<div class="info-row"><span class="info-ico">${ICONOS_INFO[k] || '•'}</span><span class="info-k">${k}</span><b>${v}</b></div>`;
+  const faltasInfo = (s.faltasPorCliente && s.faltasPorCliente[c.id]) || 0;
+  const semInfo = faltasInfo <= 0 ? { cls: 'bueno', label: 'Buen cliente' } : faltasInfo === 1 ? { cls: 'obs', label: 'En observación' } : { cls: 'atencion', label: 'Requiere atención' };
+  const headInfo = `<div class="info-head"><div class="info-avatar">${esc(inicialesNombre(c.name))}</div><div class="info-head-txt"><div class="info-nombre">${esc(c.name)}</div><span class="sem-chip ${semInfo.cls}"><span class="sem-dot"></span>${semInfo.label}</span></div></div>`;
+  const waBtnInfo = c.phone
+    ? `<a class="btn wa-big" target="_blank" rel="noopener" href="${waMensajePagoLink(c)}">💬 Enviar recordatorio</a>`
+    : `<a class="btn wa-big" ${waCaptureAttrs(c)}>💬 Enviar recordatorio (sin número registrado)</a>`;
   // Si la persona tiene más créditos enlazados (renovaciones), se listan
   // aquí para que se vea su historial completo en Red Valor.
   const otrosCreditos = creditosDePersona(c.persona_id, c.id);
@@ -962,7 +983,7 @@ function infoVentaHtml(c, s) {
     <div class="info-sub">Créditos de este cliente</div>
     ${otrosCreditos.map(cr => `<a class="info-credito" href="/cliente/${cr.id}/estado"><span>${esc(cr.cartera)} · ${fmtFechaCorta(cr.fecha)} · Total ${fmtMoney(cr.total)}</span><b>${cr.estado}</b></a>`).join('')}` : '';
   return `<div class="info-venta">
-    ${fila('Cliente', esc(c.name))}
+    ${headInfo}
     ${fila('Cartera', esc(s.portfolio.name))}
     ${fila('Fecha de desembolso', fmtFechaCorta(c.fecha_desembolso))}
     ${fila('Monto otorgado (capital)', fmtMoney(capital))}
@@ -971,12 +992,13 @@ function infoVentaHtml(c, s) {
     ${fila('Pagos por cobrar', fmtCuotas(c.cuotas_restantes))}
     ${fila('Total pagado', fmtMoney(pagadoTotal))}
     ${condonadoTotal ? fila('Deuda condonada', fmtMoney(condonadoTotal)) : ''}
-    ${fila('Saldo actual', fmtMoney(c.saldo_cents))}
+    ${fila('Saldo actual', `<span class="info-saldo">${fmtMoney(c.saldo_cents)}</span>`)}
     ${fila('Estado', estado)}
     ${c.direccion ? fila('Dirección', esc(c.direccion)) : ''}
     ${c.phone ? fila('WhatsApp', esc(c.phone)) : ''}
     ${(c.referencia_nombre || c.referencia_telefono) ? fila('Referencia', [c.referencia_nombre, c.referencia_telefono].filter(Boolean).map(esc).join(' · ')) : ''}
     ${c.referencia ? fila('Referencia (nota)', esc(c.referencia)) : ''}
+    ${waBtnInfo}
     ${seccionCreditos}
   </div>`;
 }
@@ -1370,6 +1392,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <button type="submit" form="form-venta" class="sheet-save">✓ Guardar</button>
       </div>
       <form method="post" action="/cartera/${portfolio.id}/clientes" id="form-venta">
+        <div class="venta-hero"><img src="/logo-rv-nuevo-blanco.png" alt="Red Valor" class="venta-hero-logo"><div class="venta-hero-txt"><div class="venta-hero-title">Nueva venta</div><div class="venta-hero-sub">Registra una nueva venta a crédito</div></div></div>
         ${csrfField(req)}
         <input type="hidden" name="persona_id" id="venta-persona-id" value="">
         <input type="hidden" name="name" id="venta-name" value="">
@@ -1391,11 +1414,15 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
         <div class="campo-card"><div class="campo-ico">🔔</div><div class="campo-main"><div class="campo-label">Primer cobro</div><div class="campo-fijo" id="venta-primer-cobro">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</div></div></div>
         <div class="campo-card"><div class="campo-ico">💵</div><div class="campo-main"><div class="campo-label">Monto otorgado $</div><input class="campo-input" type="number" name="monto" id="venta-monto" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div></div>
         <div class="venta-pie" id="venta-pie">
+          <div class="vp-titulo">🧮 Resumen de la venta</div>
+          <div class="vp-cols">
+            <div class="vp-col"><span>Interés</span><b>44%</b></div>
+            <div class="vp-col"><span>Total a pagar</span><b id="vp-total">$0.00</b></div>
+            <div class="vp-col"><span>Cuota semanal</span><b id="vp-cuota">$0.00</b></div>
+          </div>
+          <div class="vp-pill"><span id="vp-cuotas">8 pagos</span><span class="vp-pill-der">Semanal · Primera cuota <b id="vp-primera">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</b></span></div>
           <div class="venta-pie-row"><span>Valor neto</span><b id="vp-neto">$0.00</b></div>
           <div class="venta-pie-row"><span>Interés (44%)</span><b id="vp-interes">$0.00</b></div>
-          <div class="venta-pie-row total"><span>Total a pagar</span><b id="vp-total">$0.00</b></div>
-          <div class="venta-pie-row"><span>Cuotas</span><b id="vp-cuotas">8 cuotas de $0.00</b></div>
-          <div class="venta-pie-row"><span>Primera cuota</span><b id="vp-primera">${esc(fmtFechaCorta(addDaysKey(day, 7)))}</b></div>
         </div>
         <button class="btn primary big" type="submit">Guardar venta</button>
       </form>
@@ -3374,9 +3401,8 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
   const cuadre = cuadreCaja(portfolio.id, day, s);
   req.drawerData = { portfolio, s };
   res.send(layout(req, 'Corte del día', `
+    ${pageHero(`Corte del día — ${esc(portfolio.name)}`, `${esc(fmtFechaLarga(day))} · ${s.cerrado ? 'Día cerrado ✔' : 'Día abierto'}`)}
     <p><a href="/cartera/${portfolio.id}">← Volver a la cartera</a></p>
-    <h1>Corte del día — ${esc(portfolio.name)}</h1>
-    <p class="muted">${esc(fmtFechaLarga(day))} (${day}) · ${s.cerrado ? '<b>Día cerrado ✔</b>' : '<b>Día abierto</b>'}</p>
     <p class="muted">🟢 Apertura: <b>${s.apertura ? `${esc(fmtFechaHora(s.apertura.opened_at))}${s.apertura.usuario ? ` · ${esc(s.apertura.usuario)}` : ''}` : 'sin registro'}</b> · 🔴 Cierre: <b>${s.cierre ? `${esc(fmtFechaHora(s.cierre.closed_at))}${s.cierre.usuario ? ` · ${esc(s.cierre.usuario)}` : ''}` : 'sin cierre'}</b></p>
     <div class="actions-row">
       <a class="btn primary" href="/cartera/${portfolio.id}/corte.pdf?day=${day}">Descargar PDF de corte</a>
@@ -3385,6 +3411,13 @@ app.get('/cartera/:id/corte', auth.requireLogin, (req, res) => {
       <button class="btn" type="button" data-share-pdf="/cartera/${portfolio.id}/desembolsos.pdf?day=${day}" data-share-title="Desembolsos — ${esc(portfolio.name)}">Enviar PDF de desembolsos por WhatsApp</button>` : ''}
     </div>
     ${s.cerrado ? '<div class="celebra" data-celebrar>🎉 <b>¡Día cerrado!</b> Buen trabajo: los pagos de hoy ya se aplicaron a los saldos.</div>' : ''}
+    <div class="card corte-hero">
+      <span class="ch-label">SE COBRÓ</span>
+      <div class="ch-monto">${fmtMoney(s.recaudado)}</div>
+      <div class="ch-grid">
+        ${req.user.role === 'admin' ? `<div class="ch-cell"><span>Capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div><div class="ch-cell"><span>Interés</span><b>${fmtMoney(s.interesCobrado)}</b></div><div class="ch-cell"><span>Desembolsado</span><b>${fmtMoney(s.desembolsado)}</b></div><div class="ch-cell"><span>En caja</span><b>${fmtMoney(cuadre.saldo)}</b></div>` : `<div class="ch-cell"><span>En efectivo</span><b>${fmtMoney(s.recaudadoEfectivo)}</b></div><div class="ch-cell"><span>Por transferencia</span><b>${fmtMoney(s.recaudadoTransferencia)}</b></div>`}
+      </div>
+    </div>
     <div class="card sec-card">
       <div class="sec-head"><h2>Resumen del corte</h2></div>
       <div class="drow"><span>Se esperaba cobrar</span><b>${fmtMoney(s.esperadoBruto)}</b></div>
@@ -4675,12 +4708,12 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
     const cuadre = cuadreCaja(p.id, day, s);
     const abierta = !!s.caja;
     return `<div class="card rc-card" data-cartera-id="${p.id}">
-      <div class="rc-head"><h2>${esc(p.name)}</h2><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span></div>
+      <div class="rc-head"><span class="rc-avatar">${esc(inicialesNombre(p.name))}</span><h2>${esc(p.name)}</h2><span class="rc-mora">Mora ${s.pctMoraSaldo.toFixed(1)}%</span><span class="rc-chip ${abierta ? 'abierta' : 'cerrada'}">${abierta ? '🟢 Abierta' : '⚪ Cerrada'}</span></div>
+      <div class="rc-pagos"><span>Pagos hoy: <b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></span><span class="muted">${s.conteos.activos} clientes</span></div>
+      <div class="progress rc-progress"><div class="fill" style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100).toFixed(0) : 0}%"></div></div>
       <div class="rc-rows">
         <div class="drow"><span>Asesor</span><b>${esc(asesorDeCartera(p.id))}</b></div>
         <div class="drow"><span>Día de cobranza</span><b>${diaCobranzaNombre(p)}</b></div>
-        <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
-        <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
         ${abierta ? `<div class="drow"><span>🟢 Apertura</span><b>${esc(fmtFechaHora(s.caja.opened_at))} · por ${esc(stats.nombreUsuario(s.caja.opened_by) || '')}</b></div>` : ''}
         <div class="drow"><span>💰 Saldo de caja</span><b class="${cuadre.saldo < 0 ? 'rc-neg' : 'rc-pos'}">${fmtMoney(cuadre.saldo)}</b></div>
       </div>
@@ -4716,7 +4749,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
       </ul>
     </details>`;
   res.send(layout(req, 'Resumen de carteras', `
-    <h1>🧾 Resumen de carteras</h1>
+    ${pageHero('🧾 Resumen de carteras', 'Carteras activas · Hoy')}
     <p class="muted">Panel de cajas de la cuenta maestra: desde aquí se abre y se cierra la caja de cada cartera. Toca «Ver resumen» para el detalle completo de una caja.</p>
     <p><a class="btn" href="/mora-semana">📈 Mora de la semana</a></p>
     ${totalesHtml}

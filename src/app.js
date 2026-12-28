@@ -4825,6 +4825,7 @@ app.get('/resumen-carteras', auth.requireAdmin, (req, res) => {
       </ul>
     </details>`;
   res.send(layout(req, 'Resumen de carteras', `
+    <div class="fmt-pdf">
     ${pageHero(`${ico('resumen')} Resumen de carteras`, 'Carteras activas · Hoy')}
     <p class="muted">Panel de cajas de la cuenta maestra: desde aquí se abre y se cierra la caja de cada cartera. Toca «Ver resumen» para el detalle completo de una caja.</p>
     <p><a class="btn" href="/mora-semana">${ico('alerta')} Mora de la semana</a></p>
@@ -4893,6 +4894,7 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
       </ul>
     </div>`;
   res.send(layout(req, `Resumen de cartera — ${portfolio.name}`, `
+    <div class="fmt-pdf">
     <div class="rc-topbar">
       <p class="rc-volver"><a href="/resumen-carteras">← Resumen de carteras</a></p>
       ${selectorResumenHtml(req, portfolio)}
@@ -4928,6 +4930,7 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
     </div>
     ${resumenGeneralCartera}
     ${cortesDeCarteraHtml(portfolio)}
+    </div>
   `));
 });
 

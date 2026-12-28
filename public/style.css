@@ -1286,3 +1286,19 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .inicio-accesos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .inicio-accesos a { display: inline-flex; align-items: center; gap: 6px; background: #eef2f8; border: 1px solid #dfe8f2; color: var(--navy); border-radius: 999px; padding: 8px 13px; font-size: .9rem; font-weight: 700; text-decoration: none; }
 .inicio-accesos a .ic { width: 17px; height: 17px; }
+
+/* Formato PDF en el Resumen de carteras (Víctor, 2026-12-28): blanco
+   y minimalista como el PDF nuevo — títulos azul marino con su línea
+   fina, tarjetas planas y renglones con separadores delgados. */
+.fmt-pdf .page-hero { background: #fff; color: var(--navy); box-shadow: none; border-bottom: 2px solid var(--navy); border-radius: 0; }
+.fmt-pdf .page-hero h1 { color: var(--navy); }
+.fmt-pdf .page-hero p { color: #7286a0; }
+.fmt-pdf .card { box-shadow: none; border: 1px solid #e3eaf3; border-radius: 14px; }
+.fmt-pdf .card > h2 { color: var(--navy); border-bottom: 1.4px solid var(--navy); padding-bottom: 6px; }
+.fmt-pdf h3 { color: var(--navy); }
+.fmt-pdf .drow { border-top: 1px solid #eef2f7; padding: 7px 0; }
+.fmt-pdf .rc-rows .drow:first-child, .fmt-pdf .card > .rc-rows .drow:first-child { border-top: 0; }
+.fmt-pdf .big-num { color: var(--navy); }
+.fmt-pdf th { color: var(--navy); border-bottom: 1.4px solid var(--navy); background: #fff; }
+.fmt-pdf td { border-bottom: 1px solid #eef2f7; }
+.fmt-pdf .btn { box-shadow: none; }

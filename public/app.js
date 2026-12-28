@@ -2219,3 +2219,22 @@ document.addEventListener('click', function (ev) {
   var menu = document.getElementById('btn-menu');
   if (menu) menu.click();
 });
+
+// Al bajar la lista, la fila de «Ordenar por» se recoge sola para que
+// las tarjetas se vean más amplias; regresa al subir o al llegar
+// arriba (Víctor, 2026-12-28).
+(function () {
+  var tools = document.querySelector('.sticky-tools');
+  if (!tools || !document.getElementById('orden-row')) return;
+  var ultimoY = window.scrollY || 0, ticking = false;
+  function evaluar() {
+    ticking = false;
+    var y = window.scrollY || 0;
+    if (y > ultimoY + 6 && y > 120) tools.classList.add('compacta');
+    else if (y < ultimoY - 6 || y < 60) tools.classList.remove('compacta');
+    ultimoY = y;
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(evaluar); }
+  }, { passive: true });
+})();

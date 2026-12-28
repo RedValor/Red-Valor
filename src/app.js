@@ -200,13 +200,21 @@ function layout(req, title, body, extra = '') {
       }).join('');
     }
   }
+  const ICO_NAV = {
+    inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>',
+    carteras: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6"/><path d="M11 20V6"/><path d="M17 20v-9"/><path d="M3 20h18"/></svg>',
+    cobros: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>',
+    mas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/></svg>',
+    ventas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3"/><path d="M6.5 9.8h.01M17.5 15.2h.01"/></svg>',
+    clientes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3.5 20c1-3.2 3-4.7 5.5-4.7s4.5 1.5 5.5 4.7"/><path d="M15.5 5.3a3.5 3.5 0 0 1 0 6.4"/><path d="M17.3 15.7c1.6.6 2.7 1.9 3.2 4.1"/></svg>'
+  };
   let bottomNav = '';
   if (user && user.role === 'admin') {
     const pathAdm = req.path || '';
     const actIni = (pathAdm === '/carteras' || pathAdm === '/') ? ' activo' : '';
     const actCar = pathAdm.startsWith('/resumen-carteras') ? ' activo' : '';
     const actCob = pathAdm.startsWith('/cartera-general') ? ' activo' : '';
-    bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras"><span class="bn-ico">🏠</span>Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras"><span class="bn-ico">📊</span>Carteras</a><a class="bn-item${actCob}" href="/cartera-general"><span class="bn-ico">🗓️</span>Cobros</a><button type="button" class="bn-item" id="bn-mas"><span class="bn-ico">👤</span>Más</button></nav>`;
+    bottomNav = `<nav class="bottom-nav"><a class="bn-item${actIni}" href="/carteras">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actCar}" href="/resumen-carteras">${ICO_NAV.carteras}Carteras</a><a class="bn-item${actCob}" href="/cartera-general">${ICO_NAV.cobros}Cobros</a><button type="button" class="bn-item" id="bn-mas">${ICO_NAV.mas}Más</button></nav>`;
   }
   if (user && user.role === 'asesor') {
     const psNav = auth.accessiblePortfolios(user);
@@ -216,7 +224,7 @@ function layout(req, title, body, extra = '') {
       const actI = pathNav === '/inicio' ? ' activo' : '';
       const actC = pathNav.includes('/directorio') ? ' activo' : '';
       const actV = pathNav.startsWith('/cartera/') && !actC ? ' activo' : '';
-      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI}" href="/inicio"><span class="bn-ico">🏠</span>Inicio</a><a class="bn-item${actV}" href="/cartera/${pNav.id}"><span class="bn-ico">💵</span>Ventas</a><a class="bn-item${actC}" href="/cartera/${pNav.id}/directorio"><span class="bn-ico">👤</span>Clientes</a></nav>`;
+      bottomNav = `<nav class="bottom-nav"><a class="bn-item${actI}" href="/inicio">${ICO_NAV.inicio}Inicio</a><a class="bn-item${actV}" href="/cartera/${pNav.id}">${ICO_NAV.ventas}Ventas</a><a class="bn-item${actC}" href="/cartera/${pNav.id}/directorio">${ICO_NAV.clientes}Clientes</a></nav>`;
     }
   }
   const nav = user ? `
@@ -1646,8 +1654,8 @@ app.get('/cartera-general', auth.requireAdmin, (req, res) => {
   const g = datosGenerales(req);
   const { nPagaron, nNoPagaron, nSinRegistrar, nCriticos, nNuevos, nCondonaciones, nAdelantos, nPendientes, nPorTerminar } = g.conteos;
   res.send(layout(req, 'Cartera general', `
-    <h1>Cartera general</h1>
-    <p class="muted">${esc(fmtFechaLarga(todayKey()))} · Todas las carteras juntas, con los pagos y no pagos conforme los asesores los van registrando. La lista se actualiza sola.</p>
+    ${pageHero('Cartera general', `${esc(fmtFechaLarga(todayKey()))} · Todas las carteras juntas, en vivo`)}
+    <p class="muted">Aquí ves los pagos y no pagos conforme los asesores los van registrando. La lista se actualiza sola.</p>
     <h2 id="clientes-titulo">Clientes (${g.total})</h2>
     <div class="sticky-tools">
       <div class="cc-search">

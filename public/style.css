@@ -1223,3 +1223,26 @@ body.con-bottomnav #toast-wrap { bottom: 88px; }
 .rc-progress { margin-bottom: 10px; }
 /* Botón «Más» del menú inferior */
 .bn-item#bn-mas { background: none; border: 0; font: inherit; cursor: pointer; }
+
+/* ============ Ajustes de Víctor (2026-12-28, tras su video) ============
+   Menú inferior transparente y minimalista, sin emojis; el botón +
+   sube para no tapar «Más»; «Ordenar por» en una sola línea amplia
+   que se recoge al bajar; el recaudo y las tarjetas con la paleta de
+   las maquetas. */
+.bottom-nav { background: rgba(255, 255, 255, .85); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); border-top: 1px solid rgba(13, 43, 82, .09); box-shadow: 0 -4px 18px rgba(13, 43, 82, .05); }
+.bn-item { color: #93a1b3; }
+.bn-item.activo { color: var(--navy); }
+.bn-item svg { width: 23px; height: 23px; display: block; }
+body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
+.orden-row { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.orden-row::-webkit-scrollbar { display: none; }
+.orden-row .ochip, .orden-row .orden-label { flex: none; }
+.sticky-tools.compacta .orden-row { display: none; }
+.formas-strip { background: linear-gradient(150deg, #0d2b52, #17457e); color: #bcd2ee; border-radius: 16px; padding: 13px 15px; box-shadow: 0 8px 20px rgba(13, 43, 82, .22); font-size: .98rem; }
+.formas-strip b { color: #fff; }
+.formas-strip b[data-forma="recaudado"] { font-size: 1.3rem; }
+.formas-strip .formas-sep { color: #7d9cc4; }
+.cliente-card { border-radius: 20px; border-color: #e3eaf3; box-shadow: 0 3px 14px rgba(13, 43, 82, .08); }
+.cc-name { font-size: 1.13rem; }
+.cc-amount { color: var(--navy); }
+.cc-status { border-radius: 999px; }

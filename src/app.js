@@ -1526,7 +1526,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
   res.send(layout(req, portfolio.name, `
     <p><a href="/carteras">← Carteras</a></p>
-    <div class="card cartera-estado">
+    <div class="card cartera-estado hero-head">
     <div class="cartera-switch" id="cartera-switch">
       <button type="button" class="cartera-switch-btn" id="cartera-switch-btn" aria-haspopup="true" aria-expanded="false" aria-label="Cambiar de cartera"><span class="rc-avatar">${esc(inicialesNombre(portfolio.name))}</span><span class="cartera-switch-nombre">${esc(portfolio.name)}</span><span class="cartera-switch-flecha">▾</span></button>
       <div class="cartera-switch-lista" id="cartera-switch-lista" hidden>
@@ -1574,9 +1574,8 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
 
 ${agregarClienteHtml}
 
-${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <a class="pt-aviso" href="/cartera/${portfolio.id}/por-terminar">${ico('campana')} <span><b>${n} ${n === 1 ? 'cliente está' : 'clientes están'} por terminar su crédito</b> (2 pagos o menos). Toca para ver quiénes y preguntarles si desean renovar.</span></a>` : ''; })()}
-    <h2 id="clientes-titulo">Clientes (${listaClientes.length})</h2>
     <div class="sticky-tools">
+      <h2 id="clientes-titulo" class="sticky-titulo">Clientes (${listaClientes.length})</h2>
       <div class="cc-search">
         <input type="search" id="buscar-cliente" placeholder="Buscar cliente..." value="${esc(req.query.q || '')}" autocomplete="off">
       </div>
@@ -1591,12 +1590,15 @@ ${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <
         <button type="button" class="fchip crit" data-filter="criticos">Críticos <b data-count="criticos">${nCriticos}</b></button>
       </div>
       <div class="orden-row" id="orden-row">
-        <span class="orden-label">Ordenar por:</span>
-        <button type="button" class="ochip" data-orden="mas-restan">Más pagos restantes</button>
-        <button type="button" class="ochip" data-orden="menos-restan">Menos pagos restantes</button>
-        <button type="button" class="ochip" data-orden="hora-pago">Hora de pago</button>
+        <select id="orden-select" class="orden-select" aria-label="Ordenar por">
+          <option value="">Ordenar por: Normal</option>
+          <option value="mas-restan">Más pagos restantes</option>
+          <option value="menos-restan">Menos pagos restantes</option>
+          <option value="hora-pago">Hora de pago</option>
+        </select>
       </div>
     </div>
+${(() => { const n = clientesPorTerminar(portfolio.id).length; return n ? `    <a class="pt-aviso" href="/cartera/${portfolio.id}/por-terminar">${ico('campana')} <span><b>${n} ${n === 1 ? 'cliente está' : 'clientes están'} por terminar su crédito</b> (2 pagos o menos). Toca para ver quiénes y preguntarles si desean renovar.</span></a>` : ''; })()}
     <div id="lista-clientes" data-sello="${selloPagina}" data-day="${day}" data-cerrado="${s.cerrado ? 1 : 0}" data-caja="${caja ? 1 : 0}">
     ${listaClientes.map(c => clienteCardHtml(req, c, s, soloLectura)).join('') || '<p class="muted">Sin clientes.</p>'}
     </div>
@@ -1726,10 +1728,12 @@ app.get('/cartera-general', auth.requireAdmin, (req, res) => {
         <button type="button" class="fchip" data-filter="por-terminar">${ico('campana')} Por terminar <b data-count="por-terminar">${nPorTerminar}</b></button>
       </div>
       <div class="orden-row" id="orden-row">
-        <span class="orden-label">Ordenar por:</span>
-        <button type="button" class="ochip" data-orden="mas-restan">Más pagos restantes</button>
-        <button type="button" class="ochip" data-orden="menos-restan">Menos pagos restantes</button>
-        <button type="button" class="ochip" data-orden="hora-pago">Hora de pago</button>
+        <select id="orden-select" class="orden-select" aria-label="Ordenar por">
+          <option value="">Ordenar por: Normal</option>
+          <option value="mas-restan">Más pagos restantes</option>
+          <option value="menos-restan">Menos pagos restantes</option>
+          <option value="hora-pago">Hora de pago</option>
+        </select>
       </div>
     </div>
     <div id="lista-clientes" data-general="1" data-sello="${g.sello}" data-modo="${g.modo}">

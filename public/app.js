@@ -650,12 +650,9 @@
       }
       cards.forEach(function (card) { lista.appendChild(card); });
     }
-    if (ordenRow) ordenRow.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-orden]');
-      if (!btn) return;
-      var nuevo = btn.getAttribute('data-orden');
-      ordenActivo = (ordenActivo === nuevo) ? '' : nuevo;
-      ordenRow.querySelectorAll('.ochip').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-orden') === ordenActivo); });
+    var ordenSel = document.getElementById('orden-select');
+    if (ordenSel) ordenSel.addEventListener('change', function () {
+      ordenActivo = ordenSel.value;
       aplicarOrden();
     });
     refrescarListaClientes = function () { contarChips(); aplicarFiltro(); aplicarOrden(); };
@@ -2251,4 +2248,6 @@ document.addEventListener('click', function (ev) {
   medir();
   window.addEventListener('resize', medir);
   window.addEventListener('load', medir);
+  setTimeout(medir, 400);
+  setTimeout(medir, 1200);
 })();

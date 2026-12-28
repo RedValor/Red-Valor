@@ -430,7 +430,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   metaCol(502, 'EMISIÓN', fmtFechaTabla(fechaEmision), 62);
   doc.font('Helvetica').fontSize(10.5).fillColor(GRAY)
     .text(`No. de cliente ${c.id} · Sucursal Minatitlán`, X0 + 68, y0 + 26, { width: 320, lineBreak: false });
-  doc.text(`Cartera ${portfolio.name} · Fecha de desembolso: ${fmtFechaCorta(c.fecha_desembolso)}`, X0 + 68, y0 + 41, { width: 340, lineBreak: false });
+  doc.text(`Fecha de desembolso: ${fmtFechaCorta(c.fecha_desembolso)}`, X0 + 68, y0 + 41, { width: 340, lineBreak: false });
   const ySem = y0 + 62;
   doc.save();
   doc.circle(X0 + 5, ySem + 5, 5).fill(sem.color);

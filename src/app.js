@@ -130,7 +130,7 @@ function drawerHtml(req) {
   <div class="drawer-overlay" id="drawer-overlay" hidden></div>
   <aside class="drawer" id="drawer" aria-hidden="true">
     <div class="drawer-head">
-      <img src="/logo-horizontal-sin-fondo.png" alt="Red Valor" class="drawer-logo-h">
+      <img src="/logo-rv-nuevo-azul.png" alt="Red Valor" class="drawer-logo-h">
       <div class="drawer-title"><b>${esc(user.display_name)}</b><span>${user.role === 'admin' ? 'Cuenta maestra' : 'Asesor'}</span></div>
       <button type="button" class="drawer-close" id="drawer-close" aria-label="Cerrar menú">✕</button>
     </div>
@@ -195,7 +195,7 @@ function layout(req, title, body, extra = '') {
   }
   const nav = user ? `
     <header class="topbar">
-      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-horizontal-sin-fondo.png" alt="Red Valor" class="brand-logo-h"></button>
+      <button class="brand brand-btn" id="btn-menu" type="button" aria-label="Abrir menú"><img src="/logo-rv-nuevo-blanco.png" alt="Red Valor" class="brand-logo-h"></button>
       <nav class="topnav">${topnavHtml}</nav>
     </header>
     ${drawerHtml(req)}` : '';
@@ -998,7 +998,7 @@ app.get('/login', (req, res) => {
   res.send(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar — Red Valor</title><link rel="stylesheet" href="/style.css">${PWA_HEAD}</head>
 <body><main class="login-wrap">
   <div class="card login-card">
-    <img src="/logo-horizontal-sin-fondo.png" alt="Red Valor" class="login-logo-h">
+    <img src="/logo-rv-nuevo-azul.png" alt="Red Valor" class="login-logo-h">
     <p class="muted">Tablero de cobranza</p>
     ${req.query.err ? `<div class="flash error">${esc(req.query.err)}</div>` : ''}
     <form method="post" action="/login">

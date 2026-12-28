@@ -1129,3 +1129,9 @@ a.tdato:active { transform: scale(.97); }
 
 /* Etiqueta de cartera dentro de la tarjeta, solo en Cartera general. */
 .cg-tag { display: inline-block; font-size: .78rem; font-weight: 800; letter-spacing: .02em; color: var(--navy); background: #eef3fa; border: 1px solid #d5e0ef; border-radius: 8px; padding: 3px 9px; margin-bottom: 8px; }
+
+/* Barra superior azul marino con el logo nuevo en blanco (Víctor,
+   2026-12-28): la barra vuelve a azul marino y el logo va como la RV
+   en blanco con «RED VALOR» en chiquito a un costado. El resto del
+   tema limpio (fondo claro y tarjetas blancas) no cambia. */
+.topbar { background: linear-gradient(135deg, #0d2b52, #17457e); color: #fff; box-shadow: 0 2px 12px rgba(13, 43, 82, .28); }

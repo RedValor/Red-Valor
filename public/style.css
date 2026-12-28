@@ -1346,3 +1346,17 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .sticky-tools { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
 .sticky-titulo { margin: 0 0 8px; font-size: 1.15rem; color: var(--navy); }
 .orden-select { width: 100%; appearance: none; -webkit-appearance: none; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%230d2b52' stroke-width='2'/></svg>") no-repeat right 14px center; border: 1.5px solid var(--navy); color: var(--navy); border-radius: 999px; padding: 9px 36px 9px 14px; font-size: .92rem; font-weight: 700; }
+
+/* Inicio de la cartera: gráficas, apartados como menú y cortes
+   plegados (Víctor, 2026-12-28). */
+.graf-tit { color: var(--navy); margin: 14px 0 4px; font-size: 1rem; display: flex; align-items: center; gap: 7px; }
+.graf-tit:first-of-type { margin-top: 2px; }
+.gm-barra.azul { background: linear-gradient(180deg, #17457e, #0d2b52); }
+.apartados-card .apartado-row { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-top: 1px solid #eef2f7; color: var(--ink); text-decoration: none; font-weight: 700; }
+.apartados-card .apartado-row:first-of-type { border-top: 0; }
+.apartado-row .ap-ico { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: #eef2f8; color: var(--navy); flex: none; }
+.apartado-row .ap-ico .ic { width: 19px; height: 19px; }
+.apartado-row b { margin-left: auto; color: var(--muted); font-weight: 800; }
+.cortes-det summary.cortes-sum { cursor: pointer; font-weight: 800; color: var(--navy); font-size: 1.05rem; display: flex; align-items: center; gap: 8px; list-style: none; }
+.cortes-det summary.cortes-sum span { margin-left: auto; font-size: .82rem; color: var(--muted); font-weight: 600; }
+.cortes-det summary::-webkit-details-marker { display: none; }

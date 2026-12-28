@@ -4726,7 +4726,7 @@ function cortesAnterioresHtml(portfolios) {
 // Cortes anteriores de UNA cartera, desplegados, para el detalle del
 // Resumen de cartera (Víctor, 2026-12-27): al ir cerrando las cajas ve
 // ahí mismo los cortes de ese asesor por día, sin volver al panel.
-function cortesDeCarteraHtml(p) {
+function cortesDeCarteraHtml(p, plegable) {
   const cortes = stats.cortesAnteriores(p.id, 12);
   if (!cortes.length) return '';
   const filas = cortes.map(c => `<tr>
@@ -4738,13 +4738,21 @@ function cortesDeCarteraHtml(p) {
       <td class="num">${c.nNoPagos}</td>
       <td class="num">${fmtMoney(c.desembolsado)}</td>
     </tr>`).join('');
+  const tabla = `<table class="tabla">
+      <tr><th>Día</th><th class="num">Se cobró</th><th class="num">Capital</th><th class="num">Interés</th><th class="num">Pagos</th><th class="num">No pagos</th><th class="num">Desembolsado</th></tr>
+      ${filas}
+    </table>`;
+  if (plegable) {
+    return `<details class="card cortes-det">
+    <summary class="cortes-sum">${ico('carpeta')} Cortes anteriores <span>${cortes.length} días · toca para verlos</span></summary>
+    <p class="muted">Toca un día para ver su corte completo.</p>
+    ${tabla}
+  </details>`;
+  }
   return `<div class="card">
     <h2>${ico('carpeta')} Cortes anteriores</h2>
     <p class="muted">Los días que tuvieron caja en esta cartera. Toca un día para ver su corte completo.</p>
-    <table class="tabla">
-      <tr><th>Día</th><th class="num">Se cobró</th><th class="num">Capital</th><th class="num">Interés</th><th class="num">Pagos</th><th class="num">No pagos</th><th class="num">Desembolsado</th></tr>
-      ${filas}
-    </table>
+    ${tabla}
   </div>`;
 }
 
@@ -4931,8 +4939,39 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
   const day = stats.diaDeTrabajo(portfolio.id) || todayKey();
   const s = stats.statsCartera(portfolio, day);
   const sem = stats.semanaActual(portfolio.id);
+  const nPorTerminar = clientesPorTerminar(portfolio.id).length;
+  // Graficas: mora por semana (ultimas 6) y clientes por semana
+  let grafMora = '';
+  try {
+    const r = stats.resumenAsesor(portfolio.id, day);
+    const semanas = (r.semanas || []).slice(-6);
+    if (semanas.length) {
+      const maxPct = Math.max(...semanas.map(w => w.pctMora), 1);
+      grafMora = `<h3 class="graf-tit">${ico('alerta')} Mora por semana</h3>
+      <div class="grafica-mora">${semanas.map(w => `
+        <div class="gm-col">
+          <div class="gm-val">${w.pctMora.toFixed(1)}%</div>
+          <div class="gm-track"><div class="gm-barra" style="height:${Math.max(w.pctMora > 0 ? 6 : 0, (w.pctMora / maxPct) * 100).toFixed(0)}%"></div></div>
+          <div class="gm-sem">${fmtFechaCorta(w.weekStart)}</div>
+        </div>`).join('')}</div>`;
+    }
+  } catch (e) { grafMora = ''; }
+  let grafClientes = '';
+  const hist = stats.historialSemanas(portfolio.id).slice(0, 6).reverse();
+  if (hist.length) {
+    const maxA = Math.max(...hist.map(w => w.activos), 1);
+    grafClientes = `<h3 class="graf-tit">${ico('clientes')} Clientes por semana</h3>
+    <div class="grafica-mora">${hist.map(w => `
+      <div class="gm-col">
+        <div class="gm-val">${w.activos}</div>
+        <div class="gm-track"><div class="gm-barra azul" style="height:${Math.max(6, (w.activos / maxA) * 100).toFixed(0)}%"></div></div>
+        <div class="gm-sem">${fmtFechaCorta(w.weekStart)}</div>
+      </div>`).join('')}</div>`;
+  }
   res.send(layout(req, `Inicio · ${portfolio.name}`, `
     ${pageHero(esc(portfolio.name), 'Asesor: ' + esc(asesorDeCartera(portfolio.id)) + ' · ' + esc(fmtFechaLarga(day)))}
+    ${(grafMora || grafClientes) ? `<div class="card"><h2>${ico('grafica-subida')} Gráficas</h2>${grafMora}${grafClientes}</div>` : ''}
+    <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SE COBRÓ HOY</div><div class="ch-monto">${fmtMoney(s.recaudado)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(s.capitalCobrado)}</b></div><div><span>Interés</span><b>${fmtMoney(s.interesCobrado)}</b></div></div></div>
     <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SALDO POR RECAUDAR</div><div class="ch-monto">${fmtMoney(s.saldoPorRecaudar)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(s.capitalPorRecaudar)}</b></div><div><span>Interés</span><b>${fmtMoney(s.interesPorRecaudar)}</b></div></div></div>
     <div class="card">
       <h2>${ico('info')} Información de la cartera</h2>
@@ -4942,9 +4981,16 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
         <div class="drow"><span>Esta semana</span><b>${sem.nuevos || 0} nuevos · ${sem.terminados || 0} terminados</b></div>
         <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>
       </div>
-      <p class="fila-botones"><a class="btn" href="/cartera/${portfolio.id}/semana">${ico('cobros')} Clientes por semana</a> <a class="btn" href="/resumen-carteras/${portfolio.id}">${ico('resumen')} Resumen y cortes</a> <a class="btn" href="/cartera/${portfolio.id}/corte">${ico('caja')} Corte del día</a> <a class="btn" href="/cartera/${portfolio.id}/resumen">${ico('bitacora')} Resumen del día</a> <a class="btn" href="/cartera/${portfolio.id}/lista">${ico('impresora')} Lista imprimible</a></p>
     </div>
-    ${cortesDeCarteraHtml(portfolio)}
+    <div class="card apartados-card">
+      <h2>${ico('carteras')} Apartados</h2>
+      <a class="apartado-row" href="/cartera/${portfolio.id}/corte"><span class="ap-ico">${ico('caja')}</span><span>Corte del día</span><b>›</b></a>
+      <a class="apartado-row" href="/cartera/${portfolio.id}/resumen"><span class="ap-ico">${ico('bitacora')}</span><span>Resumen del día</span><b>›</b></a>
+      <a class="apartado-row" href="/cartera/${portfolio.id}/semana"><span class="ap-ico">${ico('cobros')}</span><span>Clientes por semana</span><b>›</b></a>
+      <a class="apartado-row" href="/cartera/${portfolio.id}/lista"><span class="ap-ico">${ico('impresora')}</span><span>Lista imprimible</span><b>›</b></a>
+      <a class="apartado-row" href="/cartera/${portfolio.id}/por-terminar"><span class="ap-ico">${ico('campana')}</span><span>Clientes por terminar</span><b>${nPorTerminar} ›</b></a>
+    </div>
+    ${cortesDeCarteraHtml(portfolio, true)}
   `));
 });
 

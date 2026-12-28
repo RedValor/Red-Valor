@@ -384,8 +384,17 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   // Proximo pago: el siguiente dia con el mismo dia de la semana del
   // ultimo pago (o el del desembolso si aun no paga), despues de la
   // fecha de emision.
-  const ultimoPago = pagos.length ? pagos.map(pg => pg.day_key).sort().slice(-1)[0] : null;
-  const wdProx = new Date((ultimoPago || c.fecha_desembolso) + 'T12:00:00Z').getUTCDay();
+  // El dia de cobranza real del cliente es el dia de la semana que
+  // mas se repite en sus pagos (un abono suelto en otro dia no lo
+  // mueve); sin pagos, el del desembolso.
+  const conteoWd = {};
+  for (const pg of pagos) {
+    const wd = new Date(pg.day_key + 'T12:00:00Z').getUTCDay();
+    conteoWd[wd] = (conteoWd[wd] || 0) + 1;
+  }
+  const wdProx = pagos.length
+    ? Number(Object.entries(conteoWd).sort((a, b) => b[1] - a[1])[0][0])
+    : new Date(c.fecha_desembolso + 'T12:00:00Z').getUTCDay();
   const dProx = new Date(fechaEmision + 'T12:00:00Z');
   do { dProx.setUTCDate(dProx.getUTCDate() + 1); } while (dProx.getUTCDay() !== wdProx);
   const proximo = dProx.toISOString().slice(0, 10);
@@ -401,8 +410,11 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   const wIni = doc.widthOfString(iniciales);
   doc.text(iniciales, X0 + 27 - wIni / 2, y0 + 27 - 9, { lineBreak: false });
   doc.restore();
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(15.5)
-    .text(c.name, X0 + 68, y0 + 1, { width: 196, lineBreak: false, ellipsis: true });
+  let fsNombre = 15.5;
+  doc.font('Helvetica-Bold').fontSize(fsNombre);
+  while (doc.widthOfString(c.name) > 198 && fsNombre > 10.5) { fsNombre -= 0.5; doc.fontSize(fsNombre); }
+  doc.fillColor(NAVY)
+    .text(c.name, X0 + 68, y0 + 1, { width: 198, lineBreak: false });
   // FOLIO / PERIODO / EMISION con los datos reales del credito (el
   // folio es su numero en la app; nada de formatos inventados).
   const metaCol = (x, label, valor, w) => {

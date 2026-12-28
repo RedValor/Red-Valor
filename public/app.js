@@ -1880,6 +1880,20 @@
     var cerradoVivo = listaViva.getAttribute('data-cerrado') === '1';
     var cajaViva = listaViva.getAttribute('data-caja') === '1';
     var consultando = false;
+    var ultimoScrollVivo = 0;
+    window.addEventListener('scroll', function () { ultimoScrollVivo = Date.now(); }, { passive: true });
+    window.addEventListener('touchmove', function () { ultimoScrollVivo = Date.now(); }, { passive: true });
+    var pendienteVivo = null, timerVivo = null;
+    function aplicarVivoCuandoCalme(data) {
+      pendienteVivo = data;
+      if (timerVivo) return;
+      timerVivo = setInterval(function () {
+        if (Date.now() - ultimoScrollVivo < 450) return;
+        clearInterval(timerVivo); timerVivo = null;
+        var d = pendienteVivo; pendienteVivo = null;
+        if (d) aplicarVivo(d);
+      }, 200);
+    }
     function algoAbierto() {
       if (sheetEl && !sheetEl.hidden) return true;
       if (drawer && drawer.classList.contains('open')) return true;
@@ -1942,8 +1956,8 @@
           }
           if (algoAbierto()) { if (manual) { finManual(); toast('Tienes una hoja abierta: se actualiza al cerrarla.'); } return; } // Se aplica en un ciclo posterior.
           if (leerCola().length) { if (manual) { finManual(); toast('Tienes registros por enviar: se actualiza al sincronizar.'); } return; } // Registros locales por enviar: su sincronización ya recarga.
-          aplicarVivo(data);
-          if (manual) { finManual(); toast('✔ Lista actualizada'); }
+          if (manual) { aplicarVivo(data); finManual(); toast('✔ Lista actualizada'); }
+          else aplicarVivoCuandoCalme(data);
         })
         .catch(function () { consultando = false; if (manual) { finManual(); toast('No se pudo actualizar. Revisa tu conexión.', true); } });
     }
@@ -2155,6 +2169,31 @@
     var sello = lista.getAttribute('data-sello') || '';
     var modo = lista.getAttribute('data-modo') || '';
     var consultando = false;
+    var ultimoScrollG = 0;
+    window.addEventListener('scroll', function () { ultimoScrollG = Date.now(); }, { passive: true });
+    window.addEventListener('touchmove', function () { ultimoScrollG = Date.now(); }, { passive: true });
+    var pendienteG = null, timerG = null;
+    function aplicarGeneralCuandoCalme(data) {
+      pendienteG = data;
+      if (timerG) return;
+      timerG = setInterval(function () {
+        if (Date.now() - ultimoScrollG < 450) return;
+        clearInterval(timerG); timerG = null;
+        var d = pendienteG; pendienteG = null;
+        if (d) aplicarGeneral(d);
+      }, 200);
+    }
+    function aplicarGeneral(data) {
+      var y = window.scrollY || document.documentElement.scrollTop || 0;
+      lista.innerHTML = data.cardsHtml;
+      sello = data.sello; modo = data.modo;
+      lista.setAttribute('data-sello', sello);
+      lista.setAttribute('data-modo', modo);
+      var tit = document.getElementById('clientes-titulo');
+      if (tit) tit.textContent = 'Clientes (' + data.totalClientes + ')';
+      refrescarListaClientes();
+      window.scrollTo(0, y);
+    }
     function consultar() {
       if (consultando || document.hidden) return;
       var sheet = document.getElementById('client-sheet');
@@ -2167,15 +2206,7 @@
           if (!data || !data.ok) return;
           if (!data.cambiado) { sello = data.sello; return; }
           if (data.recargar) { window.location.reload(); return; }
-          var y = window.scrollY || document.documentElement.scrollTop || 0;
-          lista.innerHTML = data.cardsHtml;
-          sello = data.sello; modo = data.modo;
-          lista.setAttribute('data-sello', sello);
-          lista.setAttribute('data-modo', modo);
-          var tit = document.getElementById('clientes-titulo');
-          if (tit) tit.textContent = 'Clientes (' + data.totalClientes + ')';
-          refrescarListaClientes();
-          window.scrollTo(0, y);
+          aplicarGeneralCuandoCalme(data);
         })
         .catch(function () { consultando = false; });
     }
@@ -2224,12 +2255,15 @@ document.addEventListener('click', function (ev) {
   var tools = document.querySelector('.sticky-tools');
   if (!tools || !document.getElementById('orden-row')) return;
   var ultimoY = window.scrollY || 0, ticking = false;
+  var quiereCompacta = false, timerCalma = null;
   function evaluar() {
     ticking = false;
     var y = window.scrollY || 0;
-    if (y > ultimoY + 6 && y > 120) tools.classList.add('compacta');
-    else if (y < ultimoY - 6 || y < 60) tools.classList.remove('compacta');
+    if (y > ultimoY + 6 && y > 120) quiereCompacta = true;
+    else if (y < ultimoY - 6 || y < 60) quiereCompacta = false;
     ultimoY = y;
+    if (timerCalma) clearTimeout(timerCalma);
+    timerCalma = setTimeout(function () { tools.classList.toggle('compacta', quiereCompacta); }, 300);
   }
   window.addEventListener('scroll', function () {
     if (!ticking) { ticking = true; requestAnimationFrame(evaluar); }

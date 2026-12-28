@@ -1417,3 +1417,4 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
    con backdrop-filter hacía que el iPhone duplicara la barra a media
    pantalla al hacer scroll. Fondo blanco sólido, mismo diseño. */
 .bottom-nav { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; transform: translateZ(0); }
+.card { transition: box-shadow .25s ease; }

@@ -629,7 +629,7 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     }
   }
   doc.moveDown(0.8);
-  if (y > H - M - 150) { doc.addPage(); y = M + 6; }
+  if (doc.y > doc.page.height - 210) { doc.addPage(); doc.y = 60; }
   // ---- Su proximo paso + QR grande a la app ----
   const yR = doc.y;
   const hR = 118;

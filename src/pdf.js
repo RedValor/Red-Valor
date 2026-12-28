@@ -535,35 +535,6 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
   doc.y = yS + 64;
   doc.fillColor('#111');
 
-  // ---- Su proximo paso + QR grande a la app ----
-  const yR = doc.y;
-  const hR = 118;
-  doc.save();
-  doc.roundedRect(X0, yR, 356, hR, 12).fill('#eef4fb');
-  doc.save();
-  doc.circle(X0 + 25, yR + 20, 7.5).strokeColor(NAVY2).lineWidth(1.4).stroke();
-  doc.fillColor(NAVY2).font('Helvetica-Bold').fontSize(10)
-    .text('i', X0 + 15, yR + 16.5, { width: 20, align: 'center', lineBreak: false });
-  doc.restore();
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12)
-    .text('Tu próximo paso', X0 + 38, yR + 13, { lineBreak: false });
-  let paso;
-  if (c.saldo_cents <= 0) paso = 'Tu crédito se encuentra liquidado. ¡Gracias por tu confianza!';
-  else if (restan <= 1) paso = `Con el pago de ${fmtMoney(c.saldo_cents)} el próximo ${fmtFechaLarga(proximo)} tu crédito quedará liquidado. ¡Estás a un paso de concluir tu ciclo!`;
-  else paso = `Tu saldo pendiente es de ${fmtMoney(c.saldo_cents)}, en ${fmtCuotas(restan)} pagos de ${fmtMoney(c.cuota_cents)}. Conserva este estado de cuenta para dar seguimiento a tu crédito.`;
-  doc.fillColor('#333333').font('Helvetica').fontSize(11)
-    .text(paso, X0 + 18, yR + 34, { width: 320, lineGap: 3 });
-  doc.roundedRect(420, yR, 144, hR, 12).fill('#ffffff');
-  doc.roundedRect(420, yR, 144, hR, 12).strokeColor('#dfe7f1').lineWidth(1).stroke();
-  try { doc.image(QR_APP, 450, yR + 5, { width: 84, height: 84 }); } catch { /* sin QR */ }
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(9)
-    .text('Escanee para ingresar', 420, yR + 93, { width: 144, align: 'center', lineBreak: false });
-  doc.fillColor(GRAY).font('Helvetica').fontSize(8.5)
-    .text('red-valor.onrender.com', 420, yR + 104, { width: 144, align: 'center', lineBreak: false });
-  doc.restore();
-  doc.y = yR + hR + 14;
-  doc.fillColor('#111');
-
   // ---- Historial en tabla limpia ----
   const eventos = [];
   for (const p of pagos) eventos.push({ fecha: p.day_key, concepto: 'Pago', esPago: true, detalle: p.metodo === 'transferencia' ? 'Transferencia' : 'Efectivo', monto: p.amount_cents, estado: 'Pagado', color: '#177245', orden: 0, descripcion: p.descripcion || null });
@@ -658,6 +629,37 @@ function estadoPDF({ c, portfolio, pagos, marcas, desembolsos, condonaciones = [
     }
   }
   doc.moveDown(0.8);
+  if (y > H - M - 150) { doc.addPage(); y = M + 6; }
+  // ---- Su proximo paso + QR grande a la app ----
+  const yR = doc.y;
+  const hR = 118;
+  doc.save();
+  doc.roundedRect(X0, yR, 356, hR, 12).fill('#eef4fb');
+  doc.save();
+  doc.circle(X0 + 25, yR + 20, 7.5).strokeColor(NAVY2).lineWidth(1.4).stroke();
+  doc.fillColor(NAVY2).font('Helvetica-Bold').fontSize(10)
+    .text('i', X0 + 15, yR + 16.5, { width: 20, align: 'center', lineBreak: false });
+  doc.restore();
+  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12)
+    .text('Tu próximo paso', X0 + 38, yR + 13, { lineBreak: false });
+  let paso;
+  if (c.saldo_cents <= 0) paso = 'Tu crédito se encuentra liquidado. ¡Gracias por tu confianza!';
+  else if (restan <= 1) paso = `Con el pago de ${fmtMoney(c.saldo_cents)} el próximo ${fmtFechaLarga(proximo)} tu crédito quedará liquidado. ¡Estás a un paso de concluir tu ciclo!`;
+  else paso = `Tu saldo pendiente es de ${fmtMoney(c.saldo_cents)}, en ${fmtCuotas(restan)} pagos de ${fmtMoney(c.cuota_cents)}. Conserva este estado de cuenta para dar seguimiento a tu crédito.`;
+  doc.fillColor('#333333').font('Helvetica').fontSize(11)
+    .text(paso, X0 + 18, yR + 34, { width: 320, lineGap: 3 });
+  doc.roundedRect(420, yR, 144, hR, 12).fill('#ffffff');
+  doc.roundedRect(420, yR, 144, hR, 12).strokeColor('#dfe7f1').lineWidth(1).stroke();
+  try { doc.image(QR_APP, 450, yR + 5, { width: 84, height: 84 }); } catch { /* sin QR */ }
+  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(9)
+    .text('Escanee para ingresar', 420, yR + 93, { width: 144, align: 'center', lineBreak: false });
+  doc.fillColor(GRAY).font('Helvetica').fontSize(8.5)
+    .text('red-valor.onrender.com', 420, yR + 104, { width: 144, align: 'center', lineBreak: false });
+  doc.restore();
+  doc.y = yR + hR + 14;
+  doc.fillColor('#111');
+
+
   nota(doc, 'Este estado de cuenta es informativo y no constituye un comprobante de pago. En caso de diferencia, prevalece el registro oficial de RED VALOR.\nRED VALOR S.A. DE C.V. · Consulta los términos y condiciones en sucursal.');
   const rango = doc.bufferedPageRange();
   for (let i = rango.start; i < rango.start + rango.count; i++) {

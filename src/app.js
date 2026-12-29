@@ -1308,8 +1308,8 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
 // Panel de pagos por forma (Víctor, 2026-12-28): al tocar «Efectivo» o
 // «Transferencia» en el recuadro de Ventas se despliega la lista de los
 // pagos del día que entraron por esa forma, con su hora y monto.
-function formaPanelHtml(s) {
-  const pagos = s.pagosDelDia || [];
+function formaPanelHtml(s, pagosDia) {
+  const pagos = pagosDia || [];
   const deForma = (esTransf) => pagos.filter(p => esTransf ? p.metodo === 'transferencia' : p.metodo !== 'transferencia');
   const bloque = (esTransf) => {
     const ps = deForma(esTransf);
@@ -1590,7 +1590,7 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
     <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="fila3"><div class="pill"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div><div class="pill" data-ver-forma="efectivo"><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div class="pill" data-ver-forma="transferencia"><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hero-pie">${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}% del día · ${caja ? `Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}` : s.cerrado ? 'Día cerrado' : 'Caja cerrada'}</div></div>
-    <div class="forma-panel" id="forma-panel" hidden>${formaPanelHtml(s)}</div>
+    <div class="forma-panel" id="forma-panel" hidden>${formaPanelHtml(s, stats.pagosDelDia(portfolio.id, day))}</div>
 
 ${agregarClienteHtml}
 
@@ -1673,7 +1673,7 @@ app.get('/cartera/:id/estado', auth.requireLogin, (req, res) => {
     // Ventas ya no trae el bloque de terminados al final (Víctor,
     // 2026-12-20): el campo viaja vacío para las versiones en caché.
     terminadosHtml: '',
-    formasHtml: formaPanelHtml(s),
+    formasHtml: formaPanelHtml(s, stats.pagosDelDia(portfolio.id, v.day)),
     // Mismos totales que la respuesta en vivo del registro de pago: la
     // tira de efectivo/transferencia, las bandas «DINERO DEL DÍA» del
     // menú lateral y la barra de avance se repintan con actualizarTotales.

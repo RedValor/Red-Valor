@@ -1921,6 +1921,15 @@
       listaViva.innerHTML = data.cardsHtml;
       var term = document.getElementById('terminados-wrap');
       if (term && typeof data.terminadosHtml === 'string') term.innerHTML = data.terminadosHtml;
+      if (typeof data.formasHtml === 'string') {
+        var fp = document.getElementById('forma-panel');
+        if (fp) {
+          var ab = fp.getAttribute('data-abierto') || '';
+          fp.innerHTML = data.formasHtml;
+          fp.querySelectorAll('[data-lista-forma]').forEach(function (l) { l.hidden = l.getAttribute('data-lista-forma') !== ab; });
+          fp.hidden = !ab;
+        }
+      }
       var tit = document.getElementById('clientes-titulo');
       if (tit) tit.textContent = 'Clientes (' + data.totalClientes + ')';
       // Reaplica el filtro activo y el texto del buscador, y recuenta
@@ -2285,3 +2294,20 @@ document.addEventListener('click', function (ev) {
   setTimeout(medir, 400);
   setTimeout(medir, 1200);
 })();
+
+// ---------- Pagos por forma: tocar Efectivo/Transferencia en el
+// recuadro de Ventas despliega los pagos del día de esa forma ----------
+document.addEventListener('click', function (ev) {
+  var pill = ev.target && ev.target.closest ? ev.target.closest('[data-ver-forma]') : null;
+  if (!pill) return;
+  var panel = document.getElementById('forma-panel');
+  if (!panel) return;
+  var forma = pill.getAttribute('data-ver-forma');
+  var abierto = panel.getAttribute('data-abierto') || '';
+  var cierra = abierto === forma;
+  document.querySelectorAll('[data-ver-forma]').forEach(function (p) { p.classList.toggle('activa', p === pill && !cierra); });
+  if (cierra) { panel.hidden = true; panel.setAttribute('data-abierto', ''); return; }
+  panel.setAttribute('data-abierto', forma);
+  panel.querySelectorAll('[data-lista-forma]').forEach(function (l) { l.hidden = l.getAttribute('data-lista-forma') !== forma; });
+  panel.hidden = false;
+});

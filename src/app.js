@@ -1304,6 +1304,23 @@ app.get('/carteras', auth.requireLogin, (req, res) => {
 // calendario. Estos datos los comparten la página de la cartera y el
 // endpoint de actualización en vivo (/cartera/:id/estado), para que el
 // refresco sin recargar pinte EXACTAMENTE lo mismo que una recarga.
+
+// Panel de pagos por forma (Víctor, 2026-12-28): al tocar «Efectivo» o
+// «Transferencia» en el recuadro de Ventas se despliega la lista de los
+// pagos del día que entraron por esa forma, con su hora y monto.
+function formaPanelHtml(s) {
+  const pagos = s.pagosDelDia || [];
+  const deForma = (esTransf) => pagos.filter(p => esTransf ? p.metodo === 'transferencia' : p.metodo !== 'transferencia');
+  const bloque = (esTransf) => {
+    const ps = deForma(esTransf);
+    const tot = ps.reduce((a, p) => a + p.amount_cents, 0);
+    const filas = ps.length
+      ? ps.map(p => '<div class="fp-row"><span class="fp-nom">' + esc(p.client_name) + '</span><span class="fp-hora">' + esc(String(p.created_at || '').slice(11, 16)) + '</span><b>' + fmtMoney(p.amount_cents) + '</b></div>').join('')
+      : '<p class="fp-vacio">Sin pagos ' + (esTransf ? 'por transferencia' : 'en efectivo') + ' hoy.</p>';
+    return '<div class="fp-lista" data-lista-forma="' + (esTransf ? 'transferencia' : 'efectivo') + '" hidden><div class="fp-head">' + (esTransf ? 'Pagos por transferencia' : 'Pagos en efectivo') + ' · ' + ps.length + ' · ' + fmtMoney(tot) + '</div>' + filas + '</div>';
+  };
+  return bloque(false) + bloque(true);
+}
 function vistaCartera(portfolio) {
   const caja = stats.cajaAbierta(portfolio.id);
   const day = caja ? caja.day_key : todayKey();
@@ -1572,7 +1589,8 @@ app.get('/cartera/:id', auth.requireLogin, (req, res) => {
       <div class="hero-sub">${esc(fmtFechaLarga(day))} · Cobranza ${diaCobranzaNombre(portfolio)}</div>
     </div>
     ${soloLectura ? `<div class="card caja-cerrada-aviso"><b>${ico('candado')} Caja cerrada.</b> <span>Esta cartera está en modo de consulta: no se pueden registrar pagos, marcas ni movimientos hasta que se abra la caja. ${req.user.role === 'admin' ? 'Ábrela desde <b>Resumen de carteras</b>.' : 'Víctor la abre desde su panel de carteras.'}</span></div>` : ''}
-    <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="fila3"><div class="pill"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div><div class="pill"><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div class="pill"><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hero-pie">${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}% del día · ${caja ? `Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}` : s.cerrado ? 'Día cerrado' : 'Caja cerrada'}</div></div>
+    <div class="hero-cartera"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="rh-label">${ico('ventas')} Recaudado hoy</div><div class="rh-monto" data-forma="recaudado">${fmtMoney(s.recaudado)}</div><div class="fila3"><div class="pill"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div><div class="pill" data-ver-forma="efectivo"><span>Efectivo</span><b data-forma="efectivo">${fmtMoney(s.recaudadoEfectivo)}</b></div><div class="pill" data-ver-forma="transferencia"><span>Transferencia</span><b data-forma="transferencia">${fmtMoney(s.recaudadoTransferencia)}</b></div></div><div class="hc-bar"><div style="width:${s.conteos.esperados > 0 ? Math.min(100, (s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}%"></div></div><div class="hero-pie">${s.conteos.esperados > 0 ? Math.round((s.conteos.pagaronClientes / s.conteos.esperados) * 100) : 0}% del día · ${caja ? `Caja abierta desde ${esc(fmtFechaHora(caja.opened_at))}` : s.cerrado ? 'Día cerrado' : 'Caja cerrada'}</div></div>
+    <div class="forma-panel" id="forma-panel" hidden>${formaPanelHtml(s)}</div>
 
 ${agregarClienteHtml}
 
@@ -1655,6 +1673,7 @@ app.get('/cartera/:id/estado', auth.requireLogin, (req, res) => {
     // Ventas ya no trae el bloque de terminados al final (Víctor,
     // 2026-12-20): el campo viaja vacío para las versiones en caché.
     terminadosHtml: '',
+    formasHtml: formaPanelHtml(s),
     // Mismos totales que la respuesta en vivo del registro de pago: la
     // tira de efectivo/transferencia, las bandas «DINERO DEL DÍA» del
     // menú lateral y la barra de avance se repintan con actualizarTotales.

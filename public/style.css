@@ -195,6 +195,7 @@ details.card summary { cursor: pointer; }
 .cc-addr .pin { color: var(--navy2); flex-shrink: 0; }
 .cc-fecha { color: var(--muted); font-size: .82rem; margin-top: 1px; line-height: 1.25; }
 .cc-badge { display: inline-block; margin-top: 4px; background: var(--navy); color: #fff; font-size: .74rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.cc-nuevo { display: inline-block; vertical-align: middle; background: #e2f3e8; color: var(--ok); font-size: .68rem; font-weight: 800; letter-spacing: .4px; padding: 2px 7px; border-radius: 999px; margin-left: 4px; }
 .cc-avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.02rem; font-weight: 800; letter-spacing: .5px; flex-shrink: 0; }
 .cc-avatar.foto { padding: 0; overflow: hidden; background: #dbe4f0; }
 .cc-avatar.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }

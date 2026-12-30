@@ -543,15 +543,19 @@
     // cuanto se registra un pago, una marca «No dio pago», un adelanto o
     // una condonación, el cliente sale de «Todos» y se consulta solo en
     // su apartado (Pagaron, No pagaron, Adelantos o Condonaciones); al
-    // quitar el registro del día, vuelve a «Todos». El predicado se lee
-    // de los mismos data-* con que se pintan las tarjetas: sin pago ni
-    // marca hoy (data-status «sin-registrar»), sin condonación de hoy
-    // (data-cond) y sin cobertura de adelanto (data-adelanto). El conteo
-    // del chip «Todos» usa el mismo predicado, igual que el servidor.
+    // quitar el registro del día, vuelve a «Todos». Desde 2026-12-30 los
+    // clientes «nuevos» tampoco salen en «Todos» (Víctor: se confunden
+    // con los de la ruta): se consultan solo en el apartado «Nuevos».
+    // El predicado se lee de los mismos data-* con que se pintan las
+    // tarjetas: sin pago ni marca hoy (data-status «sin-registrar»),
+    // sin condonación de hoy (data-cond), sin cobertura de adelanto
+    // (data-adelanto) y sin ser nuevo (data-nuevo). El conteo del chip
+    // «Todos» usa el mismo predicado, igual que el servidor.
     function esPendiente(card) {
       return card.getAttribute('data-status') === 'sin-registrar'
         && card.getAttribute('data-cond') !== '1'
-        && card.getAttribute('data-adelanto') !== '1';
+        && card.getAttribute('data-adelanto') !== '1'
+        && card.getAttribute('data-nuevo') !== '1';
     }
     function aplicarFiltro() {
       // Halo difuminado del apartado activo (pedido de Víctor, 2026-12-03):

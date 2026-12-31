@@ -721,12 +721,51 @@ function resumenSemanaLunes() {
   return { desde: lunes, hasta: lunesSig, recaudado, capital, interes: recaudado - capital, desembolsado, numPagos: pagos.length };
 }
 
+// Desembolsos de la semana de lunes a lunes de UNA cartera (Víctor,
+// 2026-12-31): el mismo criterio del concentrado de Resumen
+// (resumenSemanaLunes): renglones de disbursements por su day_key
+// dentro de la semana en curso, con el número de créditos.
+function desembolsosSemanaLunes(portfolioId) {
+  const lunes = weekStartKey(todayKey());
+  const lunesSig = addDaysKey(lunes, 7);
+  const r = db.prepare(
+    'SELECT COALESCE(SUM(monto_cents), 0) AS t, COUNT(*) AS n FROM disbursements WHERE portfolio_id = ? AND day_key >= ? AND day_key < ?'
+  ).get(portfolioId, lunes, lunesSig);
+  return { desde: lunes, hasta: lunesSig, total: r.t, n: r.n };
+}
+
+// Mora ahorita partida en parada y moviéndose (Víctor, 2026-12-31):
+// sobre los MISMOS clientes del semáforo del indicador (enMora de
+// statsCartera, saldo completo): «parada» = sin ningún pago en los
+// últimos 30 días (la misma ventana de las faltas); «moviéndose» =
+// con al menos un pago en ese lapso. El saldo real es el saldo total
+// por recaudar menos la mora completa.
+function moraDetalle(portfolio, dayKey) {
+  const s = statsCartera(portfolio, dayKey);
+  const desde = addDaysKey(dayKey, -30);
+  const pagos = {};
+  for (const r of db.prepare(
+    'SELECT client_id, SUM(amount_cents) AS abono, MAX(day_key) AS ultimo FROM payments WHERE portfolio_id = ? AND day_key >= ? GROUP BY client_id'
+  ).all(portfolio.id, desde)) pagos[r.client_id] = r;
+  let parada = 0, paradaN = 0, mov = 0, movN = 0;
+  for (const c of s.enMora) {
+    if (pagos[c.id]) { mov += c.saldo_cents; movN++; }
+    else { parada += c.saldo_cents; paradaN++; }
+  }
+  return {
+    moraSaldo: s.moraSaldoCents, moraClientes: s.moraClientes, pctMora: s.pctMoraSaldo,
+    parada, paradaN, mov, movN,
+    saldoTotal: s.saldoPorRecaudar, saldoReal: s.saldoPorRecaudar - s.moraSaldoCents,
+  };
+}
+
 module.exports = {
   clientesActivosAlInicio, clientesActivos, clientesTerminados,
   pagosDelDia, marcasDelDia, desembolsosDelDia, condonacionesDelDia,
   adelantosDelDia, diaCerrado,
   cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral, cortesAnteriores, resumenSemanaLunes,
+  desembolsosSemanaLunes, moraDetalle,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
   moraAlDia, moraSemana, resumenAsesor, ultimasMoras, flujoSemanal,
 };

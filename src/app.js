@@ -4971,6 +4971,15 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
     T.activos += s.conteos.activos; T.pagaron += s.conteos.pagaronClientes; T.esperados += s.conteos.esperados;
     T.nuevos += sem.nuevos || 0; T.terminados += sem.terminados || 0;
   }
+  const detalles = portfolios.map(p => {
+    const d = stats.diaDeTrabajo(p.id) || todayKey();
+    return { nombre: p.name, ds: stats.desembolsosSemanaLunes(p.id), md: stats.moraDetalle(p, d) };
+  });
+  const TD = detalles.reduce((a, x) => ({
+    desemb: a.desemb + x.ds.total, desembN: a.desembN + x.ds.n,
+    parada: a.parada + x.md.parada, paradaN: a.paradaN + x.md.paradaN,
+    mov: a.mov + x.md.mov, movN: a.movN + x.md.movN,
+  }), { desemb: 0, desembN: 0, parada: 0, paradaN: 0, mov: 0, movN: 0 });
   const pctMoraG = T.saldo > 0 ? (T.moraSaldo / T.saldo) * 100 : 0;
   // Graficas globales: clientes por semana (snapshots sumados) y
   // clientes en mora por semana (mora_semanal sumada + punto en vivo)
@@ -5018,6 +5027,23 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
         <div class="drow"><span>Pagos hoy</span><b>${T.pagaron} de ${T.esperados}</b></div>
       </div>
     </div>
+    <div class="card">
+      <h2>${ico('cobros')} Semana y mora a detalle</h2>
+      <div class="rc-rows">
+        <div class="drow"><span>Desembolsos esta semana</span><b>${fmtMoney(TD.desemb)} · ${TD.desembN} créditos</b></div>
+        <div class="drow"><span>Mora parada</span><b class="mora-txt">${fmtMoney(TD.parada)} · ${TD.paradaN} clientes</b></div>
+        <div class="drow"><span>Mora que se mueve</span><b>${fmtMoney(TD.mov)} · ${TD.movN} clientes</b></div>
+        <div class="drow"><span>Saldo real (sin mora)</span><b>${fmtMoney(T.saldo - T.moraSaldo)}</b></div>
+      </div>
+      ${detalles.map(x => `<h3 class="graf-tit">${esc(x.nombre)}</h3>
+      <div class="rc-rows">
+        <div class="drow"><span>Desembolsos esta semana</span><b>${fmtMoney(x.ds.total)}${x.ds.n ? ` · ${x.ds.n} créditos` : ''}</b></div>
+        <div class="drow"><span>Mora</span><b class="mora-txt">${fmtMoney(x.md.moraSaldo)} · ${x.md.moraClientes} clientes</b></div>
+        <div class="drow"><span>— parada</span><b>${fmtMoney(x.md.parada)} · ${x.md.paradaN} clientes</b></div>
+        <div class="drow"><span>— que se mueve</span><b>${fmtMoney(x.md.mov)} · ${x.md.movN} clientes</b></div>
+        <div class="drow"><span>Saldo real (sin mora)</span><b>${fmtMoney(x.md.saldoReal)}</b></div>
+      </div>`).join('')}
+    </div>
     <div class="card apartados-card">
       <h2>${ico('carteras')} Apartados</h2>
       <a class="apartado-row" href="/cartera-general"><span class="ap-ico">${ico('ventas')}</span><span>Ventas de todas las carteras</span><b>›</b></a>
@@ -5035,6 +5061,8 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
   const s = stats.statsCartera(portfolio, day);
   const sem = stats.semanaActual(portfolio.id);
   const nPorTerminar = clientesPorTerminar(portfolio.id).length;
+  const ds = stats.desembolsosSemanaLunes(portfolio.id);
+  const md = stats.moraDetalle(portfolio, day);
   // Graficas: mora por semana (ultimas 6) y clientes por semana
   let grafMora = '';
   try {
@@ -5073,6 +5101,10 @@ app.get('/cartera/:id/inicio', auth.requireAdmin, (req, res) => {
       <h2>${ico('info')} Información de la cartera</h2>
       <div class="rc-rows">
         <div class="drow"><span>Mora</span><b class="mora-txt">${fmtMoney(s.moraSaldoCents)} · ${s.pctMoraSaldo.toFixed(1)}% · ${s.moraClientes} clientes</b></div>
+        <div class="drow"><span>Desembolsos esta semana</span><b>${fmtMoney(ds.total)}${ds.n ? ` · ${ds.n} créditos` : ''}</b></div>
+        <div class="drow"><span>Mora parada</span><b class="mora-txt">${fmtMoney(md.parada)} · ${md.paradaN} clientes</b></div>
+        <div class="drow"><span>Mora que se mueve</span><b>${fmtMoney(md.mov)} · ${md.movN} clientes</b></div>
+        <div class="drow"><span>Saldo real (sin mora)</span><b>${fmtMoney(md.saldoReal)}</b></div>
         <div class="drow"><span>Clientes activos</span><b>${s.conteos.activos}</b></div>
         <div class="drow"><span>Esta semana</span><b>${sem.nuevos || 0} nuevos · ${sem.terminados || 0} terminados</b></div>
         <div class="drow"><span>Pagos hoy</span><b>${s.conteos.pagaronClientes} de ${s.conteos.esperados}</b></div>

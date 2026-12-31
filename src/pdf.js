@@ -730,4 +730,55 @@ function listaPDF({ portfolioName, dayKey, diaCobranza, clientes, esAdmin }) {
   return toBuffer(doc);
 }
 
-module.exports = { reciboPDF, cortePDF, desembolsosPDF, resumenPDF, estadoPDF, listaPDF };
+
+// Reporte general de Cartera General (Víctor, 2026-12-31): el reporte
+// del Inicio en PDF — lo más importante, lo que hay en observación, la
+// tabla de desembolsos de la semana por asesor y la mora por cartera,
+// con las mismas cifras de la pantalla.
+function reporteGeneralPDF(d) {
+  const doc = makeDoc({ bufferPages: true });
+  const M = 48, X1 = doc.page.width - M, ancho = X1 - M;
+  header(doc, 'Reporte general', 'Red Valor · ' + d.fechaLarga);
+  let y = doc.y + 6;
+  function bullets(titulo, color, items) {
+    doc.fillColor(color).font('Helvetica-Bold').fontSize(14).text(titulo, M, y); y += 22;
+    doc.fillColor('#111').font('Helvetica').fontSize(11.5);
+    for (const t of items) { doc.text('\u2022 ' + t, M, y, { width: ancho, lineGap: 2 }); y = doc.y + 7; }
+    y += 6;
+  }
+  function tabla(titulo, cols, heads, filas, total) {
+    const alto = 24 + 24 + filas.length * 26 + 28 + 10;
+    if (y + alto > doc.page.height - 60) { doc.addPage(); y = M; }
+    doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(14).text(titulo, M, y); y += 24;
+    doc.save().roundedRect(M, y, ancho, 24, 4).fill(NAVY).restore();
+    doc.fillColor('#fff').font('Helvetica-Bold').fontSize(10.5);
+    heads.forEach((h, i) => doc.text(h, cols[i] + 5, y + 7, { lineBreak: false }));
+    y += 24;
+    filas.forEach((f, idx) => {
+      if (idx % 2 === 0) { doc.save().rect(M, y, ancho, 26).fill('#f4f7fc').restore(); }
+      doc.fillColor('#111').font('Helvetica').fontSize(10.8);
+      doc.text(f[0], cols[0] + 5, y + 8, { width: cols[1] - cols[0] - 8, lineBreak: false });
+      for (let i = 1; i < f.length; i++) doc.text(f[i], cols[i] + 5, y + 8, { lineBreak: false });
+      y += 26;
+    });
+    doc.save().rect(M, y, ancho, 28).fill('#e8eff8').restore();
+    doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(11.5);
+    doc.text(total[0], cols[0] + 5, y + 8, { lineBreak: false });
+    for (let i = 1; i < total.length; i++) doc.text(total[i], cols[i] + 5, y + 8, { lineBreak: false });
+    doc.font('Helvetica');
+    y += 46;
+  }
+  bullets('Lo m\u00e1s importante', NAVY, d.sobresaliente);
+  bullets('En observaci\u00f3n', '#b3261e', d.observacion);
+  tabla('Desembolsos de esta semana por asesor', [M, M + 230, M + 330], ['Asesor', 'Cr\u00e9ditos', 'Desembolsado'],
+    d.porAsesor.map(a => [a.nombre, String(a.n), fmtMoney(a.total)]),
+    ['Total', String(d.totales.desembN), fmtMoney(d.totales.desemb)]);
+  tabla('La mora por cartera', [M, M + 128, M + 208, M + 272, M + 322, M + 402, M + 462], ['Cartera', 'Saldo', 'Mora', '%', 'Parada', 'Se mueve', 'Real'],
+    d.detalles.map(x => [x.nombre, fmtMoney(x.md.saldoTotal), fmtMoney(x.md.moraSaldo), x.md.pctMora.toFixed(1) + '%', fmtMoney(x.md.parada), fmtMoney(x.md.mov), fmtMoney(x.md.saldoReal)]),
+    ['Total', fmtMoney(d.totales.saldo), fmtMoney(d.totales.moraSaldo), d.totales.pctMora.toFixed(1) + '%', fmtMoney(d.totales.parada), fmtMoney(d.totales.mov), fmtMoney(d.totales.saldoReal)]);
+  doc.fillColor('#111').font('Helvetica').fontSize(11);
+  doc.text('\u2022 \u00abParada\u00bb es el saldo de los clientes en mora que no han dado ning\u00fan pago en 30 d\u00edas; \u00abse mueve\u00bb es el de los que s\u00ed han abonado. El saldo real es el saldo total menos la mora completa.', M, y, { width: ancho, lineGap: 2 });
+  return toBuffer(doc);
+}
+
+module.exports = { reciboPDF, cortePDF, desembolsosPDF, resumenPDF, estadoPDF, listaPDF, reporteGeneralPDF };

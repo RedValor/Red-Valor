@@ -4958,22 +4958,13 @@ app.get('/resumen-carteras/:id', auth.requireAdmin, (req, res) => {
 });
 
 // ================= Inicio de la Cartera General (solo maestra) =================
-app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
+// Datos del Reporte general (Víctor, 2026-12-31): los comparten el
+// Inicio de Cartera General (la tarjeta en pantalla) y su PDF.
+function reporteGeneralDatos(T) {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
-  const T = { recaudado: 0, capitalCobrado: 0, interesCobrado: 0, saldo: 0, capital: 0, interes: 0, moraSaldo: 0, moraClientes: 0, activos: 0, pagaron: 0, esperados: 0, nuevos: 0, terminados: 0 };
-  for (const p of portfolios) {
-    const d = stats.diaDeTrabajo(p.id) || todayKey();
-    const s = stats.statsCartera(p, d);
-    const sem = stats.semanaActual(p.id);
-    T.recaudado += s.recaudado; T.capitalCobrado += s.capitalCobrado; T.interesCobrado += s.interesCobrado;
-    T.saldo += s.saldoPorRecaudar; T.capital += s.capitalPorRecaudar; T.interes += s.interesPorRecaudar;
-    T.moraSaldo += s.moraSaldoCents; T.moraClientes += s.moraClientes;
-    T.activos += s.conteos.activos; T.pagaron += s.conteos.pagaronClientes; T.esperados += s.conteos.esperados;
-    T.nuevos += sem.nuevos || 0; T.terminados += sem.terminados || 0;
-  }
   const detalles = portfolios.map(p => {
     const d = stats.diaDeTrabajo(p.id) || todayKey();
-    return { nombre: p.name, ds: stats.desembolsosSemanaLunes(p.id), md: stats.moraDetalle(p, d) };
+    return { nombre: p.name, asesor: asesorDeCartera(p.id), ds: stats.desembolsosSemanaLunes(p.id), md: stats.moraDetalle(p, d) };
   });
   const TD = detalles.reduce((a, x) => ({
     desemb: a.desemb + x.ds.total, desembN: a.desembN + x.ds.n,
@@ -5015,8 +5006,68 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
       ${sobresaliente.map(t => `<p class="rep-line">${t}</p>`).join('')}
       <h3 class="graf-tit">${ico('alerta')} En observación</h3>
       ${observacion.map(t => `<p class="rep-line">${t}</p>`).join('')}
+      <div class="actions-row"><a class="btn" href="/cartera-general/reporte.pdf">Descargar reporte en PDF</a></div>
     </div>
     `;
+  const porAsesorMap = new Map();
+  for (const x of detalles) {
+    const k = x.asesor || x.nombre;
+    if (!porAsesorMap.has(k)) porAsesorMap.set(k, { nombre: k, n: 0, total: 0, carteras: 0 });
+    const a = porAsesorMap.get(k);
+    a.n += x.ds.n; a.total += x.ds.total; a.carteras += 1;
+  }
+  const porAsesor = [...porAsesorMap.values()]
+    .map(a => ({ nombre: a.carteras > 1 ? a.nombre + ' (sus ' + a.carteras + ' carteras)' : a.nombre, n: a.n, total: a.total }))
+    .sort((a, b) => b.total - a.total);
+  const totales = {
+    saldo: T.saldo, moraSaldo: T.moraSaldo,
+    pctMora: T.saldo > 0 ? (T.moraSaldo / T.saldo) * 100 : 0,
+    parada: TD.parada, paradaN: TD.paradaN, mov: TD.mov, movN: TD.movN,
+    saldoReal: T.saldo - T.moraSaldo, desemb: TD.desemb, desembN: TD.desembN,
+  };
+  return { detalles, TD, reporteHtml, sobresaliente, observacion, porAsesor, totales };
+}
+
+app.get('/cartera-general/reporte.pdf', auth.requireAdmin, async (req, res) => {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const T = { saldo: 0, moraSaldo: 0, activos: 0, nuevos: 0, terminados: 0 };
+  for (const p of portfolios) {
+    const d = stats.diaDeTrabajo(p.id) || todayKey();
+    const s = stats.statsCartera(p, d);
+    const sem = stats.semanaActual(p.id);
+    T.saldo += s.saldoPorRecaudar; T.moraSaldo += s.moraSaldoCents;
+    T.activos += s.conteos.activos; T.nuevos += sem.nuevos || 0; T.terminados += sem.terminados || 0;
+  }
+  const datos = reporteGeneralDatos(T);
+  const sinTags = t => t.replace(/<\/?b>/g, '');
+  const buf = await pdfs.reporteGeneralPDF({
+    fechaLarga: fmtFechaLarga(todayKey()),
+    sobresaliente: datos.sobresaliente.map(sinTags),
+    observacion: datos.observacion.map(sinTags),
+    porAsesor: datos.porAsesor,
+    detalles: datos.detalles,
+    totales: datos.totales,
+  });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="reporte-general-${todayKey()}.pdf"`);
+  res.send(buf);
+});
+
+
+app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
+  const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
+  const T = { recaudado: 0, capitalCobrado: 0, interesCobrado: 0, saldo: 0, capital: 0, interes: 0, moraSaldo: 0, moraClientes: 0, activos: 0, pagaron: 0, esperados: 0, nuevos: 0, terminados: 0 };
+  for (const p of portfolios) {
+    const d = stats.diaDeTrabajo(p.id) || todayKey();
+    const s = stats.statsCartera(p, d);
+    const sem = stats.semanaActual(p.id);
+    T.recaudado += s.recaudado; T.capitalCobrado += s.capitalCobrado; T.interesCobrado += s.interesCobrado;
+    T.saldo += s.saldoPorRecaudar; T.capital += s.capitalPorRecaudar; T.interes += s.interesPorRecaudar;
+    T.moraSaldo += s.moraSaldoCents; T.moraClientes += s.moraClientes;
+    T.activos += s.conteos.activos; T.pagaron += s.conteos.pagaronClientes; T.esperados += s.conteos.esperados;
+    T.nuevos += sem.nuevos || 0; T.terminados += sem.terminados || 0;
+  }
+  const { detalles, TD, reporteHtml } = reporteGeneralDatos(T);
   const pctMoraG = T.saldo > 0 ? (T.moraSaldo / T.saldo) * 100 : 0;
   // Graficas globales: clientes por semana (snapshots sumados) y
   // clientes en mora por semana (mora_semanal sumada + punto en vivo)

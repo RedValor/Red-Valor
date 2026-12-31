@@ -747,14 +747,15 @@ function moraDetalle(portfolio, dayKey) {
   for (const r of db.prepare(
     'SELECT client_id, SUM(amount_cents) AS abono, MAX(day_key) AS ultimo FROM payments WHERE portfolio_id = ? AND day_key >= ? GROUP BY client_id'
   ).all(portfolio.id, desde)) pagos[r.client_id] = r;
-  let parada = 0, paradaN = 0, mov = 0, movN = 0;
+  let parada = 0, paradaN = 0, mov = 0, movN = 0, crit = 0, critN = 0;
   for (const c of s.enMora) {
     if (pagos[c.id]) { mov += c.saldo_cents; movN++; }
     else { parada += c.saldo_cents; paradaN++; }
+    if ((c.faltas || 0) >= 2) { crit += c.saldo_cents; critN++; }
   }
   return {
     moraSaldo: s.moraSaldoCents, moraClientes: s.moraClientes, pctMora: s.pctMoraSaldo,
-    parada, paradaN, mov, movN,
+    parada, paradaN, mov, movN, crit, critN,
     saldoTotal: s.saldoPorRecaudar, saldoReal: s.saldoPorRecaudar - s.moraSaldoCents,
   };
 }

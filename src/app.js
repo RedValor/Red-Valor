@@ -4980,6 +4980,43 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
     parada: a.parada + x.md.parada, paradaN: a.paradaN + x.md.paradaN,
     mov: a.mov + x.md.mov, movN: a.movN + x.md.movN,
   }), { desemb: 0, desembN: 0, parada: 0, paradaN: 0, mov: 0, movN: 0 });
+  // Reporte del director (Víctor, 2026-12-31): lo sobresaliente y lo
+  // que hay que tener en observación, en frases con sus cifras, con los
+  // mismos números de la tarjeta de detalle de abajo.
+  const semL = stats.resumenSemanaLunes();
+  const conSaldo = detalles.filter(x => x.md.saldoTotal > 0);
+  const masSana = conSaldo.slice().sort((a, b) => a.md.pctMora - b.md.pctMora)[0];
+  const masMora = conSaldo.slice().sort((a, b) => b.md.pctMora - a.md.pctMora)[0];
+  const masParada = detalles.slice().sort((a, b) => b.md.parada - a.md.parada)[0];
+  const critT = detalles.reduce((a, x) => ({ s: a.s + x.md.crit, n: a.n + x.md.critN }), { s: 0, n: 0 });
+  const cajasViejas = portfolios.map(p => ({ nombre: p.name, caja: stats.cajaAbierta(p.id) }))
+    .filter(x => x.caja && x.caja.day_key < todayKey());
+  const pctMov = T.moraSaldo > 0 ? Math.round((TD.mov / T.moraSaldo) * 100) : 0;
+  const sobresaliente = [
+    `Esta semana se han desembolsado <b>${fmtMoney(TD.desemb)}</b> en ${TD.desembN} créditos y se han cobrado <b>${fmtMoney(semL.recaudado)}</b> (capital ${fmtMoney(semL.capital)} · interés ${fmtMoney(semL.interes)}).`,
+    `El saldo por recaudar es <b>${fmtMoney(T.saldo)}</b>; sin la mora, el saldo real es <b>${fmtMoney(T.saldo - T.moraSaldo)}</b>.`,
+    `De la mora total (<b>${fmtMoney(T.moraSaldo)}</b>), el ${pctMov}% se está moviendo: ${fmtMoney(TD.mov)} en ${TD.movN} clientes que sí abonan.`,
+    masSana ? `La cartera más sana es <b>${esc(masSana.nombre)}</b>: ${masSana.md.pctMora.toFixed(1)}% de mora (${fmtMoney(masSana.md.moraSaldo)}).` : '',
+    `Clientes: ${T.activos} activos · ${T.nuevos} nuevos esta semana · ${T.terminados} terminaron.`,
+  ].filter(Boolean);
+  const observacion = [
+    masMora ? (masMora.md.pctMora >= 15
+      ? `La mora más alta está en <b>${esc(masMora.nombre)}</b>: ${masMora.md.pctMora.toFixed(1)}% (${fmtMoney(masMora.md.moraSaldo)}).`
+      : `Ninguna cartera llega al 15% de mora; la más alta es <b>${esc(masMora.nombre)}</b> con ${masMora.md.pctMora.toFixed(1)}% (${fmtMoney(masMora.md.moraSaldo)}).`) : '',
+    TD.parada > 0
+      ? `Hay <b>${fmtMoney(TD.parada)}</b> de mora parada en ${TD.paradaN} clientes que no han dado ningún pago en 30 días${masParada && masParada.md.parada > 0 ? `; la mayor parte está en <b>${esc(masParada.nombre)}</b> (${fmtMoney(masParada.md.parada)})` : ''}.`
+      : 'No hay mora parada: todos los clientes en mora han abonado en los últimos 30 días.',
+    critT.n > 0 ? `Hay ${critT.n} clientes críticos (2 o más faltas) con <b>${fmtMoney(critT.s)}</b> de saldo.` : '',
+    cajasViejas.length ? `Cajas abiertas de días anteriores: ${cajasViejas.map(x => `<b>${esc(x.nombre)}</b> (desde el ${fmtFechaCorta(x.caja.day_key)})`).join(' · ')}. Los pagos que se registren caen en ese día.` : '',
+  ].filter(Boolean);
+  const reporteHtml = `<div class="card reporte-card">
+      <h2>${ico('resumen')} Reporte general</h2>
+      <h3 class="graf-tit">${ico('grafica-subida')} Lo sobresaliente</h3>
+      ${sobresaliente.map(t => `<p class="rep-line">${t}</p>`).join('')}
+      <h3 class="graf-tit">${ico('alerta')} En observación</h3>
+      ${observacion.map(t => `<p class="rep-line">${t}</p>`).join('')}
+    </div>
+    `;
   const pctMoraG = T.saldo > 0 ? (T.moraSaldo / T.saldo) * 100 : 0;
   // Graficas globales: clientes por semana (snapshots sumados) y
   // clientes en mora por semana (mora_semanal sumada + punto en vivo)
@@ -5015,6 +5052,7 @@ app.get('/cartera-general/inicio', auth.requireAdmin, (req, res) => {
   if (grafMora) grafMora = `<a class="graf-link" href="/resumen-carteras">${grafMora}<div class="graf-hint">Toca la gráfica para ver la mora por cartera</div></a>`;
   res.send(layout(req, 'Inicio · Cartera general', `
     ${pageHero('Cartera general', 'Todas las carteras juntas · ' + esc(fmtFechaLarga(todayKey())))}
+    ${reporteHtml}
     ${(grafMora || grafClientes) ? `<div class="card"><h2>${ico('grafica-subida')} Gráficas</h2>${grafMora}${grafClientes}</div>` : ''}
     <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SE COBRÓ HOY</div><div class="ch-monto">${fmtMoney(T.recaudado)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(T.capitalCobrado)}</b></div><div><span>Interés</span><b>${fmtMoney(T.interesCobrado)}</b></div></div></div>
     <div class="card corte-hero"><img class="marca-agua" src="/logo-rv-marca-agua.png" alt=""><div class="ch-label">SALDO POR RECAUDAR</div><div class="ch-monto">${fmtMoney(T.saldo)}</div><div class="ch-grid"><div><span>Capital</span><b>${fmtMoney(T.capital)}</b></div><div><span>Interés</span><b>${fmtMoney(T.interes)}</b></div></div></div>

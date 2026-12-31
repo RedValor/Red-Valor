@@ -1430,3 +1430,6 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .fp-nom { flex: 1; min-width: 0; }
 .fp-hora { color: #7c8da6; font-size: .85rem; }
 .fp-vacio { color: #7c8da6; margin: 4px 0; }
+
+/* Reporte general del Inicio de Cartera General (2026-12-31) */
+.rep-line { margin: 7px 0; line-height: 1.45; }

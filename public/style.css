@@ -1433,3 +1433,56 @@ body.con-bottomnav .fab { bottom: calc(90px + env(safe-area-inset-bottom)); }
 
 /* Reporte general del Inicio de Cartera General (2026-12-31) */
 .rep-line { margin: 7px 0; line-height: 1.45; }
+
+/* Reporte general visual del Inicio de Cartera General (maqueta
+   aprobada por Víctor, 2027-01-01): hero de saldo, cuadrícula 2×2,
+   barra de la mora y alertas; cada bloque despliega su detalle. */
+.rg-wrap { margin-bottom: 14px; }
+.rg-titulo { font-size: 27px; font-weight: 800; color: #0d2b52; }
+.rg-sub { color: #68788c; margin: 2px 0 14px; font-size: 14.5px; }
+.rg-chev { position: absolute; top: 10px; right: 12px; font-size: 12px; opacity: .55; transition: transform .2s; }
+.rg-abierto .rg-chev { transform: rotate(180deg); }
+.rg-hero { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: 100%; border: 0; cursor: pointer; text-align: left; font: inherit; color: #fff; background: linear-gradient(135deg, #0d2b52, #17457e); border-radius: 18px; padding: 18px; margin-bottom: 12px; }
+.rg-hero-lab { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; color: #b9cbe4; }
+.rg-hero-num { font-size: 42px; font-weight: 800; line-height: 1.1; margin: 4px 0 10px; }
+.rg-hero-pill { align-self: flex-end; background: #fff; color: #0d2b52; border-radius: 999px; padding: 7px 14px; font-size: 14.5px; }
+.rg-hero .rg-chev { color: #fff; }
+.rg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rg-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; border: 0; border-left: 5px solid #0d2b52; cursor: pointer; text-align: left; font: inherit; background: #fff; border-radius: 14px; padding: 13px 14px; box-shadow: 0 1px 3px rgba(13, 43, 82, .07); }
+.rg-tile .rg-chev { color: #0d2b52; }
+.rg-lab { font-size: 11.5px; font-weight: 700; letter-spacing: .8px; color: #68788c; }
+.rg-num { font-size: 29px; font-weight: 800; color: #0d2b52; line-height: 1.15; margin: 3px 0; }
+.rg-sub2 { font-size: 13.5px; color: #33475e; }
+.rg-tile.rg-roja { border-left-color: #c62828; }
+.rg-tile.rg-roja .rg-num { color: #c62828; }
+.rg-moracard { background: #fff; border-radius: 16px; padding: 16px; margin-top: 12px; box-shadow: 0 1px 3px rgba(13, 43, 82, .07); }
+.rg-moratit { font-size: 19px; font-weight: 800; color: #0d2b52; margin-bottom: 12px; }
+.rg-barra { display: flex; height: 26px; border-radius: 13px; overflow: hidden; background: #eef2f7; }
+.rg-seg-mov { background: #1a7f4b; }
+.rg-seg-par { background: #c62828; }
+.rg-leyendas { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.rg-ley { border: 0; background: none; cursor: pointer; font: inherit; text-align: left; padding: 0; display: flex; flex-direction: column; }
+.rg-ley-par { text-align: right; align-items: flex-end; }
+.rg-ley-tit { font-size: 15.5px; font-weight: 800; }
+.rg-ley-mov .rg-ley-tit { color: #1a7f4b; }
+.rg-ley-par .rg-ley-tit { color: #c62828; }
+.rg-ley-num { font-size: 13.5px; color: #33475e; }
+.rg-ley.rg-abierto .rg-ley-tit { text-decoration: underline; }
+.rg-obstit { font-size: 21px; font-weight: 800; color: #0d2b52; margin: 18px 0 10px; }
+.rg-alerta { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; border: 0; cursor: pointer; text-align: left; font: inherit; border-radius: 14px; padding: 13px 30px 13px 14px; margin-bottom: 9px; }
+.rg-punto { flex: none; width: 26px; height: 26px; border-radius: 50%; }
+.rg-al-roja { background: #fdecec; } .rg-al-roja .rg-punto { background: #c62828; }
+.rg-al-ambar { background: #fdf2df; } .rg-al-ambar .rg-punto { background: #d98a00; }
+.rg-al-verde { background: #e8f5ec; } .rg-al-verde .rg-punto { background: #1a7f4b; }
+.rg-al-txt { display: flex; flex-direction: column; }
+.rg-al-tit { font-size: 16px; font-weight: 700; color: #14273c; }
+.rg-al-sub { font-size: 13.5px; color: #68788c; }
+.rg-det { background: #fff; border: 1px solid #e3e9f2; border-radius: 14px; padding: 6px 14px; margin: 10px 0 4px; }
+.rg-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eef2f7; font-size: 14.5px; }
+.rg-row:last-child { border-bottom: 0; }
+.rg-row b { white-space: nowrap; color: #0d2b52; }
+.rg-row.rg-total { font-weight: 700; }
+.rg-row.rg-total b { font-size: 15.5px; }
+.rg-cartera { color: #68788c; }
+.rg-faltas { color: #68788c; font-weight: 400; font-size: 12.5px; }
+.rg-vacio { color: #68788c; margin: 8px 0; }

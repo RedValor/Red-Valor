@@ -734,6 +734,21 @@ function desembolsosSemanaLunes(portfolioId) {
   return { desde: lunes, hasta: lunesSig, total: r.t, n: r.n };
 }
 
+// Cobrado de la semana de lunes a lunes de UNA cartera (Víctor,
+// 2027-01-01): el mismo criterio del concentrado global
+// (resumenSemanaLunes) filtrado por cartera, para el detalle tocable
+// del Reporte general. Capital = monto / 1.44, como el global.
+function cobradoSemanaLunes(portfolioId) {
+  const lunes = weekStartKey(todayKey());
+  const lunesSig = addDaysKey(lunes, 7);
+  const pagos = db.prepare(
+    'SELECT amount_cents FROM payments WHERE portfolio_id = ? AND day_key >= ? AND day_key < ?'
+  ).all(portfolioId, lunes, lunesSig);
+  const recaudado = pagos.reduce((s, p) => s + p.amount_cents, 0);
+  const capital = Math.round(pagos.reduce((s, p) => s + p.amount_cents / 1.44, 0));
+  return { desde: lunes, hasta: lunesSig, recaudado, capital, interes: recaudado - capital, numPagos: pagos.length };
+}
+
 // Mora ahorita partida en parada y moviéndose (Víctor, 2026-12-31):
 // sobre los MISMOS clientes del semáforo del indicador (enMora de
 // statsCartera, saldo completo): «parada» = sin ningún pago en los
@@ -748,14 +763,17 @@ function moraDetalle(portfolio, dayKey) {
     'SELECT client_id, SUM(amount_cents) AS abono, MAX(day_key) AS ultimo FROM payments WHERE portfolio_id = ? AND day_key >= ? GROUP BY client_id'
   ).all(portfolio.id, desde)) pagos[r.client_id] = r;
   let parada = 0, paradaN = 0, mov = 0, movN = 0, crit = 0, critN = 0;
+  const listas = { parada: [], mov: [], crit: [] };
   for (const c of s.enMora) {
-    if (pagos[c.id]) { mov += c.saldo_cents; movN++; }
-    else { parada += c.saldo_cents; paradaN++; }
-    if ((c.faltas || 0) >= 2) { crit += c.saldo_cents; critN++; }
+    const item = { nombre: c.name, saldo: c.saldo_cents, faltas: c.faltas || 0 };
+    if (pagos[c.id]) { mov += c.saldo_cents; movN++; listas.mov.push(item); }
+    else { parada += c.saldo_cents; paradaN++; listas.parada.push(item); }
+    if ((c.faltas || 0) >= 2) { crit += c.saldo_cents; critN++; listas.crit.push(item); }
   }
+  for (const k of Object.keys(listas)) listas[k].sort((x, y) => y.saldo - x.saldo);
   return {
     moraSaldo: s.moraSaldoCents, moraClientes: s.moraClientes, pctMora: s.pctMoraSaldo,
-    parada, paradaN, mov, movN, crit, critN,
+    parada, paradaN, mov, movN, crit, critN, listas,
     saldoTotal: s.saldoPorRecaudar, saldoReal: s.saldoPorRecaudar - s.moraSaldoCents,
   };
 }
@@ -766,7 +784,7 @@ module.exports = {
   adelantosDelDia, diaCerrado,
   cajaAbierta, diaDeTrabajo, cajaDelDia, ultimaCaja, nombreUsuario, aperturaDelDia, cierreDelDia,
   statsCartera, resumenGeneral, cortesAnteriores, resumenSemanaLunes,
-  desembolsosSemanaLunes, moraDetalle,
+  desembolsosSemanaLunes, cobradoSemanaLunes, moraDetalle,
   conteosSemana, ensureWeeklySnapshots, semanaActual, historialSemanas,
   moraAlDia, moraSemana, resumenAsesor, ultimasMoras, flujoSemanal,
 };

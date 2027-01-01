@@ -2315,3 +2315,16 @@ document.addEventListener('click', function (ev) {
   panel.querySelectorAll('[data-lista-forma]').forEach(function (l) { l.hidden = l.getAttribute('data-lista-forma') !== forma; });
   panel.hidden = false;
 });
+
+// ---------- Reporte general visual (Cartera General, 2027-01-01):
+// cada bloque [data-rg] despliega su detalle en acordeón ----------
+document.addEventListener('click', function (ev) {
+  var b = ev.target && ev.target.closest ? ev.target.closest('[data-rg]') : null;
+  if (!b) return;
+  var det = document.getElementById('rg-det-' + b.getAttribute('data-rg'));
+  if (!det) return;
+  var abrir = det.hidden;
+  document.querySelectorAll('.rg-det').forEach(function (d) { d.hidden = true; });
+  document.querySelectorAll('[data-rg]').forEach(function (x) { x.classList.remove('rg-abierto'); });
+  if (abrir) { det.hidden = false; b.classList.add('rg-abierto'); }
+});

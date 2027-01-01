@@ -4964,7 +4964,7 @@ function reporteGeneralDatos(T) {
   const portfolios = db.prepare('SELECT * FROM portfolios ORDER BY id').all();
   const detalles = portfolios.map(p => {
     const d = stats.diaDeTrabajo(p.id) || todayKey();
-    return { nombre: p.name, asesor: asesorDeCartera(p.id), ds: stats.desembolsosSemanaLunes(p.id), md: stats.moraDetalle(p, d) };
+    return { id: p.id, nombre: p.name, asesor: asesorDeCartera(p.id), ds: stats.desembolsosSemanaLunes(p.id), cs: stats.cobradoSemanaLunes(p.id), sem: stats.semanaActual(p.id), md: stats.moraDetalle(p, d) };
   });
   const TD = detalles.reduce((a, x) => ({
     desemb: a.desemb + x.ds.total, desembN: a.desembN + x.ds.n,
@@ -5000,15 +5000,6 @@ function reporteGeneralDatos(T) {
     critT.n > 0 ? `Hay ${critT.n} clientes críticos (2 o más faltas) con <b>${fmtMoney(critT.s)}</b> de saldo.` : '',
     cajasViejas.length ? `Cajas abiertas de días anteriores: ${cajasViejas.map(x => `<b>${esc(x.nombre)}</b> (desde el ${fmtFechaCorta(x.caja.day_key)})`).join(' · ')}. Los pagos que se registren caen en ese día.` : '',
   ].filter(Boolean);
-  const reporteHtml = `<div class="card reporte-card">
-      <h2>${ico('resumen')} Reporte general</h2>
-      <h3 class="graf-tit">${ico('grafica-subida')} Lo sobresaliente</h3>
-      ${sobresaliente.map(t => `<p class="rep-line">${t}</p>`).join('')}
-      <h3 class="graf-tit">${ico('alerta')} En observación</h3>
-      ${observacion.map(t => `<p class="rep-line">${t}</p>`).join('')}
-      <div class="actions-row"><a class="btn" href="/cartera-general/reporte.pdf">Descargar reporte en PDF</a></div>
-    </div>
-    `;
   const porAsesorMap = new Map();
   for (const x of detalles) {
     const k = x.asesor || x.nombre;
@@ -5019,6 +5010,140 @@ function reporteGeneralDatos(T) {
   const porAsesor = [...porAsesorMap.values()]
     .map(a => ({ nombre: a.carteras > 1 ? a.nombre + ' (sus ' + a.carteras + ' carteras)' : a.nombre, n: a.n, total: a.total }))
     .sort((a, b) => b.total - a.total);
+  // Presentación visual del Reporte general (maqueta aprobada por
+  // Víctor, 2027-01-01): hero de saldo, cuadrícula 2×2, barra de la
+  // mora y alertas de observación. Cada bloque es tocable y despliega
+  // su detalle (acordeón) con los datos que la app ya calcula: el
+  // cobrado por cartera, los desembolsos por asesor (los del PDF), la
+  // mora por cartera y las listas de clientes de cada segmento.
+  const fmt0 = n => '$' + Math.round(n / 100).toLocaleString('es-MX');
+  const filaRg = (izq, der, clase) => `<div class="rg-row${clase ? ' ' + clase : ''}"><span>${izq}</span><b>${der}</b></div>`;
+  const conCartera = (det, lista) => lista.map(c => ({ ...c, cartera: det.nombre }));
+  const listaClientesRg = (lista) => lista.length
+    ? lista.map(c => filaRg(`${esc(c.nombre)} <span class="rg-cartera">· ${esc(c.cartera)}</span>`, `${fmt0(c.saldo)} <span class="rg-faltas">${c.faltas} falta${c.faltas === 1 ? '' : 's'}</span>`)).join('')
+    : '<p class="rg-vacio">Sin clientes en este apartado.</p>';
+  const listaMov = detalles.flatMap(x => conCartera(x, x.md.listas.mov)).sort((a, b) => b.saldo - a.saldo);
+  const listaParada = detalles.flatMap(x => conCartera(x, x.md.listas.parada)).sort((a, b) => b.saldo - a.saldo);
+  const listaCrit = detalles.flatMap(x => conCartera(x, x.md.listas.crit)).sort((a, b) => b.saldo - a.saldo);
+  const moraClientesTot = detalles.reduce((a, x) => a + x.md.moraClientes, 0);
+  const detSaldo = detalles.map(x => filaRg(esc(x.nombre), `${fmt0(x.md.saldoTotal)} <span class="rg-faltas">real ${fmt0(x.md.saldoReal)}</span>`)).join('')
+    + filaRg('Total', fmt0(T.saldo), 'rg-total');
+  const detCobrado = detalles.map(x => filaRg(esc(x.nombre), `${fmt0(x.cs.recaudado)} <span class="rg-faltas">cap ${fmt0(x.cs.capital)} · int ${fmt0(x.cs.interes)}</span>`)).join('')
+    + filaRg('Total', fmt0(semL.recaudado), 'rg-total');
+  const detDesemb = porAsesor.map(a => filaRg(esc(a.nombre), `${a.n} créditos · ${fmt0(a.total)}`)).join('')
+    + filaRg('Total', `${TD.desembN} créditos · ${fmt0(TD.desemb)}`, 'rg-total');
+  const detMora = detalles.map(x => filaRg(esc(x.nombre), `${fmt0(x.md.moraSaldo)} <span class="rg-faltas">${x.md.pctMora.toFixed(1)}% · ${x.md.moraClientes} clientes</span>`)).join('')
+    + filaRg('Total', fmt0(T.moraSaldo), 'rg-total');
+  const detClientes = detalles.map(x => filaRg(esc(x.nombre), `${x.sem.activos} activos <span class="rg-faltas">+${x.sem.nuevos} nuevos · −${x.sem.terminados} terminaron</span>`)).join('')
+    + filaRg('Total', `${T.activos} activos`, 'rg-total');
+  const detAlertaMora = masMora ? [
+    filaRg('Mora', fmt0(masMora.md.moraSaldo)),
+    filaRg('Parada', fmt0(masMora.md.parada)),
+    filaRg('Se mueve', fmt0(masMora.md.mov)),
+    filaRg('Saldo real', fmt0(masMora.md.saldoReal)),
+    `<div class="rg-row"><span><a href="/cartera/${masMora.id}/mora">Ver sus clientes en mora</a></span><b></b></div>`,
+  ].join('') : '';
+  const detAlertaParada = masParada ? listaClientesRg(conCartera(masParada, masParada.md.listas.parada)) : '';
+  const detAlertaSana = masSana ? [
+    filaRg('Saldo', fmt0(masSana.md.saldoTotal)),
+    filaRg('Mora', fmt0(masSana.md.moraSaldo)),
+    filaRg('Saldo real', fmt0(masSana.md.saldoReal)),
+    filaRg('Clientes en mora', String(masSana.md.moraClientes)),
+  ].join('') : '';
+  const detCajas = cajasViejas.map(x => filaRg(esc(x.nombre), 'abierta desde el ' + fmtFechaCorta(x.caja.day_key))).join('');
+  const chev = '<span class="rg-chev">▾</span>';
+  const reporteHtml = `<div class="rg-wrap">
+      <div class="rg-titulo">Reporte general</div>
+      <p class="rg-sub">Semana en curso · Cartera General</p>
+      <button type="button" class="rg-hero" data-rg="saldo">
+        <span class="rg-hero-lab">SALDO POR RECAUDAR</span>
+        <span class="rg-hero-num">${fmt0(T.saldo)}</span>
+        <span class="rg-hero-pill">Real sin mora: <b>${fmt0(T.saldo - T.moraSaldo)}</b></span>
+        ${chev}
+      </button>
+      <div class="rg-det" id="rg-det-saldo" hidden>${detSaldo}</div>
+      <div class="rg-grid">
+        <button type="button" class="rg-tile" data-rg="cobrado">
+          <span class="rg-lab">COBRADO ESTA SEMANA</span>
+          <span class="rg-num">${fmt0(semL.recaudado)}</span>
+          <span class="rg-sub2">Capital ${fmt0(semL.capital)} · Interés ${fmt0(semL.interes)}</span>
+        </button>
+        <button type="button" class="rg-tile" data-rg="desemb">
+          <span class="rg-lab">DESEMBOLSADO</span>
+          <span class="rg-num">${fmt0(TD.desemb)}</span>
+          <span class="rg-sub2">${TD.desembN} créditos esta semana</span>
+        </button>
+        <button type="button" class="rg-tile rg-roja" data-rg="mora">
+          <span class="rg-lab">MORA TOTAL</span>
+          <span class="rg-num">${fmt0(T.moraSaldo)}</span>
+          <span class="rg-sub2">${moraClientesTot} clientes en mora</span>
+        </button>
+        <button type="button" class="rg-tile" data-rg="clientes">
+          <span class="rg-lab">CLIENTES ACTIVOS</span>
+          <span class="rg-num">${T.activos}</span>
+          <span class="rg-sub2">${T.nuevos} nuevos · ${T.terminados} terminaron</span>
+        </button>
+      </div>
+      <div class="rg-det" id="rg-det-cobrado" hidden>${detCobrado}</div>
+      <div class="rg-det" id="rg-det-desemb" hidden>${detDesemb}</div>
+      <div class="rg-det" id="rg-det-mora" hidden>${detMora}</div>
+      <div class="rg-det" id="rg-det-clientes" hidden>${detClientes}</div>
+      <div class="rg-moracard">
+        <div class="rg-moratit">¿Cómo está la mora?</div>
+        ${T.moraSaldo > 0 ? `
+        <div class="rg-barra"><span class="rg-seg-mov" style="width:${pctMov}%"></span><span class="rg-seg-par" style="width:${100 - pctMov}%"></span></div>
+        <div class="rg-leyendas">
+          <button type="button" class="rg-ley rg-ley-mov" data-rg="mov">
+            <span class="rg-ley-tit">Se está moviendo</span>
+            <span class="rg-ley-num">${fmt0(TD.mov)} · ${TD.movN} clientes · ${pctMov}%</span>
+          </button>
+          <button type="button" class="rg-ley rg-ley-par" data-rg="parada">
+            <span class="rg-ley-tit">Parada</span>
+            <span class="rg-ley-num">${fmt0(TD.parada)} · ${TD.paradaN} clientes</span>
+          </button>
+        </div>` : '<p class="rg-vacio">Sin mora: todos los clientes van al corriente.</p>'}
+      </div>
+      <div class="rg-det" id="rg-det-mov" hidden>${listaClientesRg(listaMov)}</div>
+      <div class="rg-det" id="rg-det-parada" hidden>${listaClientesRg(listaParada)}</div>
+      <div class="rg-obstit">En observación</div>
+      ${masMora && T.moraSaldo > 0 ? `
+      <button type="button" class="rg-alerta rg-al-roja" data-rg="alerta-mora">
+        <span class="rg-punto"></span>
+        <span class="rg-al-txt"><span class="rg-al-tit">${esc(masMora.nombre)} · mora más alta</span>
+        <span class="rg-al-sub">${masMora.md.pctMora.toFixed(1)}% de mora · ${fmt0(masMora.md.moraSaldo)}</span></span>${chev}
+      </button>
+      <div class="rg-det" id="rg-det-alerta-mora" hidden>${detAlertaMora}</div>` : ''}
+      ${TD.parada > 0 && masParada && masParada.md.parada > 0 ? `
+      <button type="button" class="rg-alerta rg-al-roja" data-rg="alerta-parada">
+        <span class="rg-punto"></span>
+        <span class="rg-al-txt"><span class="rg-al-tit">Mora parada concentrada en ${esc(masParada.nombre)}</span>
+        <span class="rg-al-sub">${fmt0(masParada.md.parada)} sin pago en 30 días</span></span>${chev}
+      </button>
+      <div class="rg-det" id="rg-det-alerta-parada" hidden>${detAlertaParada}</div>` : ''}
+      ${critT.n > 0 ? `
+      <button type="button" class="rg-alerta rg-al-ambar" data-rg="alerta-crit">
+        <span class="rg-punto"></span>
+        <span class="rg-al-txt"><span class="rg-al-tit">${critT.n} clientes críticos</span>
+        <span class="rg-al-sub">2 o más faltas · ${fmt0(critT.s)} de saldo</span></span>${chev}
+      </button>
+      <div class="rg-det" id="rg-det-alerta-crit" hidden>${listaClientesRg(listaCrit)}</div>` : ''}
+      ${cajasViejas.length ? `
+      <button type="button" class="rg-alerta rg-al-ambar" data-rg="alerta-cajas">
+        <span class="rg-punto"></span>
+        <span class="rg-al-txt"><span class="rg-al-tit">${cajasViejas.length} caja${cajasViejas.length === 1 ? '' : 's'} abierta${cajasViejas.length === 1 ? '' : 's'} de días anteriores</span>
+        <span class="rg-al-sub">Los pagos que se registren caen en esa fecha</span></span>${chev}
+      </button>
+      <div class="rg-det" id="rg-det-alerta-cajas" hidden>${detCajas}</div>` : ''}
+      ${masSana ? `
+      <button type="button" class="rg-alerta rg-al-verde" data-rg="alerta-sana">
+        <span class="rg-punto"></span>
+        <span class="rg-al-txt"><span class="rg-al-tit">${esc(masSana.nombre)} · la cartera más sana</span>
+        <span class="rg-al-sub">${masSana.md.pctMora.toFixed(1)}% de mora</span></span>${chev}
+      </button>
+      <div class="rg-det" id="rg-det-alerta-sana" hidden>${detAlertaSana}</div>` : ''}
+      <div class="actions-row"><a class="btn" href="/cartera-general/reporte.pdf">Descargar reporte en PDF</a></div>
+    </div>
+    `;
   const totales = {
     saldo: T.saldo, moraSaldo: T.moraSaldo,
     pctMora: T.saldo > 0 ? (T.moraSaldo / T.saldo) * 100 : 0,
